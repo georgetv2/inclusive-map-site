@@ -1,0 +1,1 @@
+<?php declare(strict_types=1); require dirname(__DIR__).'/_bootstrap.php'; api_require_method('GET'); $data=MapsStore::read('osm_places.json'); api_response(['ok'=>true,'count'=>count($data),'data'=>array_values($data)]);

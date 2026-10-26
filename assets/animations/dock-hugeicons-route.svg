@@ -1,0 +1,29 @@
+<svg class="imv-dock-icon-static imv-hugeicon" data-icon="route" aria-hidden="true" focusable="false"
+      xmlns="http://www.w3.org/2000/svg"
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+    >
+      <circle data-motion="circle1"
+        cx="6"
+        cy="19"
+        r="3"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      <path data-motion="path"
+        d="M12 19L15.5 19C17.433 19 19 17.433 19 15.5C19 13.567 17.433 12 15.5 12L8.5 12C6.567 12 5 10.433 5 8.5C5 6.567 6.567 5 8.5 5L12 5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      <circle data-motion="circle2"
+        cx="18"
+        cy="5"
+        r="3"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>

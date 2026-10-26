@@ -1,0 +1,50 @@
+{
+  "respect:ka": {
+    "hash": "925a11b4ad2498a8e3a6c4a3d53825af5ddfcdd40114518d0ebfcfd1cdd0bf98",
+    "url": "/audio/volunteer-course/respect-ka-925a11b4ad2498a8.mp3"
+  },
+  "respect:en": {
+    "hash": "2434eb7c6bc9a5e3a5a5377225e381e3dabd4cd24384beddd7bf74dd302fbbeb",
+    "url": "/audio/volunteer-course/respect-en-2434eb7c6bc9a5e3.mp3"
+  },
+  "mobility:ka": {
+    "hash": "ec34d62bb9f87c23b467b83ec9888bb84e42e496a5a1be9eca77bdb72d2aed9a",
+    "url": "/audio/volunteer-course/mobility-ka-ec34d62bb9f87c23.mp3"
+  },
+  "mobility:en": {
+    "hash": "79cb2af32e1df414fb20a55ca2973d9c61f35f4c125e9cefca82ef948ad456a1",
+    "url": "/audio/volunteer-course/mobility-en-79cb2af32e1df414.mp3"
+  },
+  "vision:ka": {
+    "hash": "a936dc13c180460cea37247b79472c8c4582b303625516fa88162697b6f04a7f",
+    "url": "/audio/volunteer-course/vision-ka-a936dc13c180460c.mp3"
+  },
+  "vision:en": {
+    "hash": "3a4316f4fde0046ca6907b7f6cd1d32a4a7132ec55f561ea002979e3e5f57142",
+    "url": "/audio/volunteer-course/vision-en-3a4316f4fde0046c.mp3"
+  },
+  "communication:ka": {
+    "hash": "a534fb2c07fc5da246006ecf9e8b2ca047e48de87acddabf7dabe146b7b40edf",
+    "url": "/audio/volunteer-course/communication-ka-a534fb2c07fc5da2.mp3"
+  },
+  "communication:en": {
+    "hash": "a4344783f4a087a7aa157312796af8174d69e82d2e7d2e5700ebc8db0b66464f",
+    "url": "/audio/volunteer-course/communication-en-a4344783f4a087a7.mp3"
+  },
+  "individual:ka": {
+    "hash": "0292ca0a2b84c67014093b28024ee6f2634e77b7331987973631052246707b90",
+    "url": "/audio/volunteer-course/individual-ka-0292ca0a2b84c670.mp3"
+  },
+  "individual:en": {
+    "hash": "fc40747e168de93d1543b660170d8829ff91fb13bfd851d797e259fbdc912c05",
+    "url": "/audio/volunteer-course/individual-en-fc40747e168de93d.mp3"
+  },
+  "boundaries:ka": {
+    "hash": "703bbf5c272dd3494b5d9c3c26fb5e670dd1fcc3a78e35f500cf7fbd9a194081",
+    "url": "/audio/volunteer-course/boundaries-ka-703bbf5c272dd349.mp3"
+  },
+  "boundaries:en": {
+    "hash": "b31a75e223b5db745c46cd69de2159f04ab5c8abeca31b051037279653fa7df2",
+    "url": "/audio/volunteer-course/boundaries-en-b31a75e223b5db74.mp3"
+  }
+}

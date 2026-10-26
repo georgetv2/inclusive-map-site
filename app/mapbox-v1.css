@@ -1,0 +1,22 @@
+#mapboxMap{position:absolute;inset:0;z-index:2;background:#dfe8f3}
+#map{visibility:hidden;pointer-events:none}
+.mapbox-fallback #mapboxMap{display:none}
+.mapbox-fallback #map{visibility:visible;pointer-events:auto}
+.mapboxgl-ctrl-bottom-left,.mapboxgl-ctrl-bottom-right{z-index:5}
+.mapboxgl-ctrl-attrib{font-size:8px!important;background:rgba(255,255,255,.72)!important;backdrop-filter:blur(12px)}
+.mapboxgl-ctrl-group{border:1px solid rgba(255,255,255,.9)!important;border-radius:14px!important;overflow:hidden;box-shadow:0 10px 30px rgba(7,17,31,.14)!important}
+.mapbox-premium-pin{width:42px;height:42px;border:4px solid #fff;border-radius:15px 15px 15px 4px;background:linear-gradient(145deg,#087cf0,#08b9d5);box-shadow:0 12px 24px rgba(8,124,240,.34);display:grid;place-items:center;transform:rotate(-45deg);padding:0}
+.mapbox-premium-pin span{transform:rotate(45deg);color:#fff;font-size:17px}
+.mapbox-premium-pin.help{background:linear-gradient(145deg,#ff455b,#ff8247);box-shadow:0 12px 24px rgba(255,69,91,.34)}
+.mapbox-premium-pin.help.tour{background:linear-gradient(145deg,#e87913,#f5b32f);box-shadow:0 12px 24px rgba(232,121,19,.34)}
+.mapbox-user-dot{width:19px;height:19px;border:4px solid #fff;border-radius:50%;background:#087cf0;box-shadow:0 0 0 9px rgba(8,124,240,.15),0 6px 18px rgba(7,17,31,.28)}
+.route-summary{position:absolute;z-index:820;left:12px;right:12px;bottom:104px;padding:18px;background:rgba(255,255,255,.96);border:1px solid rgba(255,255,255,.9);border-radius:26px;box-shadow:0 20px 55px rgba(7,17,31,.2);backdrop-filter:blur(24px);animation:routeUp .32s cubic-bezier(.2,.8,.2,1)}
+.route-kicker{display:block;color:#087cf0;font-size:9px;font-weight:800;letter-spacing:1.1px}
+.route-metrics{display:flex;align-items:flex-end;gap:10px;margin:5px 0 12px}
+.route-metrics strong{font-size:28px;letter-spacing:-1px}
+.route-metrics span{padding-bottom:4px;color:#718096;font-size:12px;font-weight:700}
+.route-steps{display:grid;gap:7px}
+.route-steps p{margin:0;padding:9px 11px;background:#f2f6fa;border-radius:12px;color:#35475c;font-size:10px;font-weight:600;line-height:1.4}
+.route-close{position:absolute;top:13px;right:13px;width:34px;height:34px;border:0;border-radius:12px;background:#eef2f6;color:#566678;font-size:18px}
+@keyframes routeUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.route-summary{animation:none}}

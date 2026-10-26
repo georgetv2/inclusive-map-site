@@ -1,0 +1,1459 @@
+// Global Password Visibility Toggle
+window.togglePasswordVisibility = function(inputId, btnEl) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  const isPass = (input.type === 'password');
+  input.type = isPass ? 'text' : 'password';
+  const icon = btnEl ? btnEl.querySelector('.material-symbols-rounded') : null;
+  if (icon) {
+    icon.textContent = isPass ? 'visibility_off' : 'visibility';
+  }
+};
+
+window.selectDrawerAuthRole = function(role, tileEl) {
+  const container = document.getElementById('drawer-reg-role-selector');
+  if (container) {
+    container.querySelectorAll('.apple-role-tile').forEach(t => t.classList.remove('active'));
+  }
+  if (tileEl) tileEl.classList.add('active');
+  const roleInput = document.getElementById('drawer-reg-role');
+  if (roleInput) roleInput.value = role;
+  window.selectedDrawerRegRole = role;
+};
+
+window.selectModalAuthRole = function(role, tileEl) {
+  const container = document.getElementById('modal-reg-role-selector');
+  if (container) {
+    container.querySelectorAll('.apple-role-tile').forEach(t => t.classList.remove('active'));
+  }
+  if (tileEl) tileEl.classList.add('active');
+  const roleInput = document.getElementById('reg-role');
+  if (roleInput) roleInput.value = role;
+  window.selectedModalRegRole = role;
+};
+
+/**
+ * Drawer Multi-View Controller for Desktop
+ * Manages tabbed/drawer views: Places, Filters, Companion, Scanner, Assistant, Hub, Auth, Cabinet
+ */
+
+let currentDrawerView = 'places';
+
+function updateDrawerHeader(viewName) {
+
+  const iconEl = document.getElementById('drawer-header-icon');
+  const titleEl = document.getElementById('drawer-header-title');
+  if (!iconEl || !titleEl) return;
+
+  const isEn = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
+
+  const viewMeta = {
+    places: {
+      icon: '<span class="material-symbols-rounded">place</span>',
+      title: isEn ? 'Accessible places' : 'შშმ პირთათვის ადაპტირებული ობიექტები'
+    },
+    saved: {
+      icon: '<span class="material-symbols-rounded">bookmark</span>',
+      title: isEn ? 'Saved Places' : 'შენახული ობიექტები'
+    },
+    navigator: {
+      icon: '<span class="material-symbols-rounded">alt_route</span>',
+      title: isEn ? 'Smart Navigator' : 'ჭკვიანი ნავიგატორი'
+    },
+    filters: {
+      icon: '<span class="material-symbols-rounded">tune</span>',
+      title: isEn ? 'Filter Options' : 'ადაპტაციის ფილტრები'
+    },
+    companion: {
+      icon: '<span class="material-symbols-rounded">volunteer_activism</span>',
+      title: isEn ? 'Request Companion' : 'მეგზურის მოთხოვნა'
+    },
+    scanner: {
+      icon: '<span class="material-symbols-rounded">document_scanner</span>',
+      title: isEn ? 'AI Accessibility Scanner' : 'AI სკანერი და ბარიერები'
+    },
+    assistant: {
+      icon: '<span class="material-symbols-rounded">smart_toy</span>',
+      title: isEn ? 'AI Assistant' : 'AI ინკლუზიური ასისტენტი'
+    },
+    hub: {
+      icon: '<span class="material-symbols-rounded">public</span>',
+      title: isEn ? 'Inclusive Hub Services' : 'ჰაბის სერვისები'
+    },
+    information: {
+      icon: '<span class="material-symbols-rounded">info</span>',
+      title: isEn ? 'Information' : 'ინფორმაცია'
+    },
+    auth: {
+      icon: '<span class="material-symbols-rounded">login</span>',
+      title: isEn ? 'Sign In / Register' : 'ავტორიზაცია / რეგისტრაცია'
+    },
+    cabinet: {
+      icon: '<span class="material-symbols-rounded">person</span>',
+      title: isEn ? 'User Profile & Missions' : 'პირადი კაბინეტი და მისიები'
+    },
+    messages: {
+      icon: '<span class="material-symbols-rounded">smart_toy</span>',
+      title: isEn ? 'Messages & Live Chat' : 'შეტყობინებები და ჩატი'
+    }
+  };
+
+  const meta = viewMeta[viewName] || viewMeta.places;
+  iconEl.innerHTML = meta.icon;
+  titleEl.textContent = meta.title;
+}
+window.updateDrawerHeader = updateDrawerHeader;
+
+function switchDrawerView(viewName, extraData) {
+  const col = document.querySelector('.desktop-left-column');
+  if (!col) return;
+  const previousView = currentDrawerView;
+
+  // Toggle close if clicking currently active view
+  if (currentDrawerView === viewName && !col.classList.contains('drawer-closed') && extraData === undefined) {
+    togglePlacesDrawer(false);
+    return;
+  }
+
+  // Open drawer if closed
+  col.classList.remove('drawer-closed');
+  currentDrawerView = viewName;
+
+  // Update Rail active states
+  document.querySelectorAll('.apple-rail-item').forEach(item => item.classList.remove('active'));
+  const railBtn = document.getElementById('rail-btn-' + viewName);
+  if (railBtn) railBtn.classList.add('active');
+
+  // Update drawer views
+  document.querySelectorAll('.drawer-view').forEach(view => view.classList.remove('active'));
+  const activeView = document.getElementById('drawer-view-' + viewName);
+  if (activeView) activeView.classList.add('active');
+
+  // Update drawer header icon and title
+  updateDrawerHeader(viewName);
+
+  // View specific handlers
+  if (viewName === 'places') {
+    if ((previousView !== 'places' || !document.getElementById('places-list')?.children.length) && typeof renderPlaces === 'function') {
+      renderPlaces();
+    }
+  } else if (viewName === 'saved') {
+    if (typeof window.renderSavedPlacesList === 'function') {
+      window.renderSavedPlacesList('drawer-saved-places-list');
+    }
+  } else if (viewName === 'companion') {
+    if (typeof currentUser !== 'undefined' && currentUser && (currentUser.role === 'volunteer' || currentUser.is_volunteer)) {
+      const isEn = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
+      if (typeof showToast === 'function') {
+        showToast(isEn ? 'Volunteers manage missions in Cabinet' : 'როგორც მოხალისე, თქვენი მისიები პირად კაბინეტშია', 'info');
+      }
+      switchDrawerView('cabinet');
+      return;
+    }
+    prepareCompanionDrawer(extraData);
+  } else if (viewName === 'cabinet') {
+    populateDrawerCabinet();
+  } else if (viewName === 'auth') {
+    // If user is already logged in, redirect to cabinet view
+    if (typeof currentUser !== 'undefined' && currentUser && currentUser.id) {
+      switchDrawerView('cabinet');
+      return;
+    }
+    if (typeof renderGoogleIdentityButtons === 'function') {
+      setTimeout(renderGoogleIdentityButtons, 80);
+    }
+  } else if (viewName === 'navigator') {
+    handleNavigatorViewOpen(extraData);
+  } else if (viewName === 'assistant') {
+    restoreAiChatFromStorage();
+    const aiInp = document.getElementById('drawer-ai-input');
+    if (aiInp) setTimeout(() => aiInp.focus(), 150);
+  } else if (viewName === 'messages') {
+    // STRICT AUTH GUARD: Chat is strictly hidden & forbidden for unauthenticated users!
+    if (typeof currentUser === 'undefined' || !currentUser || !currentUser.id) {
+      switchDrawerView('auth');
+      return;
+    }
+    if (extraData) {
+      openDrawerChatThreadById(extraData);
+    } else {
+      loadDrawerChatList();
+    }
+  }
+}
+
+function togglePlacesDrawer(forceState) {
+  const col = document.querySelector('.desktop-left-column');
+  if (!col) return;
+
+  const isClosed = typeof forceState === 'boolean' 
+    ? !forceState 
+    : !col.classList.contains('drawer-closed');
+
+  col.classList.toggle('drawer-closed', isClosed);
+
+  // Update rail active state
+  document.querySelectorAll('.apple-rail-item').forEach(btn => {
+    btn.classList.toggle('active', !isClosed && btn.id === ('rail-btn-' + currentDrawerView));
+  });
+}
+
+function setPlacesDrawerExpanded(expanded) {
+  const drawer = document.querySelector('.desktop-left-column');
+  const button = document.getElementById('drawer-expand-btn');
+  if (!drawer || !button) return;
+  drawer.classList.toggle('places-expanded', expanded && window.innerWidth > 768);
+  const active = drawer.classList.contains('places-expanded');
+  const label = active ? button.dataset.restoreLabel : button.dataset.expandLabel;
+  button.setAttribute('aria-pressed', String(active));
+  button.setAttribute('aria-label', label);
+  button.title = label;
+  button.querySelector('.material-symbols-rounded').textContent = active ? 'close_fullscreen' : 'open_in_full';
+}
+
+function togglePlacesDrawerSize() {
+  const drawer = document.querySelector('.desktop-left-column');
+  const expand = !drawer?.classList.contains('places-expanded');
+  if (expand && document.body.classList.contains('place-details-open') && typeof closePlaceDetails === 'function') closePlaceDetails();
+  setPlacesDrawerExpanded(expand);
+}
+
+window.addEventListener('resize', () => {
+  if (window.innerWidth <= 768 && document.querySelector('.desktop-left-column.places-expanded')) setPlacesDrawerExpanded(false);
+});
+
+/**
+ * Prepares the companion request view inside the drawer
+ */
+
+/**
+ * Calculates live duration in hours between start and end time in Companion Drawer
+ */
+function updateDrawerCompanionDuration() {
+  const startTime = document.getElementById('drawer-req-start-time')?.value || '14:00';
+  const endTime = document.getElementById('drawer-req-end-time')?.value || '16:00';
+  const durationValEl = document.getElementById('drawer-req-duration-value');
+  if (!durationValEl) return;
+
+  const [h1, m1] = startTime.split(':').map(Number);
+  const [h2, m2] = endTime.split(':').map(Number);
+
+  let minutes1 = (isNaN(h1) ? 14 : h1) * 60 + (isNaN(m1) ? 0 : m1);
+  let minutes2 = (isNaN(h2) ? 16 : h2) * 60 + (isNaN(m2) ? 0 : m2);
+
+  if (minutes2 <= minutes1) {
+    minutes2 += 24 * 60;
+  }
+
+  const diffHours = (minutes2 - minutes1) / 60;
+  const roundedHours = Math.round(diffHours * 10) / 10;
+  const isEn = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
+
+  durationValEl.textContent = `${roundedHours} ${isEn ? 'hours' : 'საათი'} (${Math.round(roundedHours * 60)} ${isEn ? 'min' : 'წთ'})`;
+  window.currentDrawerCalculatedHours = roundedHours;
+}
+window.updateDrawerCompanionDuration = updateDrawerCompanionDuration;
+
+function prepareCompanionDrawer(placeId) {
+  let activeUser = (typeof currentUser !== 'undefined' && currentUser && currentUser.id) ? currentUser : null;
+  if (!activeUser) {
+    try {
+      const cached = localStorage.getItem('inclusivehub_user');
+      if (cached) activeUser = JSON.parse(cached);
+    } catch(e) {}
+  }
+
+  const isLogged = !!(activeUser && activeUser.id);
+  const isVol = isLogged && (activeUser.role === 'volunteer' || activeUser.is_volunteer);
+
+  const guestCard = document.getElementById('drawer-companion-guest-card');
+  const volCard = document.getElementById('drawer-companion-volunteer-card');
+  const memberArea = document.getElementById('drawer-companion-member-area');
+
+  // Case 1: Unauthorized / Guest User
+  if (!isLogged) {
+    if (guestCard) guestCard.style.display = 'block';
+    if (volCard) volCard.style.display = 'none';
+    if (memberArea) memberArea.style.display = 'none';
+    return;
+  }
+
+  // Case 2: Logged-in Volunteer
+  if (isVol) {
+    if (guestCard) guestCard.style.display = 'none';
+    if (volCard) volCard.style.display = 'block';
+    if (memberArea) memberArea.style.display = 'none';
+    return;
+  }
+
+  // Case 3: Logged-in Member / PwD Beneficiary
+  if (guestCard) guestCard.style.display = 'none';
+  if (volCard) volCard.style.display = 'none';
+  if (memberArea) memberArea.style.display = 'block';
+
+  // ALWAYS PRE-FILL USER PROFILE DATA (NAME & PHONE)
+  if (activeUser) {
+    const nameInput = document.getElementById('drawer-req-name');
+    const phoneInput = document.getElementById('drawer-req-phone');
+    const profileName = activeUser.full_name || activeUser.name || activeUser.displayName || activeUser.username || '';
+    const profilePhone = activeUser.phone || activeUser.user_phone || activeUser.tel || activeUser.phoneNumber || '';
+
+    if (nameInput && profileName) {
+      nameInput.value = profileName;
+    }
+    if (phoneInput && profilePhone) {
+      phoneInput.value = profilePhone;
+    }
+  }
+
+  // Default date and default start/end times in Asia/Tbilisi
+  try {
+    const tbilisiStr = new Date().toLocaleString('en-US', { timeZone: 'Asia/Tbilisi' });
+    const tbilisiNow = new Date(tbilisiStr);
+    const pad = n => String(n).padStart(2, '0');
+    const dateStr = `${tbilisiNow.getFullYear()}-${pad(tbilisiNow.getMonth() + 1)}-${pad(tbilisiNow.getDate())}`;
+    const startStr = `${pad(tbilisiNow.getHours())}:${pad(tbilisiNow.getMinutes())}`;
+    const endObj = new Date(tbilisiNow.getTime() + 2 * 60 * 60 * 1000);
+    const endStr = `${pad(endObj.getHours())}:${pad(endObj.getMinutes())}`;
+
+    const dateInput = document.getElementById('drawer-req-date');
+    if (dateInput && !dateInput.value) dateInput.value = dateStr;
+    const startInput = document.getElementById('drawer-req-start-time');
+    if (startInput && !startInput.value) startInput.value = startStr;
+    const endInput = document.getElementById('drawer-req-end-time');
+    if (endInput && !endInput.value) endInput.value = endStr;
+  } catch(e) {
+    const dateInput = document.getElementById('drawer-req-date');
+    if (dateInput && !dateInput.value) dateInput.value = new Date().toISOString().split('T')[0];
+  }
+  updateDrawerCompanionDuration();
+  initializeDrawerCompanionWizard();
+
+  const selectedPlaceCard = document.getElementById('drawer-companion-selected-card');
+  const pickerCard = document.getElementById('drawer-companion-picker-card');
+  const placeNameEl = document.getElementById('drawer-companion-place-name');
+  const placeAddrEl = document.getElementById('drawer-companion-place-addr');
+  const placeInput = document.getElementById('drawer-req-place-id');
+  const placeSelect = document.getElementById('drawer-companion-place-select');
+  const customDestInput = document.getElementById('drawer-req-custom-destination');
+  const isEn = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
+
+  const placesList = (typeof allPlaces !== 'undefined' && Array.isArray(allPlaces) && allPlaces.length > 0)
+    ? allPlaces
+    : (typeof places !== 'undefined' && Array.isArray(places) ? places : (typeof window.places !== 'undefined' && Array.isArray(window.places) ? window.places : []));
+
+  // Populate placeSelect dropdown if empty
+  if (placeSelect && placeSelect.options.length <= 1 && placesList.length > 0) {
+    placesList.forEach(p => {
+      const pName = p.name || p.titleGE || p.titleEN || p.title || ('ადგილი #' + p.id);
+      const pAddr = p.address || p.addressGE || p.addressEN || '';
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = pName + (pAddr ? ' — ' + pAddr : '');
+      placeSelect.appendChild(opt);
+    });
+  }
+
+  if (placeId && placesList.length > 0) {
+    const place = placesList.find(p => String(p.id) === String(placeId));
+    if (place) {
+      const pName = place.name || place.titleGE || place.titleEN || place.title || 'ადგილი';
+      const pAddr = place.address || place.addressGE || place.addressEN || '';
+      if (placeNameEl) placeNameEl.textContent = pName;
+      if (placeAddrEl) placeAddrEl.textContent = pAddr ? (pAddr) : '';
+      if (placeInput) placeInput.value = place.id;
+      if (placeSelect) placeSelect.value = place.id;
+      if (customDestInput) customDestInput.value = '';
+      if (selectedPlaceCard) selectedPlaceCard.style.display = 'block';
+      if (pickerCard) pickerCard.style.display = 'none';
+      return;
+    }
+  }
+
+  // If no place is pre-selected
+  if (selectedPlaceCard) selectedPlaceCard.style.display = 'none';
+  if (pickerCard) pickerCard.style.display = 'block';
+  if (placeInput) placeInput.value = '';
+  if (placeSelect) placeSelect.value = '';
+}
+window.prepareCompanionDrawer = prepareCompanionDrawer;
+
+/**
+ * Clears current selected place in companion drawer so user can choose another
+ */
+function clearCompanionSelectedPlace() {
+  const selectedPlaceCard = document.getElementById('drawer-companion-selected-card');
+  const pickerCard = document.getElementById('drawer-companion-picker-card');
+  const placeInput = document.getElementById('drawer-req-place-id');
+  const placeSelect = document.getElementById('drawer-companion-place-select');
+  const customDestInput = document.getElementById('drawer-req-custom-destination');
+
+  if (selectedPlaceCard) selectedPlaceCard.style.display = 'none';
+  if (pickerCard) pickerCard.style.display = 'block';
+  if (placeInput) placeInput.value = '';
+  if (placeSelect) placeSelect.value = '';
+  if (customDestInput) customDestInput.value = '';
+}
+window.clearCompanionSelectedPlace = clearCompanionSelectedPlace;
+
+/**
+ * Triggered when user selects a place from the dropdown inside companion drawer
+ */
+function onCompanionSelectPlaceChange(selectedId) {
+  if (!selectedId) return;
+  prepareCompanionDrawer(selectedId);
+}
+window.onCompanionSelectPlaceChange = onCompanionSelectPlaceChange;
+
+/**
+ * Redirects user to Places view to select an object visually
+ */
+function browsePlacesForCompanion() {
+  const isEn = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
+  if (typeof showToast === 'function') {
+    showToast(isEn ? 'Select a destination and click "Request Companion"' : 'აირჩიეთ სასურველი ობიექტი და დააჭირეთ „მეგზურის გამოძახებას“', 'info');
+  }
+  switchDrawerView('places');
+}
+window.browsePlacesForCompanion = browsePlacesForCompanion;
+
+/**
+ * Submits companion request from drawer
+ */
+async function submitCompanionRequestFromDrawer(e) {
+  if (e) e.preventDefault();
+  
+  const name = document.getElementById('drawer-req-name')?.value.trim();
+  const phone = document.getElementById('drawer-req-phone')?.value.trim();
+  const placeId = document.getElementById('drawer-req-place-id')?.value;
+  const customDest = document.getElementById('drawer-req-custom-destination')?.value.trim();
+  const assistType = document.getElementById('drawer-req-type')?.value;
+  const reqDate = document.getElementById('drawer-req-date')?.value;
+  const startTime = document.getElementById('drawer-req-start-time')?.value;
+  const endTime = document.getElementById('drawer-req-end-time')?.value;
+  const pickupAddress = document.getElementById('drawer-req-pickup')?.value.trim();
+  const notes = document.getElementById('drawer-req-notes')?.value.trim();
+  const isEn = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
+
+  if (!name || !phone) {
+    if (typeof showToast === 'function') {
+      showToast(isEn ? 'Please provide your name and phone number' : 'გთხოვთ შეიყვანოთ სახელი და ტელეფონის ნომერი', 'error');
+    }
+    return;
+  }
+
+  let finalPlaceTitle = '';
+  let finalPlaceId = placeId ? parseInt(placeId, 10) : 0;
+
+  let finalPlaceLat = 0;
+  let finalPlaceLng = 0;
+  const placesList = (typeof allPlaces !== 'undefined' && Array.isArray(allPlaces) && allPlaces.length > 0)
+    ? allPlaces
+    : (typeof places !== 'undefined' && Array.isArray(places) ? places : (typeof window.places !== 'undefined' && Array.isArray(window.places) ? window.places : []));
+
+  if (finalPlaceId && placesList.length > 0) {
+    const p = placesList.find(pl => String(pl.id) === String(finalPlaceId));
+    if (p) {
+      if (!finalPlaceTitle) finalPlaceTitle = p.name || p.titleGE || p.titleEN || p.title || '';
+      finalPlaceLat = parseFloat(p.lat || 0);
+      finalPlaceLng = parseFloat(p.lng || 0);
+    }
+  }
+  if (!finalPlaceTitle && customDest) {
+    finalPlaceTitle = customDest;
+  }
+
+  if (!finalPlaceId && !customDest) {
+    if (typeof showToast === 'function') {
+      showToast(isEn ? 'Please select a destination venue or enter a destination address' : 'გთხოვთ აირჩიოთ დანიშნულების ობიექტი ან ჩაწეროთ მისამართი', 'error');
+    }
+    return;
+  }
+
+  const hoursCalculated = window.currentDrawerCalculatedHours || 1.0;
+  const payload = {
+    user_name: name,
+    user_phone: phone,
+    place_id: finalPlaceId || 0,
+    place_title: finalPlaceTitle,
+    lat: finalPlaceLat,
+    lng: finalPlaceLng,
+    assistance_type: assistType,
+    date_time: `${reqDate} (${startTime || '14:00'} - ${endTime || '16:00'}, ${hoursCalculated} ${isEn ? 'hrs' : 'სთ'})`,
+    start_time: startTime || '14:00',
+    end_time: endTime || '16:00',
+    hours_calculated: hoursCalculated,
+    meeting_point: pickupAddress || (isEn ? 'Location specified by requester' : 'მითითებულია ბენეფიციარის მიერ'),
+    comment: notes || '',
+    contact_method: document.getElementById('drawer-req-contact')?.value || 'call',
+    communication_language: document.getElementById('drawer-req-language')?.value || 'ka',
+    wheelchair_type: document.getElementById('drawer-req-wheelchair')?.value || 'none',
+    adapted_vehicle: document.getElementById('drawer-req-vehicle')?.value || 'no',
+    assistance_animal: document.getElementById('drawer-req-animal')?.value || 'no',
+    sign_language: document.getElementById('drawer-req-sign')?.value || 'no',
+    time_flexibility: document.getElementById('drawer-req-time-flexibility')?.value || 'fixed',
+    urgency: document.getElementById('drawer-req-urgency')?.value || 'normal',
+    user_id: (typeof currentUser !== 'undefined' && currentUser) ? currentUser.id : null
+  };
+
+  try {
+    const res = await fetch('submit_request.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const result = await res.json();
+    if (result.success) {
+      if (typeof showToast === 'function') {
+        showToast(isEn ? 'Companion request submitted successfully!' : 'მეგზურის მოთხოვნა წარმატებით გაიგზავნა!', 'success');
+      }
+      switchDrawerView('cabinet');
+    } else {
+      if (typeof showToast === 'function') {
+        showToast(result.error || (isEn ? 'Failed to submit request' : 'მოთხოვნის გაგზავნა ვერ მოხერხდა'), 'error');
+      }
+    }
+  } catch(err) {
+    console.error('Submit error:', err);
+    if (typeof showToast === 'function') {
+      showToast(isEn ? 'Submission error. Please try again.' : 'შეცდომა გაგზავნისას. სცადეთ თავიდან.', 'error');
+    }
+  }
+}
+
+/**
+ * Populates drawer cabinet view with current user's profile and missions
+ */
+function populateDrawerCabinet() {
+  if (typeof currentUser === 'undefined' || !currentUser || !currentUser.id) {
+    switchDrawerView('auth');
+    return;
+  }
+
+  const avatarImg = document.getElementById('drawer-cabinet-avatar');
+  const nameEl = document.getElementById('drawer-cabinet-name');
+  const roleEl = document.getElementById('drawer-cabinet-role');
+  const volToggle = document.getElementById('drawer-cabinet-vol-toggle');
+  const isEn = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
+
+  if (avatarImg) avatarImg.src = currentUser.avatar || 'https://www.w3schools.com/howto/img_avatar.png';
+  const userDisplayName = currentUser.full_name || currentUser.name || currentUser.username || (isEn ? 'User' : 'მომხმარებელი');
+  if (nameEl) nameEl.textContent = userDisplayName;
+  
+  const isVol = currentUser.role === 'volunteer' || currentUser.is_volunteer;
+  if (roleEl) {
+    roleEl.innerHTML = isVol ? (isEn ? '<span class="material-symbols-rounded" style="font-size: 14px; color: #16a34a; vertical-align: middle;">check_circle</span> Volunteer' : '<span class="material-symbols-rounded" style="font-size: 14px; color: #16a34a; vertical-align: middle;">check_circle</span> მოხალისე') : (isEn ? 'Member' : 'მომხმარებელი');
+    roleEl.className = 'drawer-cabinet-badge ' + (isVol ? 'vol' : 'member');
+  }
+
+  if (volToggle) {
+    volToggle.checked = !!(typeof isVolunteerMode !== 'undefined' && isVolunteerMode);
+  }
+
+  // Populate volunteer statistics cards if user is a volunteer
+  const volStatsEl = document.getElementById('drawer-cabinet-volunteer-stats');
+  if (volStatsEl) {
+    if (isVol) {
+      volStatsEl.style.display = 'block';
+      const hoursEl = document.getElementById('drawer-cab-vol-hours');
+      const missionsEl = document.getElementById('drawer-cab-vol-missions');
+      if (hoursEl) hoursEl.textContent = currentUser.volunteer_hours || 0;
+      if (missionsEl) missionsEl.textContent = currentUser.completed_missions || 0;
+    } else {
+      volStatsEl.style.display = 'none';
+    }
+  }
+
+  // Pre-fill profile edit fields
+  if (typeof prefillDrawerEditProfile === 'function') {
+    prefillDrawerEditProfile();
+  }
+
+  // Load user missions
+  loadDrawerMissions();
+}
+
+/**
+ * Switch Cabinet Drawer tab between 'missions' and 'profile'
+ */
+function switchCabinetDrawerTab(tab) {
+  const missionsPanel = document.getElementById('drawer-cabinet-missions-panel');
+  const profilePanel = document.getElementById('drawer-cabinet-profile-panel');
+  const editBtnSpan = document.querySelector('.drawer-cabinet-edit-btn span');
+  const editBtn = document.querySelector('.drawer-cabinet-edit-btn');
+
+  if (missionsPanel) missionsPanel.style.display = (tab === 'missions') ? 'block' : 'none';
+  if (profilePanel) profilePanel.style.display = (tab === 'profile') ? 'block' : 'none';
+
+  const isEn = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
+  if (editBtnSpan) {
+    if (tab === 'profile') {
+      editBtnSpan.textContent = isEn ? 'Missions' : 'მისიები';
+      if (editBtn) editBtn.classList.add('active');
+    } else {
+      editBtnSpan.textContent = isEn ? 'Edit' : 'რედაქტირება';
+      if (editBtn) editBtn.classList.remove('active');
+    }
+  }
+
+  if (tab === 'profile') {
+    prefillDrawerEditProfile();
+  }
+}
+window.switchCabinetDrawerTab = switchCabinetDrawerTab;
+
+/**
+ * Quick toggle to show/hide profile edit form
+ */
+function toggleDrawerEditProfile(force) {
+  const profilePanel = document.getElementById('drawer-cabinet-profile-panel');
+  const isProfileVisible = profilePanel && profilePanel.style.display === 'block';
+  const show = (typeof force === 'boolean') ? force : !isProfileVisible;
+  switchCabinetDrawerTab(show ? 'profile' : 'missions');
+}
+window.toggleDrawerEditProfile = toggleDrawerEditProfile;
+
+/**
+ * Focuses a mission on the map directly from the cabinet card
+ */
+function focusMissionOnMap(reqId, placeId) {
+  if (typeof closeDrawer === 'function') {
+    closeDrawer();
+  }
+  if (typeof focusRequest === 'function') {
+    focusRequest(reqId);
+  } else if (typeof focusPlace === 'function' && placeId) {
+    focusPlace(placeId);
+  }
+}
+window.focusMissionOnMap = focusMissionOnMap;
+
+/**
+ * Pre-fills the profile edit form inside the drawer from currentUser
+ */
+function prefillDrawerEditProfile() {
+  if (typeof currentUser === 'undefined' || !currentUser) return;
+
+  const fullNameInput = document.getElementById('drawer-edit-fullname');
+  const phoneInput = document.getElementById('drawer-edit-phone');
+  const ageInput = document.getElementById('drawer-edit-age');
+  const emailInput = document.getElementById('drawer-edit-email');
+  const bioInput = document.getElementById('drawer-edit-bio');
+
+  if (fullNameInput) fullNameInput.value = currentUser.full_name || currentUser.name || currentUser.username || '';
+  if (phoneInput) phoneInput.value = currentUser.phone || '';
+  if (ageInput) ageInput.value = currentUser.age || '';
+  if (emailInput) emailInput.value = currentUser.email || currentUser.username || '';
+  if (bioInput) bioInput.value = currentUser.bio || '';
+
+  const isVolunteer = currentUser.role === 'volunteer' || currentUser.is_volunteer;
+  const volSection = document.getElementById('drawer-edit-section-volunteer');
+  const wheelchairSection = document.getElementById('drawer-edit-section-wheelchair');
+
+  if (isVolunteer) {
+    if (volSection) volSection.style.display = 'block';
+    if (wheelchairSection) wheelchairSection.style.display = 'none';
+
+    const langInput = document.getElementById('drawer-edit-languages');
+    const transportInput = document.getElementById('drawer-edit-transport-type');
+    const availInput = document.getElementById('drawer-edit-availability');
+
+    if (langInput) langInput.value = currentUser.languages || '';
+    if (transportInput) transportInput.value = currentUser.transport_type || '';
+    if (availInput) availInput.value = currentUser.availability_schedule || '';
+  } else {
+    if (volSection) volSection.style.display = 'none';
+    if (wheelchairSection) wheelchairSection.style.display = 'block';
+
+    const disCat = document.getElementById('drawer-edit-disability-category');
+    if (disCat && currentUser.disability_category) disCat.value = currentUser.disability_category;
+
+    const usesWheelchair = document.getElementById('drawer-edit-uses-wheelchair');
+    const hasWheelchair = !!(currentUser.uses_wheelchair === true || currentUser.uses_wheelchair === 1 || currentUser.uses_wheelchair === '1' || currentUser.disability_category === 'wheelchair');
+    if (usesWheelchair) {
+      usesWheelchair.checked = hasWheelchair;
+      toggleDrawerWheelchairSpecs(hasWheelchair);
+    }
+
+    const typeSelect = document.getElementById('drawer-edit-wheelchair-sub-type');
+    if (typeSelect && currentUser.wheelchair_sub_type) typeSelect.value = currentUser.wheelchair_sub_type;
+
+    const widthInput = document.getElementById('drawer-edit-wheelchair-width');
+    const lengthInput = document.getElementById('drawer-edit-wheelchair-length');
+    const weightInput = document.getElementById('drawer-edit-wheelchair-weight');
+    const rampInput = document.getElementById('drawer-edit-wheelchair-max-ramp');
+    const notesInput = document.getElementById('drawer-edit-special-notes');
+
+    if (widthInput) widthInput.value = currentUser.wheelchair_width || '';
+    if (lengthInput) lengthInput.value = currentUser.wheelchair_length || '';
+    if (weightInput) weightInput.value = currentUser.wheelchair_weight || '';
+    if (rampInput) rampInput.value = currentUser.wheelchair_max_ramp || '';
+    if (notesInput) notesInput.value = currentUser.special_notes || '';
+  }
+}
+window.prefillDrawerEditProfile = prefillDrawerEditProfile;
+
+/**
+ * Handles disability category change
+ */
+function toggleDrawerDisabilityFields() {
+  const cat = document.getElementById('drawer-edit-disability-category')?.value;
+  const usesWheelchair = document.getElementById('drawer-edit-uses-wheelchair');
+  if (cat === 'wheelchair' && usesWheelchair) {
+    usesWheelchair.checked = true;
+    toggleDrawerWheelchairSpecs(true);
+  }
+}
+window.toggleDrawerDisabilityFields = toggleDrawerDisabilityFields;
+
+/**
+ * Shows/hides wheelchair dimensions group
+ */
+function toggleDrawerWheelchairSpecs(isChecked) {
+  const group = document.getElementById('drawer-wheelchair-specs-group');
+  if (group) group.style.display = isChecked ? 'block' : 'none';
+}
+window.toggleDrawerWheelchairSpecs = toggleDrawerWheelchairSpecs;
+
+/**
+ * Handle Profile Update submission from Drawer form
+ */
+async function handleDrawerProfileUpdate(e) {
+  if (e) e.preventDefault();
+  const isEn = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
+  const submitBtn = document.getElementById('drawer-edit-submit-btn');
+
+  const fullName = document.getElementById('drawer-edit-fullname')?.value.trim();
+  const phone = document.getElementById('drawer-edit-phone')?.value.trim();
+  const email = document.getElementById('drawer-edit-email')?.value.trim();
+  const age = document.getElementById('drawer-edit-age')?.value;
+  const bio = document.getElementById('drawer-edit-bio')?.value.trim();
+  const curPass = document.getElementById('drawer-edit-current-password')?.value;
+  const newPass = document.getElementById('drawer-edit-new-password')?.value;
+
+  if (!fullName || !phone || !email) {
+    if (typeof showToast === 'function') {
+      showToast(isEn ? 'Please fill in required fields (Name, Phone, Email)' : 'გთხოვთ შეავსოთ სავალდებულო ველები (სახელი, ტელეფონი, ელფოსტა)', 'error');
+    }
+    return;
+  }
+
+  const payload = {
+    full_name: fullName,
+    phone: phone,
+    email: email,
+    age: age ? parseInt(age, 10) : null,
+    bio: bio,
+    current_password: curPass || '',
+    new_password: newPass || '',
+    disability_category: document.getElementById('drawer-edit-disability-category')?.value || 'wheelchair',
+    uses_wheelchair: document.getElementById('drawer-edit-uses-wheelchair')?.checked || false,
+    wheelchair_sub_type: document.getElementById('drawer-edit-wheelchair-sub-type')?.value || 'manual',
+    wheelchair_width: document.getElementById('drawer-edit-wheelchair-width')?.value.trim() || '',
+    wheelchair_length: document.getElementById('drawer-edit-wheelchair-length')?.value.trim() || '',
+    wheelchair_weight: document.getElementById('drawer-edit-wheelchair-weight')?.value.trim() || '',
+    wheelchair_max_ramp: document.getElementById('drawer-edit-wheelchair-max-ramp')?.value.trim() || '',
+    special_notes: document.getElementById('drawer-edit-special-notes')?.value.trim() || '',
+    languages: document.getElementById('drawer-edit-languages')?.value.trim() || '',
+    transport_type: document.getElementById('drawer-edit-transport-type')?.value.trim() || '',
+    availability_schedule: document.getElementById('drawer-edit-availability')?.value.trim() || ''
+  };
+
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = `<span class="material-symbols-rounded" style="font-size: 16px; vertical-align: middle; margin-right: 4px;">schedule</span> <span>${isEn ? 'Saving...' : 'ინახება...'}</span>`;
+  }
+
+  try {
+    const res = await fetch('update_profile.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (data.success) {
+      currentUser = data.user;
+      try { localStorage.setItem('inclusivehub_user', JSON.stringify(currentUser)); } catch(e){}
+
+      // Clear password inputs
+      if (document.getElementById('drawer-edit-current-password')) document.getElementById('drawer-edit-current-password').value = '';
+      if (document.getElementById('drawer-edit-new-password')) document.getElementById('drawer-edit-new-password').value = '';
+
+      // Update cabinet views & headers
+      populateDrawerCabinet();
+      if (typeof updateAuthProfileUI === 'function') updateAuthProfileUI();
+      if (typeof updateRailProfileUI === 'function') updateRailProfileUI();
+
+      if (typeof showToast === 'function') {
+        showToast(isEn ? 'Profile updated successfully!' : 'პროფილი წარმატებით განახლდა!', 'success');
+      }
+
+      // Switch back to missions tab
+      switchCabinetDrawerTab('missions');
+    } else {
+      if (typeof showToast === 'function') {
+        showToast(data.error || (isEn ? 'Failed to update profile' : 'პროფილის განახლება ვერ მოხერხდა'), 'error');
+      }
+    }
+  } catch(err) {
+    console.error("Drawer profile update error:", err);
+    if (typeof showToast === 'function') {
+      showToast(isEn ? 'Connection error' : 'კავშირის შეცდომა', 'error');
+    }
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = `<span class="material-symbols-rounded" style="font-size: 16px; vertical-align: middle; margin-right: 4px;">save</span> ${isEn ? 'Save Profile' : 'მონაცემების შენახვა'}`;
+    }
+  }
+}
+window.handleDrawerProfileUpdate = handleDrawerProfileUpdate;
+
+/**
+ * Handle Avatar image file upload from Drawer cabinet card
+ */
+async function handleDrawerAvatarUpload(e) {
+  const fileInput = e.target;
+  if (!fileInput || !fileInput.files || fileInput.files.length === 0) return;
+  const file = fileInput.files[0];
+  fileInput.value = '';
+  const isEn = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
+
+  if (typeof showToast === 'function') {
+    showToast(isEn ? 'Uploading profile photo...' : 'პროფილის ფოტო იტვირთება...', 'info');
+  }
+
+  const formData = new FormData();
+  formData.append('avatar', file);
+
+  try {
+    const res = await fetch('upload_avatar.php', {
+      method: 'POST',
+      body: formData
+    });
+    const data = await res.json();
+    if (data.success) {
+      if (typeof currentUser !== 'undefined' && currentUser) {
+        currentUser.avatar = data.avatar_url;
+        try { localStorage.setItem('inclusivehub_user', JSON.stringify(currentUser)); } catch(e){}
+      }
+      const avatarImg = document.getElementById('drawer-cabinet-avatar');
+      if (avatarImg) avatarImg.src = data.avatar_url;
+
+      if (typeof updateAuthProfileUI === 'function') updateAuthProfileUI();
+      if (typeof updateRailProfileUI === 'function') updateRailProfileUI();
+
+      if (typeof showToast === 'function') {
+        showToast(isEn ? 'Profile photo updated successfully!' : 'პროფილის ფოტო წარმატებით განახლდა!', 'success');
+      }
+    } else {
+      if (typeof showToast === 'function') {
+        showToast(data.error || (isEn ? 'Failed to upload photo' : 'ფოტოს ატვირთვა ვერ მოხერხდა'), 'error');
+      }
+    }
+  } catch(err) {
+    console.error("Avatar upload failed:", err);
+    if (typeof showToast === 'function') {
+      showToast(isEn ? 'Avatar upload failed' : 'ფოტოს ატვირთვა ვერ მოხერხდა', 'error');
+    }
+  }
+}
+window.handleDrawerAvatarUpload = handleDrawerAvatarUpload;
+
+/**
+ * Update Drawer Filters UI & Active Filters Summary Bar
+ */
+function updateDrawerFiltersUI() {
+  const isEn = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
+  const activeFeaturesList = (typeof activeFeatures !== 'undefined' && Array.isArray(activeFeatures)) ? activeFeatures : [];
+  const activeCategoriesList = (typeof window.activeCategories !== 'undefined' && Array.isArray(window.activeCategories)) ? window.activeCategories : [];
+
+  // Update feature chips
+  document.querySelectorAll('.drawer-chip-btn[data-feature]').forEach(btn => {
+    const feat = btn.getAttribute('data-feature');
+    const isActive = activeFeaturesList.includes(feat);
+    btn.classList.toggle('active', isActive);
+  });
+
+  // Update category chips
+  document.querySelectorAll('.drawer-chip-btn[data-category]').forEach(btn => {
+    const cat = btn.getAttribute('data-category');
+    let isActive = false;
+    if (cat === 'all') {
+      isActive = activeCategoriesList.length === 0 || activeCategoriesList.includes('all');
+    } else {
+      isActive = activeCategoriesList.includes(cat);
+    }
+    btn.classList.toggle('active', isActive);
+  });
+
+  // Update Active Filters Summary Bar
+  const summaryBar = document.getElementById('drawer-active-filters-summary');
+  const chipsContainer = document.getElementById('drawer-active-chips-container');
+  const badgeCnt = document.getElementById('drawer-active-filters-badge-cnt');
+
+  const featureLabels = {
+    wheelchair: isEn ? 'Wheelchair-accessible entrance' : 'ეტლით ხელმისაწვდომი შესასვლელი',
+    ramp: isEn ? 'Ramp' : 'პანდუსი',
+    toilet: isEn ? 'Accessible restroom' : 'ადაპტირებული საპირფარეშო',
+    parking: isEn ? 'Wheelchair-accessible car park' : 'ობიექტის შშმ პარკინგი',
+    path: isEn ? 'Path' : 'ბილიკი',
+    braille: isEn ? 'Path' : 'ბილიკი',
+    elevator: isEn ? 'Elevator' : 'ლიფტი',
+    entrance: isEn ? 'Step-Free' : 'უსაფეხურო'
+  };
+
+  const categoryLabels = {
+    cafe: isEn ? 'Cafe' : 'კაფე',
+    pharmacy: isEn ? 'Pharmacy' : 'აფთიაქი',
+    clinic: isEn ? 'Clinic' : 'კლინიკა',
+    bank: isEn ? 'Bank' : 'ბანკი',
+    shop: isEn ? 'Shop' : 'მაღაზია',
+    mall: isEn ? 'Mall' : 'მოლი',
+    park: isEn ? 'Park' : 'პარკი',
+    hotel: isEn ? 'Hotel' : 'სასტუმრო',
+    museum: isEn ? 'Museum' : 'მუზეუმი',
+    metro: isEn ? 'Metro' : 'მეტრო',
+    notary: isEn ? 'Notary' : 'სანოტარო',
+    beauty: isEn ? 'Beauty' : 'სილამაზე',
+    school: isEn ? 'School' : 'სკოლა'
+  };
+
+  const activeItems = [];
+  activeFeaturesList.forEach(feat => {
+    activeItems.push({
+      type: 'feature',
+      id: feat,
+      label: featureLabels[feat] || feat
+    });
+  });
+
+  activeCategoriesList.forEach(cat => {
+    if (cat && cat !== 'all') {
+      activeItems.push({
+        type: 'category',
+        id: cat,
+        label: categoryLabels[cat] || cat
+      });
+    }
+  });
+
+  if (badgeCnt) badgeCnt.textContent = activeItems.length;
+
+  if (summaryBar && chipsContainer) {
+    if (activeItems.length > 0) {
+      summaryBar.style.display = 'block';
+      chipsContainer.innerHTML = activeItems.map(item => `
+        <span class="drawer-active-tag">
+          <span>${item.label}</span>
+          <button type="button" class="drawer-active-tag-remove" onclick="${item.type === 'feature' ? `toggleFeatureFilter('${item.id}')` : `toggleCategoryFilter('${item.id}')`}" title="${isEn ? 'Remove' : 'წაშლა'}">✕</button>
+        </span>
+      `).join('');
+    } else {
+      summaryBar.style.display = 'none';
+      chipsContainer.innerHTML = '';
+    }
+  }
+
+  // Sync Left Rail badge
+  const railBadge = document.getElementById('rail-filters-count-badge');
+  if (railBadge) {
+    if (activeItems.length > 0) {
+      railBadge.textContent = activeItems.length;
+      railBadge.style.display = 'inline-flex';
+    } else {
+      railBadge.style.display = 'none';
+    }
+  }
+}
+window.updateDrawerFiltersUI = updateDrawerFiltersUI;
+
+/**
+ * Set subfilter for Drawer Cabinet missions (offered | active | pending | completed)
+ */
+function setDrawerCabinetSubFilter(filterStatus) {
+  window.cabinetMissionsSubFilter = filterStatus;
+  
+  // Highlight active tab
+  const tabs = ['offered', 'active', 'pending', 'completed'];
+  tabs.forEach(tab => {
+    const tabEl = document.getElementById('drawer-subfilter-' + tab);
+    if (tabEl) {
+      tabEl.classList.toggle('active', tab === filterStatus);
+    }
+  });
+
+  loadDrawerMissions(filterStatus);
+}
+window.setDrawerCabinetSubFilter = setDrawerCabinetSubFilter;
+
+/**
+ * Loads user missions into the drawer cabinet missions container with full status filtering
+ */
+async function loadDrawerMissions(statusFilter) {
+  const container = document.getElementById('drawer-cabinet-missions-list');
+  if (!container) return;
+
+  const isEn = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
+  container.innerHTML = `<div style="text-align: center; padding: 24px; color: var(--text-light); font-size: 0.82rem;">${isEn ? 'Loading missions...' : 'მისიები იტვირთება...'}</div>`;
+
+  try {
+    const res = await fetch('get_requests.php?t=' + Date.now());
+    const requests = await res.json();
+    
+    if (typeof currentUser === 'undefined' || !currentUser) {
+      container.innerHTML = `<div style="text-align: center; padding: 24px; color: var(--text-light); font-size: 0.84rem;">${isEn ? 'Please sign in to view missions' : 'გთხოვთ გაიაროთ ავტორიზაცია'}</div>`;
+      return;
+    }
+
+    const isVolunteer = currentUser.role === 'volunteer' || currentUser.is_volunteer;
+
+    // Filter for current user
+    let userRequests = [];
+    if (isVolunteer) {
+      userRequests = (requests || []).filter(r => r.volunteer_id === currentUser.id || r.status === 'pending');
+    } else {
+      userRequests = (requests || []).filter(r => r.requester_id === currentUser.id);
+    }
+
+    // Separate by status
+    const offeredRequests = userRequests.filter(r => r.status === 'offered');
+    const activeRequests = userRequests.filter(r => r.status === 'accepted' || r.status === 'confirmed');
+    const pendingRequests = userRequests.filter(r => r.status === 'pending');
+    const completedRequests = userRequests.filter(r => r.status === 'completed');
+
+    // Update count badges
+    const cntOffered = document.getElementById('drawer-cnt-offered');
+    const cntActive = document.getElementById('drawer-cnt-active');
+    const cntPending = document.getElementById('drawer-cnt-pending');
+    const cntCompleted = document.getElementById('drawer-cnt-completed');
+    const totalBadge = document.getElementById('drawer-cabinet-missions-total-badge');
+
+    if (cntOffered) cntOffered.textContent = offeredRequests.length;
+    if (cntActive) cntActive.textContent = activeRequests.length;
+    if (cntPending) cntPending.textContent = pendingRequests.length;
+    if (cntCompleted) cntCompleted.textContent = completedRequests.length;
+    if (totalBadge) totalBadge.textContent = userRequests.length;
+
+    // Synchronize volunteer cabinet header stats in real-time
+    if (isVolunteer) {
+      const hoursEl = document.getElementById('drawer-cab-vol-hours');
+      const missionsEl = document.getElementById('drawer-cab-vol-missions');
+      if (hoursEl && typeof currentUser.volunteer_hours !== 'undefined') {
+        hoursEl.textContent = currentUser.volunteer_hours;
+      }
+      if (missionsEl) {
+        const cCount = Math.max(Number(currentUser.completed_missions || 0), completedRequests.length);
+        missionsEl.textContent = cCount;
+      }
+    }
+
+    // Determine current active subfilter
+    let currentSub = statusFilter || window.cabinetMissionsSubFilter;
+    if (!currentSub) {
+      if (offeredRequests.length > 0) currentSub = 'offered';
+      else if (activeRequests.length > 0) currentSub = 'active';
+      else if (!isVolunteer && pendingRequests.length > 0) currentSub = 'pending';
+      else currentSub = 'offered';
+    }
+    window.cabinetMissionsSubFilter = currentSub;
+
+    // Update tab active state
+    ['offered', 'active', 'pending', 'completed'].forEach(tab => {
+      const tabEl = document.getElementById('drawer-subfilter-' + tab);
+      if (tabEl) {
+        tabEl.classList.toggle('active', tab === currentSub);
+        if (tab === 'pending' && isVolunteer) {
+          tabEl.style.display = 'none'; // Volunteer doesn't have pending sent requests tab
+        } else {
+          tabEl.style.display = 'inline-flex';
+        }
+      }
+    });
+
+    // Update hint text
+    const hintEl = document.getElementById('drawer-subfilter-hint');
+    if (hintEl) {
+      if (currentSub === 'offered') {
+        hintEl.innerHTML = `<span class="material-symbols-rounded" style="font-size: 16px; color: #f59e0b; vertical-align: middle;">lightbulb</span> <span>${isVolunteer 
+          ? (isEn ? 'Offers sent to users awaiting confirmation' : 'შეთავაზებები, რომლებიც გაუგზავნეთ შშმ პირს და ელოდებით დასტურს') 
+          : (isEn ? 'Volunteer offers awaiting your confirmation' : 'მოხალისეების შემოთავაზებები, რომლებიც ელოდება თქვენს დადასტურებას')}</span>`;
+      } else if (currentSub === 'active') {
+        hintEl.innerHTML = `<span class="material-symbols-rounded" style="font-size: 16px; color: #f59e0b; vertical-align: middle;">lightbulb</span> <span>${isEn ? 'Mutually confirmed active missions' : 'მისიები, რომლებიც არის ორმხრივად დადასტურებული'}</span>`;
+      } else if (currentSub === 'pending') {
+        hintEl.innerHTML = `<span class="material-symbols-rounded" style="font-size: 16px; color: #f59e0b; vertical-align: middle;">lightbulb</span> <span>${isEn ? 'Requests waiting for an escort volunteer' : 'მისიები, სადაც გაგზავნილია მოთხოვნა და ველოდებით მოხალისეს'}</span>`;
+      } else if (currentSub === 'completed') {
+        hintEl.innerHTML = `<span class="material-symbols-rounded" style="font-size: 16px; color: #f59e0b; vertical-align: middle;">lightbulb</span> <span>${isEn ? 'Completed assistance missions' : 'მისიები, რომლებიც უკვე წარმატებით დასრულდა'}</span>`;
+      }
+    }
+
+    // Select filtered items
+    let filteredList = [];
+    if (currentSub === 'offered') filteredList = offeredRequests;
+    else if (currentSub === 'active') filteredList = activeRequests;
+    else if (currentSub === 'pending') filteredList = pendingRequests;
+    else if (currentSub === 'completed') filteredList = completedRequests;
+
+    filteredList.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+    if (filteredList.length === 0) {
+      container.innerHTML = `
+        <div class="drawer-missions-empty">
+          <div style="margin-bottom: 6px;"><span class="material-symbols-rounded" style="font-size: 36px; color: #94a3b8;">folder_open</span></div>
+          <div style="font-weight: 600; font-size: 0.88rem; color: var(--heading); margin-bottom: 4px;">
+            ${isEn ? 'No missions in this section' : 'ამ სტატუსით მისიები არ არის'}
+          </div>
+          <div style="font-size: 0.78rem; color: var(--text-light); max-width: 260px; line-height: 1.4;">
+            ${isEn ? 'New requests or offers will appear here automatically.' : 'ახალი მოთხოვნები ან შეთავაზებები ავტომატურად გამოჩნდება ამ განყოფილებაში.'}
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = filteredList.map(req => {
+      const isReqOffered = req.status === 'offered';
+      const isReqActive = req.status === 'accepted' || req.status === 'confirmed';
+      const isReqPending = req.status === 'pending';
+      const isReqCompleted = req.status === 'completed';
+
+      let assistanceTitle = req.assistance_type || (isEn ? 'Companion' : 'თანხლება');
+      if (req.assistance_type === 'wheelchair') assistanceTitle = `<span class="material-symbols-rounded" style="font-size: 15px; vertical-align: middle; margin-right: 4px;">accessible</span> ${isEn ? 'Wheelchair Escort' : 'ეტლით თანხლება'}`;
+      if (req.assistance_type === 'sight') assistanceTitle = `<span class="material-symbols-rounded" style="font-size: 15px; vertical-align: middle; margin-right: 4px;">visibility</span> ${isEn ? 'Visual Navigation' : 'მხედველობითი ასისტენცია'}`;
+      if (req.assistance_type === 'physical') assistanceTitle = `<span class="material-symbols-rounded" style="font-size: 15px; vertical-align: middle; margin-right: 4px;">directions_walk</span> ${isEn ? 'Physical Support' : 'ფიზიკური დახმარება'}`;
+      if (req.assistance_type === 'social') assistanceTitle = `<span class="material-symbols-rounded" style="font-size: 15px; vertical-align: middle; margin-right: 4px;">forum</span> ${isEn ? 'Social Companion' : 'კომუნიკაცია / მეგზური'}`;
+
+      let placeObj = null;
+      if (req.place_id && typeof allPlaces !== 'undefined' && Array.isArray(allPlaces)) {
+        placeObj = allPlaces.find(p => String(p.id) === String(req.place_id));
+      }
+
+      const destinationName = req.place_title || req.place_name || placeObj?.name || (isEn ? 'Destination Point' : 'დანიშნულების ადგილი');
+      const destinationAddr = placeObj?.address || req.destination_address || '';
+      const meetingPoint = req.meeting_point || req.pickup_address || req.address || '';
+      const dateTimeStr = req.date_time || [req.date, req.start_time].filter(Boolean).join(' ') || '';
+      const durationHours = req.hours_calculated ? `${req.hours_calculated} ${isEn ? 'hrs' : 'სთ'}` : '';
+      const commentText = req.comment || req.special_notes || '';
+
+      return `
+        <div class="drawer-mission-card ${currentSub}">
+          <div class="drawer-mission-top">
+            <div class="drawer-mission-title-group">
+              <div class="drawer-mission-place-row" onclick="focusMissionOnMap('${req.id}', '${req.place_id || ''}');" style="cursor: pointer;" title="${isEn ? 'View on map' : 'რუკაზე ნახვა'}">
+                <h4 class="drawer-mission-title">${destinationName}</h4>
+                <span class="drawer-mission-map-badge" title="${isEn ? 'View on map' : 'რუკაზე ნახვა'}"><span class="material-symbols-rounded" style="font-size: 14px; vertical-align: middle;">location_on</span></span>
+              </div>
+              <div class="drawer-mission-subtags">
+                <span class="drawer-mission-type-tag">${assistanceTitle}</span>
+                ${durationHours ? `<span class="drawer-mission-duration-tag"><span class="material-symbols-rounded" style="font-size: 13px; vertical-align: middle; margin-right: 2px;">schedule</span> ${durationHours}</span>` : ''}
+              </div>
+            </div>
+            <span class="drawer-mission-status ${currentSub}">
+              ${currentSub === 'offered' ? (isEn ? 'Offered' : 'შეთავაზება') : ''}
+              ${currentSub === 'active' ? (isEn ? 'Active' : 'დადასტურებული') : ''}
+              ${currentSub === 'pending' ? (isEn ? 'Pending' : 'მოლოდინში') : ''}
+              ${currentSub === 'completed' ? (isEn ? 'Completed' : 'შესრულებული') : ''}
+            </span>
+          </div>
+
+          <div class="drawer-mission-details">
+            <div class="drawer-mission-detail-row">
+              <span class="drawer-detail-icon"><span class="material-symbols-rounded">place</span></span>
+              <span class="drawer-detail-label">${isEn ? 'Meeting Point:' : 'შეხვედრის ადგილი:'}</span>
+              <span class="drawer-detail-text">${meetingPoint || (isEn ? 'Location specified on map' : 'მითითებულია რუკაზე')}</span>
+            </div>
+            ${destinationAddr ? `
+              <div class="drawer-mission-detail-row">
+                <span class="drawer-detail-icon"><span class="material-symbols-rounded">flag</span></span>
+                <span class="drawer-detail-label">${isEn ? 'Destination:' : 'დანიშნულება:'}</span>
+                <span class="drawer-detail-text">${destinationAddr}</span>
+              </div>
+            ` : ''}
+            ${dateTimeStr ? `
+              <div class="drawer-mission-detail-row">
+                <span class="drawer-detail-icon"><span class="material-symbols-rounded">calendar_today</span></span>
+                <span class="drawer-detail-label">${isEn ? 'Date & Time:' : 'თარიღი & დრო:'}</span>
+                <span class="drawer-detail-text">${dateTimeStr}</span>
+              </div>
+            ` : ''}
+            ${req.hours_calculated ? `
+              <div class="drawer-mission-detail-row">
+                <span class="drawer-detail-icon" style="color: #16a34a;"><span class="material-symbols-rounded">schedule</span></span>
+                <span class="drawer-detail-label">${isEn ? 'Duration:' : 'ხანგრძლივობა:'}</span>
+                <span class="drawer-detail-text" style="color: #16a34a; font-weight: 700;">${req.hours_calculated} ${isEn ? 'hours' : 'საათი'}</span>
+              </div>
+            ` : ''}
+            ${commentText ? `
+              <div class="drawer-mission-comment-box">
+                <div class="drawer-comment-header">
+                  <span class="drawer-comment-icon"><span class="material-symbols-rounded">edit_note</span></span>
+                  <span class="drawer-comment-label">${isEn ? 'Important Note / Instructions:' : 'მნიშვნელოვანი შენიშვნა მეგზურისთვის:'}</span>
+                </div>
+                <div class="drawer-comment-text">${typeof escapeMissionHtml === 'function' ? escapeMissionHtml(commentText) : commentText}</div>
+              </div>
+            ` : ''}
+          </div>
+
+          ${isReqOffered ? `
+            <div class="drawer-mission-offer-box">
+              ${!isVolunteer ? `
+                <div class="drawer-mission-counterpart">
+                  <img src="${req.volunteer_avatar || '/hub_logo.png'}" class="drawer-mission-user-avatar" onerror="this.src='/hub_logo.png';" alt="" />
+                  <div>
+                    <div class="drawer-counterpart-name">${req.volunteer_name || (isEn ? 'Volunteer' : 'მოხალისე')}</div>
+                    <div class="drawer-counterpart-sub"><span class="material-symbols-rounded" style="font-size: 15px; color: #16a34a; vertical-align: middle;">verified</span> ${isEn ? 'Verified Volunteer' : 'ვერიფიცირებული მოხალისე'}</div>
+                  </div>
+                </div>
+                <div class="drawer-mission-actions-row">
+                  <button type="button" class="drawer-action-btn accept" onclick="confirmOffer('${req.id}')">
+                    <span class="material-symbols-rounded" style="font-size: 15px; vertical-align: middle; margin-right: 2px;">check</span> ${isEn ? 'Accept Offer' : 'დათანხმება'}
+                  </button>
+                  <button type="button" class="drawer-action-btn decline" onclick="declineOffer('${req.id}')">
+                    <span class="material-symbols-rounded" style="font-size: 15px; vertical-align: middle; margin-right: 2px;">close</span> ${isEn ? 'Decline' : 'უარყოფა'}
+                  </button>
+                  <button type="button" class="drawer-action-btn chat" onclick="openChatModal('${req.id}')">
+                    <span class="material-symbols-rounded" style="font-size: 16px; vertical-align: middle; margin-right: 3px;">chat</span> ${isEn ? 'Chat' : 'ჩატი'}
+                  </button>
+                </div>
+              ` : `
+                <div class="drawer-mission-counterpart">
+                  <img src="${req.user_avatar || '/hub_logo.png'}" class="drawer-mission-user-avatar" onerror="this.src='/hub_logo.png';" alt="" />
+                  <div>
+                    <div class="drawer-counterpart-name">${req.user_name || (isEn ? 'Member' : 'მომხმარებელი')}</div>
+                    <div class="drawer-counterpart-sub"><span class="material-symbols-rounded" style="font-size: 15px; color: #eab308; vertical-align: middle;">schedule</span> ${isEn ? 'Awaiting Member Confirmation' : 'ველოდებით ბენეფიციარის დასტურს'}</div>
+                  </div>
+                </div>
+                <div class="drawer-mission-actions-row">
+                  <button type="button" class="drawer-action-btn chat full-width" onclick="openChatModal('${req.id}')">
+                    <span class="material-symbols-rounded" style="font-size: 16px; vertical-align: middle; margin-right: 3px;">chat</span> ${isEn ? 'Chat' : 'ჩატის გახსნა'}
+                  </button>
+                </div>
+              `}
+            </div>
+          ` : ''}
+
+          ${isReqActive ? `
+            <div class="drawer-mission-active-box">
+              <div class="drawer-mission-counterpart">
+                <img src="${(isVolunteer ? req.user_avatar : req.volunteer_avatar) || '/hub_logo.png'}" class="drawer-mission-user-avatar" onerror="this.src='/hub_logo.png';" alt="" />
+                <div>
+                  <div class="drawer-counterpart-name">${(isVolunteer ? req.user_name : req.volunteer_name) || (isEn ? 'Companion' : 'მეგზური')}</div>
+                  <div class="drawer-counterpart-sub"><span class="material-symbols-rounded" style="font-size: 15px; vertical-align: middle;">call</span> ${(isVolunteer ? req.user_phone : req.volunteer_phone) || (isEn ? 'Phone shared' : 'ნომერი გაზიარებულია')}</div>
+                </div>
+              </div>
+              <div class="drawer-mission-actions-row">
+                <button type="button" class="drawer-action-btn chat" onclick="openChatModal('${req.id}')">
+                  <span class="material-symbols-rounded" style="font-size: 16px; vertical-align: middle; margin-right: 3px;">chat</span> ${isEn ? 'Open Chat' : 'ჩატი'}
+                </button>
+                <button type="button" class="drawer-action-btn complete" onclick="confirmCompleteRequest('${req.id}')">
+                  <span class="material-symbols-rounded" style="font-size: 15px; vertical-align: middle; margin-right: 2px;">check_circle</span> ${isEn ? 'Complete Mission' : 'დახმარების დასრულება'}
+                </button>
+              </div>
+            </div>
+          ` : ''}
+
+          ${isReqPending ? `
+            <div class="drawer-mission-pending-box">
+              <div class="drawer-mission-pending-text">
+                <span class="material-symbols-rounded" style="font-size: 15px; color: #f59e0b; vertical-align: middle;">schedule</span> ${isEn ? 'Searching for a nearby volunteer...' : 'მოხალისის ძიება მიმდინარეობს...'}
+              </div>
+              <div class="drawer-mission-actions-row">
+                <button type="button" class="drawer-action-btn decline full-width" onclick="deleteRequest('${req.id}')">
+                  <span class="material-symbols-rounded" style="font-size: 15px; vertical-align: middle; margin-right: 2px;">cancel</span> ${isEn ? 'Cancel Request' : 'მოთხოვნის გაუქმება'}
+                </button>
+              </div>
+            </div>
+          ` : ''}
+
+          ${isReqCompleted ? `
+            <div class="drawer-mission-completed-box">
+              <div class="drawer-mission-completed-text">
+                <span class="material-symbols-rounded" style="font-size: 15px; color: #64748b; vertical-align: middle;">task_alt</span> ${isEn ? 'Mission completed' : 'მისია დასრულებულია'}
+              </div>
+              ${(!isVolunteer && (!req.rating || req.rating === 0) && typeof openVolunteerReviewModal === 'function') ? `
+                <button type="button" class="drawer-action-btn review full-width" onclick="openVolunteerReviewModal('${req.id}', '${req.volunteer_id}')">
+                  <span class="material-symbols-rounded" style="font-size: 15px; color: #f59e0b; vertical-align: middle;">star</span> ${isEn ? 'Rate Volunteer' : 'შეაფასეთ მოხალისე'}
+                </button>
+              ` : ''}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }).join('');
+
+  } catch(e) {
+    console.error("loadDrawerMissions error:", e);
+    container.innerHTML = `<div style="text-align: center; padding: 20px; color: #ef4444; font-size: 0.82rem;">${isEn ? 'Error loading missions' : 'მისიების ჩატვირთვა ვერ მოხერხდა'}</div>`;
+  }
+}
+window.loadDrawerMissions = loadDrawerMissions;
+
+// Wrap renderCabinet to keep drawer missions synchronized
+if (typeof window.originalRenderCabinet === 'undefined' && typeof renderCabinet === 'function') {
+  window.originalRenderCabinet = renderCabinet;
+  window.renderCabinet = async function() {
+    await window.originalRenderCabinet.apply(this, arguments);
+    if (typeof loadDrawerMissions === 'function') {
+      loadDrawerMissions();
+    }
+  };
+}
+
+/**
+ * Handle Auth Login inside drawer
+ */
+async function handleDrawerLogin(e) {
+  if (e) e.preventDefault();
+  const user = document.getElementById('drawer-login-user')?.value.trim();
+  const pass = document.getElementById('drawer-login-pass')?.value;
+  const isEn = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
+
+  if (!user || !pass) {
+    if (typeof showToast === 'function') {
+      showToast(isEn ? 'Please enter username and password' : 'შეიყვანეთ მომხმარებელი და პაროლი', 'error');
+    }
+    return;
+  }
+
+  try {
+    const res = await fetch('auth.php?action=login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: user, password: pass })
+    });
+    const data = await res.json();
+    if (data.success) {
+      currentUser = data.user;
+      try { localStorage.setItem('inclusivehub_user', JSON.stringify(currentUser)); } catch(e){}
+      if (typeof updateAuthProfileUI === 'function') updateAuthProfileUI();
+      if (typeof showToast === 'function') {
+        showToast(isEn ? 'Logged in successfully!' : 'წარმატებული ავტორიზაცია!', 'success');
+      }
+      switchDrawerView('cabinet');
+    } else {
+      if (typeof showToast === 'function') {
+        showToast(data.error || (isEn ? 'Invalid credentials' : 'არასწორი მონაცემები'), 'error');
+      }
+    }
+  } catch(err) {
+    console.error('Login error:', err);
+    if (typeof showToast === 'function') {
+      showToast(isEn ? 'Login failed. Please try again.' : 'ავტორიზაცია ვერ მოხერხდა', 'error');
+    }
+  }
+}
+
+/**
+ * Handle Auth Registration inside drawer
+ */
+async function handleDrawerRegister(e) {
+  if (e) e.preventDefault();
+  const name = document.getElementById('drawer-reg-name')?.value.trim();
+  const email = document.getElementById('drawer-reg-email')?.value.trim();
+  const pass = document.getElementById('drawer-reg-pass')?.value;
+  const passConfirm = document.getElementById('drawer-reg-pass-confirm')?.value;
+  const phone = document.getElementById('drawer-reg-phone')?.value.trim();
+  const roleSelect = window.selectedDrawerRegRole || document.getElementById('drawer-reg-role')?.value || 'beneficiary';
+  const role = (roleSelect === 'volunteer') ? 'volunteer' : 'requester';
+  const isEn = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
+
+  if (passConfirm && pass !== passConfirm) {
+    if (typeof showToast === 'function') {
+      showToast(isEn ? 'Passwords do not match' : 'პაროლები არ ემთხვევა ერთმანეთს', 'error');
+    }
+    return;
+  }
+
+  const agreeCheck = document.getElementById('drawer-reg-agree');
+  if (agreeCheck && !agreeCheck.checked) {
+    if (typeof showToast === 'function') {
+      showToast(isEn ? 'Please agree to the Terms of Service and Privacy Policy' : 'გთხოვთ დაეთანხმოთ წესებს და კონფიდენციალურობის პოლიტიკას', 'error');
+    }
+    return;
+  }
+
+  if (!name || !email || !pass) {
+    if (typeof showToast === 'function') {
+      showToast(isEn ? 'Please fill in all required fields' : 'შეავსეთ ყველა სავალდებულო ველი', 'error');
+    }
+    return;
+  }
+
+  const baseUser = email.split('@')[0].replace(/[^a-zA-Z0-9_]/g, '') || 'user';
+
+  try {
+    const res = await fetch('auth.php?action=register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: baseUser,
+        full_name: name,
+        email: email,
+        password: pass,
+        phone: phone || '599000000',
+        age: 25,
+        role: role
+      })
+    });
+    const data = await res.json();
+    if (data.success) {
+      currentUser = data.user;
+      try { localStorage.setItem('inclusivehub_user', JSON.stringify(currentUser)); } catch(e){}
+      if (typeof updateAuthProfileUI === 'function') updateAuthProfileUI();
+      if (typeof showToast === 'function') {
+        showToast(isEn ? 'Registration successful!' : 'რეგისტრაცია წარმატებით დასრულდა!', 'success');
+      }
+      if (currentUser.role === 'volunteer') {
+        if (typeof toggleVolunteerMode === 'function') toggleVolunteerMode(true);
+      }
+      switchDrawerView('cabinet');
+    } else {
+      if (typeof showToast === 'function') {
+        showToast(data.error || (isEn ? 'Registration failed' : 'რეგისტრაცია ვერ მოხერხდა'), 'error');
+      }
+    }
+  } catch(err) {
+    console.error('Register error:', err);
+    if (typeof showToast === 'function') {
+      showToast(isEn ? 'Registration error' : 'შეცდომა რეგისტრაციისას', 'error');
+    }
+  }
+}
+
+/**
+ * Switch Auth Subtab (Login vs Register) inside drawer
+ */
+function switchDrawerAuthTab(tab) {
+  const loginForm = document.getElementById('drawer-auth-login-section');
+  const regForm = document.getElementById('drawer-auth-reg-section');
+  const loginTabBtn = document.getElementById('drawer-tab-login');
+  const regTabBtn = document.getElementById('drawer-tab-reg');
+
+  if (tab === 'login') {
+    if (loginForm) loginForm.style.display = 'block';
+    if (regForm) regForm.style.display = 'none';
+    if (loginTabBtn) loginTabBtn.classList.add('active');
+    if (regTabBtn) regTabBtn.classList.remove('active');
+  } else {
+    if (loginForm) loginForm.style.display = 'none';
+    if (regForm) regForm.style.display = 'block';
+    if (loginTabBtn) loginTabBtn.classList.remove('active');
+    if (regTabBtn) regTabBtn.classList.add('active');
+  }
+
+  if (typeof renderGoogleIdentityButtons === 'function') {
+    setTimeout(renderGoogleIdentityButtons, 80);
+  }
+}
+
+
+let drawerCompanionStep=1;
+const drawerCompanionTitles={ge:['შეხვედრის ადგილი','დრო','დახმარების ტიპი','თქვენი საჭიროებები','კონტაქტი','გადამოწმება'],en:['Meeting place','Time','Assistance type','Your needs','Contact','Review']};
+function initializeDrawerCompanionWizard(){drawerCompanionStep=1;showDrawerCompanionStep(1)}
+function validateDrawerCompanionStep(step){let ids=[];if(step===1)ids=['drawer-req-pickup'];if(step===2)ids=['drawer-req-date','drawer-req-start-time','drawer-req-end-time'];if(step===5)ids=['drawer-req-name','drawer-req-phone'];for(const id of ids){const e=document.getElementById(id);if(!e||!String(e.value||'').trim()){if(e){e.focus();e.reportValidity()}if(typeof showToast==='function')showToast((typeof currentLanguage!=='undefined'&&currentLanguage==='en')?'Please complete this field':'გთხოვთ შეავსოთ მონიშნული ველი','error');return false}}return true}
+function changeDrawerCompanionStep(d){if(d>0&&!validateDrawerCompanionStep(drawerCompanionStep))return;drawerCompanionStep=Math.max(1,Math.min(6,drawerCompanionStep+d));showDrawerCompanionStep(drawerCompanionStep)}
+function drawerSelectedText(id){const e=document.getElementById(id);return e&&e.options[e.selectedIndex]?e.options[e.selectedIndex].textContent.trim():''}
+function drawerEsc(v){const e=document.createElement('div');e.textContent=v==null?'':String(v);return e.innerHTML}
+function showDrawerCompanionStep(step){drawerCompanionStep=step;document.querySelectorAll('#drawer-companion-form .drawer-req-step').forEach(function(e){e.classList.toggle('active',Number(e.dataset.drawerStep)===step)});const en=typeof currentLanguage!=='undefined'&&currentLanguage==='en',c=document.getElementById('drawer-req-step-count'),n=document.getElementById('drawer-req-step-name'),p=document.getElementById('drawer-req-progress'),b=document.getElementById('drawer-req-back'),next=document.getElementById('drawer-req-next'),submit=document.getElementById('drawer-req-submit');if(c)c.textContent=en?'Step '+step+' of 6':'ნაბიჯი '+step+' / 6';if(n)n.textContent=drawerCompanionTitles[en?'en':'ge'][step-1];if(p)p.style.width=(step*16.6667)+'%';if(b)b.style.display=step===1?'none':'inline-flex';if(next)next.style.display=step===6?'none':'';if(submit)submit.style.display=step===6?'inline-flex':'none';if(step===6)renderDrawerCompanionReview();const view=document.getElementById('drawer-view-companion');if(view)view.scrollTo({top:0,behavior:'smooth'})}
+function renderDrawerCompanionReview(){const box=document.getElementById('drawer-req-review');if(!box)return;const en=typeof currentLanguage!=='undefined'&&currentLanguage==='en',place=document.getElementById('drawer-companion-place-name')?.textContent||document.getElementById('drawer-req-custom-destination')?.value||'',rows=[[en?'Route':'მარშრუტი',(document.getElementById('drawer-req-pickup')?.value||'')+' → '+place],[en?'Date and time':'თარიღი და დრო',(document.getElementById('drawer-req-date')?.value||'')+', '+(document.getElementById('drawer-req-start-time')?.value||'')+'–'+(document.getElementById('drawer-req-end-time')?.value||'')+' · '+drawerSelectedText('drawer-req-time-flexibility')],[en?'Assistance':'დახმარება',drawerSelectedText('drawer-req-type')],[en?'Needs':'საჭიროებები',[drawerSelectedText('drawer-req-language'),drawerSelectedText('drawer-req-wheelchair'),drawerSelectedText('drawer-req-vehicle'),drawerSelectedText('drawer-req-animal'),drawerSelectedText('drawer-req-sign')].join(' · ')],[en?'Contact and urgency':'კონტაქტი და პრიორიტეტი',drawerSelectedText('drawer-req-contact')+' · '+drawerSelectedText('drawer-req-urgency')]];const note=document.getElementById('drawer-req-notes')?.value.trim();if(note)rows.push([en?'Additional information':'დამატებითი ინფორმაცია',note]);box.innerHTML=rows.map(function(x){return'<div class="drawer-review-row"><small>'+drawerEsc(x[0])+'</small><strong>'+drawerEsc(x[1])+'</strong></div>'}).join('')}
+window.initializeDrawerCompanionWizard=initializeDrawerCompanionWizard;window.changeDrawerCompanionStep=changeDrawerCompanionStep;window.showDrawerCompanionStep=showDrawerCompanionStep;

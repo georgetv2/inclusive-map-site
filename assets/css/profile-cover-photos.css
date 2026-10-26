@@ -1,0 +1,34 @@
+/* Role-specific, compressed profile covers. The existing 1–10 choice remains unchanged. */
+:is(#drawer-view-cabinet,#cabinet-modal,#public-person-content)[data-cover-role="requester"] [data-cover-theme="1"]{--profile-cover-photo:url('../profile-covers/requester-1.webp')}
+:is(#drawer-view-cabinet,#cabinet-modal,#public-person-content)[data-cover-role="requester"] [data-cover-theme="2"]{--profile-cover-photo:url('../profile-covers/requester-2.webp')}
+:is(#drawer-view-cabinet,#cabinet-modal,#public-person-content)[data-cover-role="requester"] [data-cover-theme="3"]{--profile-cover-photo:url('../profile-covers/requester-3.webp')}
+:is(#drawer-view-cabinet,#cabinet-modal,#public-person-content)[data-cover-role="requester"] [data-cover-theme="4"]{--profile-cover-photo:url('../profile-covers/requester-4.webp')}
+:is(#drawer-view-cabinet,#cabinet-modal,#public-person-content)[data-cover-role="requester"] [data-cover-theme="5"]{--profile-cover-photo:url('../profile-covers/requester-5.webp')}
+:is(#drawer-view-cabinet,#cabinet-modal,#public-person-content)[data-cover-role="requester"] [data-cover-theme="6"]{--profile-cover-photo:url('../profile-covers/requester-6.webp')}
+:is(#drawer-view-cabinet,#cabinet-modal,#public-person-content)[data-cover-role="requester"] [data-cover-theme="7"]{--profile-cover-photo:url('../profile-covers/requester-7.webp')}
+:is(#drawer-view-cabinet,#cabinet-modal,#public-person-content)[data-cover-role="requester"] [data-cover-theme="8"]{--profile-cover-photo:url('../profile-covers/requester-8.webp')}
+:is(#drawer-view-cabinet,#cabinet-modal,#public-person-content)[data-cover-role="requester"] [data-cover-theme="9"]{--profile-cover-photo:url('../profile-covers/requester-9.webp')}
+:is(#drawer-view-cabinet,#cabinet-modal,#public-person-content)[data-cover-role="requester"] [data-cover-theme="10"]{--profile-cover-photo:url('../profile-covers/requester-10.webp')}
+:is(#drawer-view-cabinet,#cabinet-modal,#public-person-content)[data-cover-role="volunteer"] [data-cover-theme="1"]{--profile-cover-photo:url('../profile-covers/volunteer-1.webp')}
+:is(#drawer-view-cabinet,#cabinet-modal,#public-person-content)[data-cover-role="volunteer"] [data-cover-theme="2"]{--profile-cover-photo:url('../profile-covers/volunteer-2.webp')}
+:is(#drawer-view-cabinet,#cabinet-modal,#public-person-content)[data-cover-role="volunteer"] [data-cover-theme="3"]{--profile-cover-photo:url('../profile-covers/volunteer-3.webp')}
+:is(#drawer-view-cabinet,#cabinet-modal,#public-person-content)[data-cover-role="volunteer"] [data-cover-theme="4"]{--profile-cover-photo:url('../profile-covers/volunteer-4.webp')}
+:is(#drawer-view-cabinet,#cabinet-modal,#public-person-content)[data-cover-role="volunteer"] [data-cover-theme="5"]{--profile-cover-photo:url('../profile-covers/volunteer-5.webp')}
+:is(#drawer-view-cabinet,#cabinet-modal,#public-person-content)[data-cover-role="volunteer"] [data-cover-theme="6"]{--profile-cover-photo:url('../profile-covers/volunteer-6.webp')}
+:is(#drawer-view-cabinet,#cabinet-modal,#public-person-content)[data-cover-role="volunteer"] [data-cover-theme="7"]{--profile-cover-photo:url('../profile-covers/volunteer-7.webp')}
+:is(#drawer-view-cabinet,#cabinet-modal,#public-person-content)[data-cover-role="volunteer"] [data-cover-theme="8"]{--profile-cover-photo:url('../profile-covers/volunteer-8.webp')}
+:is(#drawer-view-cabinet,#cabinet-modal,#public-person-content)[data-cover-role="volunteer"] [data-cover-theme="9"]{--profile-cover-photo:url('../profile-covers/volunteer-9.webp')}
+:is(#drawer-view-cabinet,#cabinet-modal,#public-person-content)[data-cover-role="volunteer"] [data-cover-theme="10"]{--profile-cover-photo:url('../profile-covers/volunteer-10.webp')}
+
+#drawer-view-cabinet .drawer-cabinet-cover,
+#drawer-view-cabinet .drawer-cover-swatch,
+#cabinet-modal .cabinet-mobile-cover,
+#cabinet-modal .cabinet-mobile-cover-option>span,
+#public-person-content .public-person-cover{
+  background-image:var(--profile-cover-photo)!important;
+  background-size:cover!important;
+  background-position:center!important;
+  background-repeat:no-repeat!important;
+}
+#public-person-content .public-person-cover>span,
+#public-person-content .public-person-cover::after{display:none!important}

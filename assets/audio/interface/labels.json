@@ -1,0 +1,178 @@
+{
+  "mode_on": [
+    "ხმოვანი რეჟიმი ჩართულია. მაუსი მიიტანეთ ღილაკთან, ან გადადით ტაბის ღილაკით.",
+    "Voice mode is on. Hover over a control or use the Tab key."
+  ],
+  "mode_off": [
+    "ხმოვანი რეჟიმი გამორთულია.",
+    "Voice mode is off."
+  ],
+  "search": [
+    "ობიექტის ძიება",
+    "Search places"
+  ],
+  "filter": [
+    "ადაპტაციის ფილტრები",
+    "Accessibility filters"
+  ],
+  "near": [
+    "ჩემთან ახლოს",
+    "Places near me"
+  ],
+  "chat": [
+    "ჩატი",
+    "Chat"
+  ],
+  "notifications": [
+    "შეტყობინებები",
+    "Notifications"
+  ],
+  "missions": [
+    "ჩემი მისიები",
+    "My missions"
+  ],
+  "cabinet": [
+    "პირადი კაბინეტი",
+    "My account"
+  ],
+  "saved": [
+    "შენახული ობიექტები",
+    "Saved places"
+  ],
+  "route": [
+    "მარშრუტი",
+    "Route"
+  ],
+  "companion": [
+    "მეგზურის მოთხოვნა",
+    "Request a companion"
+  ],
+  "friends": [
+    "მეგობრებთან ერთად",
+    "Go with friends"
+  ],
+  "alone": [
+    "მივდივარ მარტო",
+    "Go alone"
+  ],
+  "login": [
+    "შესვლა",
+    "Sign in"
+  ],
+  "logout": [
+    "გასვლა",
+    "Sign out"
+  ],
+  "assistant": [
+    "ხმოვანი ასისტენტი",
+    "Voice assistant"
+  ],
+  "scanner": [
+    "სკანერი",
+    "Scanner"
+  ],
+  "projects": [
+    "პროექტები",
+    "Projects"
+  ],
+  "business": [
+    "ბიზნესისთვის",
+    "For businesses"
+  ],
+  "more": [
+    "მეტი",
+    "More options"
+  ],
+  "help": [
+    "როგორ მუშაობს",
+    "How it works"
+  ],
+  "read": [
+    "მომასმენინე",
+    "Read aloud"
+  ],
+  "dictate": [
+    "ხმით ჩაწერა",
+    "Dictate"
+  ],
+  "stop": [
+    "ჩაწერის დასრულება",
+    "Stop recording"
+  ],
+  "back": [
+    "უკან",
+    "Back"
+  ],
+  "next": [
+    "შემდეგი",
+    "Next"
+  ],
+  "close": [
+    "დახურვა",
+    "Close"
+  ],
+  "send": [
+    "მოთხოვნის გაგზავნა",
+    "Submit request"
+  ],
+  "places": [
+    "ობიექტების არჩევა",
+    "Choose places"
+  ],
+  "map": [
+    "რუკაზე არჩევა",
+    "Choose on the map"
+  ],
+  "pickup": [
+    "საწყისი მისამართი",
+    "Meeting address"
+  ],
+  "date": [
+    "თარიღი",
+    "Date"
+  ],
+  "start": [
+    "დაწყების დრო",
+    "Start time"
+  ],
+  "end": [
+    "დასრულების დრო",
+    "End time"
+  ],
+  "needs": [
+    "რაში დაგეხმაროს მეგზური",
+    "Companion assistance"
+  ],
+  "notes": [
+    "დამატებითი ინფორმაცია",
+    "Additional information"
+  ],
+  "name": [
+    "თქვენი სახელი",
+    "Your name"
+  ],
+  "phone": [
+    "ტელეფონი",
+    "Phone"
+  ],
+  "contact": [
+    "დაკავშირების მეთოდი",
+    "Contact method"
+  ],
+  "friend_search": [
+    "მეგობრის მოძებნა",
+    "Find a friend"
+  ],
+  "theme": [
+    "თემის შეცვლა",
+    "Change theme"
+  ],
+  "ge": [
+    "ქართული ენა",
+    "Georgian language"
+  ],
+  "en": [
+    "ინგლისური ენა",
+    "English language"
+  ]
+}

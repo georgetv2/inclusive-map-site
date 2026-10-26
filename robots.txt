@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /uploads/
+
+Sitemap: https://inclusivemap.app/sitemap.xml
+Sitemap: https://inclusivemap.app/projects-sitemap.xml

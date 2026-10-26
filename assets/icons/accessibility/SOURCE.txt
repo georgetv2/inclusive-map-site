@@ -1,0 +1,4 @@
+Font Awesome Free, Classic Solid SVG icons
+Source: https://github.com/FortAwesome/Font-Awesome/tree/7.x/svgs/solid
+Retrieved: 2026-10-09T12:52:25.571Z
+SVG icons licensed under CC BY 4.0. Original attribution comments are preserved.

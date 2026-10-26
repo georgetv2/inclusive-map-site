@@ -1,0 +1,64 @@
+/* Local Font Awesome Free SVGs. Original attribution and license accompany the assets. */
+.a11y-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  min-width: 1em;
+  flex: 0 0 auto;
+  font-size: 18px;
+  font-family: inherit;
+  line-height: 1;
+  vertical-align: -0.12em;
+  background-color: currentColor;
+  -webkit-mask: var(--a11y-icon) center / contain no-repeat;
+  mask: var(--a11y-icon) center / contain no-repeat;
+}
+.a11y-icon[data-a11y-icon="wheelchair"] { --a11y-icon: url('/assets/icons/accessibility/wheelchair.svg'); }
+.a11y-icon[data-a11y-icon="person-walking-with-cane"] { --a11y-icon: url('/assets/icons/accessibility/person-walking-with-cane.svg'); }
+.a11y-icon[data-a11y-icon="eye-low-vision"] { --a11y-icon: url('/assets/icons/accessibility/eye-low-vision.svg'); }
+.a11y-icon[data-a11y-icon="ear-deaf"] { --a11y-icon: url('/assets/icons/accessibility/ear-deaf.svg'); }
+.a11y-icon[data-a11y-icon="hands-asl-interpreting"] { --a11y-icon: url('/assets/icons/accessibility/hands-asl-interpreting.svg'); }
+.a11y-icon[data-a11y-icon="braille"] { --a11y-icon: url('/assets/icons/accessibility/braille.svg'); }
+.a11y-icon[data-a11y-icon="ear-listen"] { --a11y-icon: url('/assets/icons/accessibility/ear-listen.svg'); }
+.a11y-icon[data-a11y-icon="universal-access"] { --a11y-icon: url('/assets/icons/accessibility/universal-access.svg'); }
+.a11y-need-select { display: flex; align-items: center; gap: 9px; }
+.a11y-need-select > .a11y-icon { color: var(--primary, #0284c7); }
+.a11y-need-select > select { min-width: 0; flex: 1; }
+#drawer-view-cabinet .drawer-profile-field-wrap > .a11y-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--primary, #0284c7); pointer-events: none; }
+.companion-choices > label > .a11y-icon { font-size: 28px; color: var(--primary, #0284c7); }
+.drawer-chip-label > .a11y-icon { color: var(--primary, #0284c7); }
+.place-details-feature { display: inline-flex; align-items: center; gap: 6px; }
+.companion-need-chip > .a11y-icon { font-size: 14px; margin-right: 5px; }
+@media (forced-colors: active) { .a11y-icon { background-color: CanvasText; forced-color-adjust: none; } }
+
+/* Additional accessibility cues in venue submissions and request summaries. */
+.biz-feature-toggle > :is(.a11y-icon, .material-symbols-rounded) { font-size: 19px; color: var(--primary, #0284c7); flex: 0 0 19px; }
+.drawer-review-row > small { display: flex; align-items: center; gap: 6px; }
+.drawer-review-row > small > :is(.a11y-icon, .material-symbols-rounded) { font-size: 16px; color: var(--primary, #0284c7); }
+.companion-review > .a11y-icon { color: var(--primary, #0284c7); margin-top: 2px; }
+
+/* Icon choices retain the original select as the form's source of truth. */
+.a11y-picker-ready > select, .a11y-picker-ready > .a11y-icon { display: none !important; }
+.a11y-picker-trigger {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; min-height: 44px;
+  padding: 10px 12px; border: 0; border-radius: 12px; background: #f8fafc;
+  color: var(--text, #172b3a); font: inherit; font-size: .8rem; text-align: start; cursor: pointer;
+}
+.a11y-picker-trigger:focus-visible { outline: 2px solid #0284c7; outline-offset: 2px; }
+.a11y-picker-trigger .a11y-icon, .a11y-picker-option .a11y-icon { color: var(--primary, #0284c7); font-size: 18px; }
+.a11y-picker-text { flex: 1; min-width: 0; }
+.a11y-picker-chevron { width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); margin: -3px 3px 0 5px; flex: 0 0 auto; }
+.a11y-picker-menu {
+  position: fixed; z-index: 2147483000; box-sizing: border-box; padding: 5px; border-radius: 13px;
+  background: var(--card-bg, #fff); color: var(--text, #172b3a); box-shadow: 0 8px 30px #12354c26;
+  overflow-y: auto; overscroll-behavior: contain; font-family: var(--font-firago, sans-serif); font-size: .8rem;
+}
+.a11y-picker-menu[hidden] { display: none !important; }
+.a11y-picker-option { display: flex; align-items: center; gap: 10px; padding: 10px; min-height: 44px; box-sizing: border-box; border-radius: 9px; cursor: pointer; line-height: 1.4; }
+.a11y-picker-option.is-focused, .a11y-picker-option:hover { background: rgba(2,132,199,.08); }
+.a11y-picker-option[aria-selected="true"] { background: rgba(2,132,199,.13); }
+
+@media (max-width: 768px) {
+  #cabinet-modal .a11y-picker-trigger { background: #f3f6f9; }
+}
+body.dark-theme .a11y-picker-trigger { background: #202e3a; }

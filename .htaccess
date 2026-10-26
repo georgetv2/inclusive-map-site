@@ -1,0 +1,160 @@
+AddType application/manifest+json .webmanifest
+AddType application/json .json
+AddType image/x-icon .ico
+
+Options -Indexes
+
+# Keep the database connection file inaccessible from the web root.
+<Files ".maps_db.php">
+  Require all denied
+</Files>
+
+# Protect private database JSON files from direct browser access
+<Files "users.json">
+  Require all denied
+</Files>
+<Files "volunteer_requests.json">
+  Require all denied
+</Files>
+<Files "volunteer_reviews.json">
+  Require all denied
+</Files>
+<Files "chat_messages.json">
+  Require all denied
+</Files>
+<Files "place_requests.json">
+  Require all denied
+</Files>
+<Files "ai_scans.json">
+  Require all denied
+</Files>
+<Files "email_templates.json">
+  Require all denied
+</Files>
+<Files "b2b_companies.json">
+  Require all denied
+</Files>
+
+<FilesMatch "\.(xlsx|csv|sql|bak|config|ini|log|sh|inc|env|git)$">
+  Require all denied
+</FilesMatch>
+
+RewriteEngine On
+RewriteBase /
+
+# Redirect obsolete duplicate entry point to canonical homepage
+RewriteRule ^index\.html$ / [L,R=301,NE]
+
+# Force HTTPS 301
+RewriteCond %{HTTPS} off
+RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# Preserve legacy catalog URLs while serving their current database records.
+RewriteRule ^(?:en/)?categories\.json$ data_api.php?set=categories [L,QSA]
+RewriteRule ^(?:en/)?osm_places\.json$ data_api.php?set=places [L,QSA]
+RewriteRule ^(?:en/)?site_config\.json$ data_api.php?set=config&scope=public [L,QSA]
+
+# Keep dynamic responses private; cache versioned JavaScript and CSS separately below.
+<IfModule mod_headers.c>
+  # data_api.php chooses caching only for its public catalogs itself.
+  <FilesMatch "^(?!data_api\.php$)">
+    Header set Cache-Control "no-cache, no-store, must-revalidate, max-age=0"
+    Header set Pragma "no-cache"
+    Header set Expires "0"
+  </FilesMatch>
+
+  <FilesMatch "\.(css|js)$">
+    Header set Cache-Control "public, max-age=86400, s-maxage=604800"
+    Header unset Pragma
+    Header unset Expires
+  </FilesMatch>
+
+  # Public static media only. PHP and private user responses remain uncached.
+  <FilesMatch "\.(png|jpe?g|webp|avif|svg|ico|woff2?)$">
+    Header set Cache-Control "public, max-age=604800"
+    Header unset Pragma
+    Header unset Expires
+  </FilesMatch>
+  
+  # Security Headers
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-XSS-Protection "1; mode=block"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+  Header always set Permissions-Policy "geolocation=(self), camera=(self), microphone=(self)"
+  Header always set Content-Security-Policy "default-src 'self' https: data: blob: 'unsafe-inline' 'unsafe-eval'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https:; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' 'unsafe-inline' https:; img-src 'self' https: data: blob:; font-src 'self' https: data:; connect-src 'self' https: wss: blob: data:; frame-src 'self' https://accounts.google.com https://challenges.cloudflare.com;"
+</IfModule>
+
+# Handle well-known security.txt & manifest
+RewriteRule ^\.well-known/security\.txt$ .well-known/security.txt [L]
+RewriteRule ^manifest\.json$ site.webmanifest [L]
+
+# Direct dedicated routes
+RewriteRule ^projects/?$ index.php?projects_page=1 [L,QSA]
+RewriteRule ^en/projects/?$ index.php?projects_page=1&lang=en [L,QSA]
+RewriteRule ^projects/(?:.+-)?([a-f0-9]{24})/?$ index.php?community_project=$1 [L,QSA]
+RewriteRule ^en/projects/(?:.+-)?([a-f0-9]{24})/?$ index.php?community_project=$1&lang=en [L,QSA]
+RewriteRule ^projects-sitemap\.xml$ projects-sitemap.php [L]
+RewriteRule ^privacy/?$ privacy.php [L,QSA]
+RewriteRule ^en/privacy/?$ privacy.php?lang=en [L,QSA]
+RewriteRule ^terms/?$ terms.php [L,QSA]
+RewriteRule ^en/terms/?$ terms.php?lang=en [L,QSA]
+RewriteRule ^faq/?$ faq.php [L,QSA]
+RewriteRule ^en/faq/?$ faq.php?lang=en [L,QSA]
+RewriteRule ^accessibility-statement/?$ accessibility-statement.php [L,QSA]
+RewriteRule ^en/accessibility-statement/?$ accessibility-statement.php?lang=en [L,QSA]
+RewriteRule ^equal-opportunities-policy/?$ equal-opportunities-policy.php [L,QSA]
+RewriteRule ^en/equal-opportunities-policy/?$ equal-opportunities-policy.php?lang=en [L,QSA]
+RewriteRule ^contact/?$ contact.php [L,QSA]
+RewriteRule ^en/contact/?$ contact.php?lang=en [L,QSA]
+RewriteRule ^business/?$ business.php [L,QSA]
+RewriteRule ^en/business/?$ business.php?lang=en [L,QSA]
+RewriteRule ^en/?$ index.php?lang=en [L,QSA]
+
+# Direct static asset rewrites for language prefix /en/
+RewriteRule ^en/images/(.*)$ images/$1 [L]
+RewriteRule ^en/assets/(.*)$ assets/$1 [L]
+RewriteRule ^en/js/(.*)$ js/$1 [L]
+RewriteRule ^en/css/(.*)$ css/$1 [L]
+RewriteRule ^en/sitemap\.xml$ sitemap.xml [L]
+RewriteRule ^en/robots\.txt$ robots.txt [L]
+RewriteRule ^en/favicon\.ico$ favicon.ico [L]
+RewriteRule ^en/site\.webmanifest$ site.webmanifest [L]
+RewriteRule ^en/manifest\.json$ site.webmanifest [L]
+RewriteRule ^en/style\.css$ style.css [L]
+
+# Route public profile URLs /v/XXXXXX and /u/XXXXXX to index.php
+RewriteRule ^v/(.*)$ index.php [L,QSA]
+RewriteRule ^u/(.*)$ index.php [L,QSA]
+
+# SPA Fallback for unknown routes
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [L,QSA]
+
+# Gzip Compression
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE application/javascript
+  AddOutputFilterByType DEFLATE application/rss+xml
+  AddOutputFilterByType DEFLATE application/vnd.ms-fontobject
+  AddOutputFilterByType DEFLATE application/x-font
+  AddOutputFilterByType DEFLATE application/x-font-opentype
+  AddOutputFilterByType DEFLATE application/x-font-otf
+  AddOutputFilterByType DEFLATE application/x-font-truetype
+  AddOutputFilterByType DEFLATE application/x-font-ttf
+  AddOutputFilterByType DEFLATE application/x-javascript
+  AddOutputFilterByType DEFLATE application/xhtml+xml
+  AddOutputFilterByType DEFLATE application/xml
+  AddOutputFilterByType DEFLATE font/opentype
+  AddOutputFilterByType DEFLATE font/otf
+  AddOutputFilterByType DEFLATE font/ttf
+  AddOutputFilterByType DEFLATE image/svg+xml
+  AddOutputFilterByType DEFLATE image/x-icon
+  AddOutputFilterByType DEFLATE text/css
+  AddOutputFilterByType DEFLATE text/html
+  AddOutputFilterByType DEFLATE text/javascript
+  AddOutputFilterByType DEFLATE text/plain
+  AddOutputFilterByType DEFLATE text/xml
+  AddOutputFilterByType DEFLATE application/json
+</IfModule>

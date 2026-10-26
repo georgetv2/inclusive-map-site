@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ka">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#f7f8fa">
+  <title>Inclusive Map · დიზაინის სტუდია</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/assets/css/local-fonts-v2.css">
+  <link rel="stylesheet" href="/assets/css/design-preview.css?v=1">
+  <script src="/assets/js/design-preview-map.js?v=1" defer></script>
+  <script src="/assets/js/design-preview.js?v=1" defer></script>
+</head>
+<body>
+  <header class="studio-bar">
+    <div class="studio-label"><span class="studio-dot"></span><strong>დიზაინის სტუდია</strong><span class="studio-sub">ინტერაქტიული კონცეფცია · საცდელი მონაცემები</span></div>
+    <div class="device-switch" role="group" aria-label="ეკრანის ზომა"><button data-device="desktop" aria-pressed="true">დესკტოპი</button><button data-device="mobile" aria-pressed="false">მობილური</button></div>
+    <a class="live-link" href="/" target="_blank" rel="noopener">საიტზე დაბრუნება ↗</a>
+  </header>
+  <main class="preview-shell" id="preview-shell">
+    <div class="app" id="app">
+      <aside class="sidebar">
+        <a class="brand" href="#explore" aria-label="Inclusive Map — მთავარი"><img src="/images/logo-desktop-heart-20261014-opt.webp" alt="inclusive map"></a>
+        <p class="nav-label">შენი სივრცე</p><nav class="main-nav" id="main-nav" aria-label="მთავარი ნავიგაცია"></nav>
+        <div class="sidebar-bottom"><div class="community-note"><span class="tiny-label">ერთად უფრო მეტს შევძლებთ</span><h3>ქალაქი ყველასთვის.</h3><p>ერთი ადგილი. ახალი შესაძლებლობა.</p><button class="text-button" data-view="projects">აღმოაჩინე პროექტები <span aria-hidden="true">↗</span></button></div><button class="profile-button" data-view="profile"><span class="avatar">ა</span><span><strong>გამარჯობა, სტუმარო</strong><small>შენი პერსონალური სივრცე</small></span><span aria-hidden="true">›</span></button></div>
+      </aside>
+      <section class="canvas" aria-label="რუკა და ადგილები">
+        <div id="preview-map" class="preview-map" aria-label="თბილისის ინტერაქტიული რუკა"></div>
+        <div class="mobile-search"><img src="/images/logo-mobile-heart-20261014-opt.webp" alt="Inclusive Map"><button data-action="search" class="mobile-search-button"><span data-icon="search"></span><span>მოიძიე ადაპტირებული ობიექტი</span></button><button class="icon-button" data-action="filters" aria-label="ფილტრები"><span data-icon="sliders"></span></button></div>
+        <div class="map-top"><div class="city-pill"><span class="green-dot"></span>თბილისი, საქართველო</div><button class="map-legend-toggle" data-action="legend" aria-expanded="false"><span data-icon="info"></span>პინების მნიშვნელობა</button><div class="map-legend" id="map-legend" hidden><b>ადაპტაციის ინფორმაცია</b><p><span class="legend-dot"></span>დეტალები მითითებულია</p><p><span class="legend-dot unknown"></span>გადამოწმება საჭიროა</p><small>ამ პროტოტიპში ნიშნები საჩვენებელია.</small></div></div>
+        <div class="map-tools"><button class="icon-button" data-action="location" aria-label="თბილისის ცენტრის ჩვენება"><span data-icon="locate"></span></button><div class="zoom-tools"><button class="icon-button" data-action="zoom-in" aria-label="რუკის გადიდება">+</button><button class="icon-button" data-action="zoom-out" aria-label="რუკის დაპატარავება">−</button></div></div>
+        <div class="map-caption"><span class="pulse-dot"></span><span id="map-count">შენთან ახლოს</span><button data-action="reset-map">რუკის დაბრუნება</button></div>
+        <section class="panel" id="panel" aria-label="ადგილების სია"><div id="panel-content" class="panel-content"></div></section>
+        <button class="mobile-map-toggle" data-action="toggle-sheet"><span data-icon="map"></span><span>რუკის ნახვა</span></button>
+        <nav class="bottom-nav" id="bottom-nav" aria-label="მობილური ნავიგაცია"></nav>
+        <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+      </section>
+    </div>
+    <dialog id="preview-dialog" aria-labelledby="dialog-title"><div class="dialog-head"><h2 id="dialog-title"></h2><button class="icon-button" data-action="close-dialog" aria-label="ფანჯრის დახურვა"><span data-icon="x"></span></button></div><div id="dialog-content"></div></dialog>
+  </main>
+</body>
+</html>

@@ -1,0 +1,10 @@
+<?php $pageSlug='equal-opportunities-policy'; $shellPart='start'; require __DIR__.'/views/public/legal-shell.php'; ?>
+<?php if($is_en): ?>
+<h2>Our commitment</h2><p>Inclusive Hub seeks to treat users, volunteers, applicants, team members and partner venues fairly and respectfully. Disability, age, gender, race, origin, religion or other personal characteristics should not be a reason for exclusion or harassment.</p>
+<h2>Participation and reasonable adjustments</h2><p>We aim to make participation in our map and companion service open to people with different needs. If an application, meeting or volunteer activity presents a barrier, contact us so we can discuss a practical adjustment. Requests are considered individually and with respect for privacy.</p>
+<h2>Concerns</h2><p>If you experience discriminatory conduct connected with our service, please contact <a href="mailto:info@inclusivehub.ge">info@inclusivehub.ge</a> and describe what happened. We will review the concern and respond appropriately. This policy also guides how we work with businesses and volunteers.</p>
+<?php else: ?>
+<h2>ჩვენი ვალდებულება</h2><p>Inclusive Hub ცდილობს მომხმარებლებს, მოხალისეებს, კანდიდატებს, გუნდის წევრებსა და პარტნიორ ობიექტებს სამართლიანად და პატივისცემით მოექცეს. შეზღუდული შესაძლებლობა, ასაკი, სქესი, წარმომავლობა, რელიგია თუ სხვა პირადი ნიშანი არ უნდა გახდეს გარიყვის ან შევიწროების საფუძველი.</p>
+<h2>მონაწილეობა და საჭიროების გათვალისწინება</h2><p>გვსურს, რუკითა და მეგზურის სერვისით სარგებლობა სხვადასხვა საჭიროების მქონე პირებისთვის იყოს შესაძლებელი. თუ განაცხადი, შეხვედრა ან მოხალისეობრივი საქმიანობა ბარიერს ქმნის, დაგვიკავშირდით, რათა პრაქტიკული გამოსავალი ერთად განვიხილოთ. მოთხოვნებს ინდივიდუალურად და კონფიდენციალურობის დაცვით განვიხილავთ.</p>
+<h2>საჩივარი და უკუკავშირი</h2><p>თუ ჩვენს სერვისთან დაკავშირებულ დისკრიმინაციულ მოპყრობას წააწყდით, მოგვწერეთ <a href="mailto:info@inclusivehub.ge">info@inclusivehub.ge</a> და აღწერეთ შემთხვევა. საკითხს განვიხილავთ და შესაბამის პასუხს გაგცემთ. ამ მიდგომით ვხელმძღვანელობთ ბიზნესებთან და მოხალისეებთან ურთიერთობის დროსაც.</p>
+<?php endif; $shellPart='end'; require __DIR__.'/views/public/legal-shell.php'; ?>

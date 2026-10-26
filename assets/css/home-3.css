@@ -1,0 +1,5 @@
+/* Only the new variant mounts this embedded homepage. Keep the original DOM for map controls. */
+#drawer-view-places.home-three-view {position:relative;padding:0!important;overflow:hidden!important;}
+#drawer-view-places.home-three-view > :not(.home-three-frame) {display:none!important;}
+.home-three-frame {display:block;width:100%;height:100%;min-height:0;flex:1;border:0;background:#fff;}
+@media(max-width:768px){#drawer-view-places.home-three-view.active {display:flex!important;flex-direction:column;height:calc(100dvh - 150px);}.home-three-frame {height:calc(100dvh - 150px);}}

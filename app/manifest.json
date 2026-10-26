@@ -1,0 +1,10 @@
+{
+  "name": "Inclusive Maps",
+  "short_name": "Inclusive",
+  "lang": "ka",
+  "start_url": "/app/",
+  "display": "standalone",
+  "background_color": "#07111f",
+  "theme_color": "#07111f",
+  "description": "ადაპტირებული ადგილები და მოხალისე მეგზურები"
+}

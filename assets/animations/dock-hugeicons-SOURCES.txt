@@ -1,0 +1,11 @@
+SVG geometry adapted from Animate UI Hugeicons registry:
+https://animate-ui.com/docs/icons/hugeicons
+https://github.com/animate-ui/animate-ui
+Hugeicons free stroke rounded set. Default animation values, per-part bindings, durations, easing, delays and times adapted from the registry sources for the Web Animations API; no React runtime.
+https://animate-ui.com/r/icons-hugeicons-list.json
+https://animate-ui.com/r/icons-hugeicons-bookmark.json
+https://animate-ui.com/r/icons-hugeicons-message-circle.json
+https://animate-ui.com/r/icons-hugeicons-clipboard-check.json
+https://animate-ui.com/r/icons-hugeicons-users-round.json
+https://animate-ui.com/r/icons-hugeicons-route.json
+https://animate-ui.com/r/icons-hugeicons-user-round.json

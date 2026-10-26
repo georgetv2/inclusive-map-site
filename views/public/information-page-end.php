@@ -1,0 +1,1 @@
+</section><footer class="info-footer">© <?php echo date('Y'); ?> Inclusive International Hub</footer></main></body></html>
