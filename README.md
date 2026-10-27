@@ -27,10 +27,10 @@ database for development; do not attach a contributor's environment to the
 live user database.
 
 Provide private AI/Turnstile/push configuration where the relevant helpers
-expect it. SMTP HOST/USER/PASS in this repository's mail_helper.php are loaded
-from environment variables SMTP_HOST, SMTP_USER and SMTP_PASS. SMTP port and
-transport settings retain the original source values. Set these for any
-environment that needs actual email delivery.
+expect it. SMTP credentials are read from `.inclusive_map_smtp.php` outside
+the web root, with SMTP_HOST, SMTP_USER and SMTP_PASS environment variables as
+fallback. The PHP file returns an array with `host`, `port`, `user`, `password`
+and `secure`. Supply test settings separately; never commit that file.
 
 Nine hardcoded Google API-key occurrences were removed from exported legacy
 JavaScript and replaced with CONFIGURE_SERVER_SIDE_API_KEY. Do not replace
@@ -44,7 +44,7 @@ change before deploying reviewed files to cPanel/SFTP. Pushing or merging in
 GitHub does not automatically deploy to the website. No GitHub Actions deploy
 workflow or server credentials are configured here.
 
-Before applying repository code to production, account for its sanitized SMTP
+Before applying repository code to production, account for its private SMTP
 configuration and legacy-key removals; do not blindly overwrite live config or
 copy test data to the server. Keep schema changes separate and explicitly review
 them before running migrations.

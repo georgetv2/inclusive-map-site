@@ -4,14 +4,17 @@ require_once __DIR__ . '/db_bridge.php';
  * Inclusion Hub Email Helper
  */
 
-// If you want to use SMTP authentication, set this to true and fill the credentials below.
+// SMTP credentials are stored outside the web root, or supplied through the environment.
+$smtpConfigPath = dirname(__DIR__) . '/.inclusive_map_smtp.php';
+$smtpConfig = is_file($smtpConfigPath) ? require $smtpConfigPath : [];
+if (!is_array($smtpConfig)) $smtpConfig = [];
 define('USE_SMTP_AUTH', true);
-
-define('SMTP_HOST', getenv('SMTP_HOST') ?: '');
-define('SMTP_PORT', 465);
-define('SMTP_USER', getenv('SMTP_USER') ?: '');
-define('SMTP_PASS', getenv('SMTP_PASS') ?: '');
-define('SMTP_SECURE', 'ssl'); // 'ssl' or 'tls' or 'none'
+define('SMTP_HOST', (string)($smtpConfig['host'] ?? (getenv('SMTP_HOST') ?: '')));
+define('SMTP_PORT', (int)($smtpConfig['port'] ?? 465));
+define('SMTP_USER', (string)($smtpConfig['user'] ?? (getenv('SMTP_USER') ?: '')));
+define('SMTP_PASS', (string)($smtpConfig['password'] ?? (getenv('SMTP_PASS') ?: '')));
+define('SMTP_SECURE', (string)($smtpConfig['secure'] ?? 'ssl'));
+unset($smtpConfig, $smtpConfigPath);
 
 function send_system_email($to, $subject, $messageHtml) {
     if (empty($to)) return false;
@@ -28,6 +31,10 @@ function send_system_email($to, $subject, $messageHtml) {
     $headers .= "X-Mailer: PHP/" . phpversion() . "\r\n";
     
     if (USE_SMTP_AUTH) {
+        if (SMTP_HOST === '' || SMTP_USER === '' || SMTP_PASS === '') {
+            error_log('SMTP configuration unavailable');
+            return false;
+        }
         return send_via_smtp_socket($to, $subject, $messageHtml, $fromEmail, $fromName);
     } else {
         // Option 1: Native PHP mail() - works out of the box on cPanel/Apache hosts
