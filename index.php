@@ -371,6 +371,7 @@ require_once __DIR__.'/app/Support/ManagedContent.php';
     };
   </script>
   <script src="js/drawer/drawer-header.js?v=<?= filemtime(__DIR__ . '/js/drawer/drawer-header.js') ?>" defer></script>
+  <script src="js/drawer/drawer-companion.js?v=<?= filemtime(__DIR__ . '/js/drawer/drawer-companion.js') ?>" defer></script>
   <script src="js/drawer/drawer-core.js?v=<?= filemtime(__DIR__ . '/js/drawer/drawer-core.js') ?>" defer></script>
   <script src="js/drawer/desktop-profile.js?v=<?= filemtime(__DIR__ . '/js/drawer/desktop-profile.js') ?>" defer></script>
   <script src="js/drawer/rail-tools.js?v=<?= filemtime(__DIR__ . '/js/drawer/rail-tools.js') ?>" defer></script>
