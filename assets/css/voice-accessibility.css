@@ -12,3 +12,14 @@
 .ai-chat-panel .drawer-ai-top-bar .imv-voice-agent-button{display:none}
 .imv-companion-voice{margin-bottom:14px;text-align:left}.imv-companion-voice-panel{margin-top:8px;padding:12px;border:1px solid #dce8ef;border-radius:12px;background:var(--background,#f5f7fa);color:var(--text,#334155);font-size:13px;line-height:1.65}.imv-companion-voice-panel p{margin:0 0 8px}.imv-companion-voice-panel small{display:block;overflow-wrap:anywhere;margin-bottom:8px;color:var(--text-light,#64748b)}.imv-companion-voice-panel[hidden],.imv-companion-voice-panel [hidden]{display:none!important}.imv-companion-voice-panel .imv-voice-button{margin-right:7px}
 @media(max-width:768px){.imv-voice-dialog{max-height:calc(100dvh - 190px);margin-top:100px}.imv-voice-search-host .imv-voice-search{left:4px;min-width:26px;padding:2px}.imv-voice-button{min-width:32px;min-height:32px}.drawer-ai-input-bar{gap:6px}}
+
+/* Dictation belongs to its input, including compact chat composers. */
+.imv-voice-field{position:relative;display:block;min-width:0;width:100%;flex:1 1 auto}
+.imv-voice-field>input,.imv-voice-field>textarea{display:block;width:100%!important;box-sizing:border-box;padding-right:48px!important}
+.imv-voice-field>.imv-voice-button{position:absolute;right:5px;top:50%;transform:translateY(-50%);margin:0;border:0;background:transparent;z-index:2}
+.imv-voice-field-multiline>.imv-voice-button{top:5px;transform:none}
+.imv-voice-search-host .imv-voice-search:not(.imv-voice-search-inline){left:auto!important;right:5px;min-width:32px;min-height:32px}
+.imv-voice-search-host .imv-voice-search-inline{position:static;transform:none;flex:0 0 32px;min-width:32px;min-height:32px}
+.imv-voice-search-host .search-icon,.imv-voice-search-host>span.material-symbols-rounded{visibility:visible}
+body.tourism-active .tm-header-search-wrap .imv-voice-search{left:auto!important;right:4px!important}
+body.tourism-active .tm-header-search-wrap .tm-header-search{padding-right:42px!important}
