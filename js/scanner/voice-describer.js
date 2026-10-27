@@ -197,6 +197,16 @@ function stopVoiceRecording() {
 // AI Environment Voice Describer Controller
 let describerStream = null;
 let describerLastDescription = "";
+let describerAudio = null;
+let describerAudioUrl = null;
+let describerVoiceRequest = 0;
+
+function stopDescriberVoice() {
+  describerVoiceRequest++;
+  if (describerAudio) { describerAudio.pause(); describerAudio = null; }
+  if (describerAudioUrl) { URL.revokeObjectURL(describerAudioUrl); describerAudioUrl = null; }
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+}
 
 function openVoiceDescriber() {
   const modal = document.getElementById('voice-describer-modal');
@@ -219,6 +229,7 @@ function closeVoiceDescriber() {
     modal.classList.remove('active');
   }
   
+  stopDescriberVoice();
   // Stop native speech synthesis
   if ('speechSynthesis' in window) {
     window.speechSynthesis.cancel();
@@ -372,31 +383,29 @@ async function analyzeDescriberPhoto(base64Data) {
 async function playDescriberVoice() {
   if (!describerLastDescription) return;
 
-  // For Georgian language, use Google Cloud Text-to-Speech API to ensure a natural WaveNet voice
-  if (currentLanguage === 'ge') {
-    try {
-      const configResponse = await fetch('/google-tts.php', {cache: 'no-store'});
-      if (!configResponse.ok) throw new Error('TTS configuration unavailable');
-      const config = await configResponse.json();
-      const response = await fetch('/google-tts.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ csrf: config.csrf, text: describerLastDescription })
-      });
-
-      if (!response.ok) {
-        throw new Error("TTS API returned status: " + response.status);
-      }
-
-      const data = await response.json();
-      if (data.audioContent) {
-        const audio = new Audio("data:audio/mp3;base64," + data.audioContent);
-        audio.play();
-        return;
-      }
-    } catch (err) {
-      console.error("Google Cloud TTS API failed, falling back to SpeechSynthesis:", err);
-    }
+  stopDescriberVoice();
+  const request = describerVoiceRequest;
+  try {
+    const configResponse = await fetch('/voice-api.php', {cache: 'no-store'});
+    if (!configResponse.ok) throw new Error('Voice configuration unavailable');
+    const config = await configResponse.json();
+    if (!config.configured) throw new Error('Voice service unavailable');
+    const response = await fetch('/voice-api.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({action: 'speak', csrf: config.csrf, lang: currentLanguage === 'ge' ? 'ka' : 'en', text: describerLastDescription, cache_text: true})
+    });
+    if (!response.ok) throw new Error('Voice service returned status: ' + response.status);
+    const audioBlob = await response.blob();
+    if (request !== describerVoiceRequest) return;
+    describerAudioUrl = URL.createObjectURL(audioBlob);
+    describerAudio = new Audio(describerAudioUrl);
+    describerAudio.onended = () => { if (request === describerVoiceRequest) stopDescriberVoice(); };
+    await describerAudio.play();
+    return;
+  } catch (err) {
+    if (request !== describerVoiceRequest) return;
+    console.error('Voice service failed, falling back to SpeechSynthesis:', err);
   }
 
   // Fallback to native browser speech synthesis
