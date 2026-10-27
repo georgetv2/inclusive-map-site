@@ -35,9 +35,9 @@ if ($_SERVER['REQUEST_METHOD']==='GET' && isset($_GET['friend_list'])) {
     try {
         $q=maps_db()->prepare("SELECT user_a,user_b FROM community_profile_friends WHERE (user_a=? OR user_b=?) AND status='accepted' AND blocked_a=0 AND blocked_b=0");
         $q->execute([$viewer,$viewer]); $pairs=$q->fetchAll(PDO::FETCH_ASSOC);
-        $users=json_decode(maps_read(get_data_dir().'/users.json'),true)??[]; $known=[];
+        $users=MapsStore::readCollection('users'); $known=[];
         foreach($users as $u)$known[(string)$u['id']]=$u;
-        $messages=json_decode(maps_read(get_data_dir().'/chat_messages.json'),true)??[]; $last=[];
+        $messages=MapsStore::readCollection('chat_messages'); $last=[];
         foreach($messages as $m)if(strpos((string)($m['request_id']??''),'dm:')===0)$last[$m['request_id']]=$m;
         $read=[];
         try { $q=maps_db()->prepare('SELECT request_id,message_id FROM chat_read_receipts WHERE user_id=?'); $q->execute([$viewer]); foreach($q->fetchAll(PDO::FETCH_ASSOC) as $r)$read[$r['request_id']]=$r['message_id']; } catch(PDOException $e) {}
@@ -57,10 +57,10 @@ if (!MapsStore::supports($requestsFile)) {
     exit;
 }
 
-$requests = json_decode(maps_read($requestsFile), true) ?? [];
+$requests = MapsStore::readCollection('missions');
 if ($_SERVER['REQUEST_METHOD']==='GET' && (isset($_GET['group_list']) || isset($_GET['group_for']))) {
     $viewer=(string)$_SESSION['user_id'];$groups=[];
-    $messages=json_decode(maps_read(get_data_dir().'/chat_messages.json'),true)??[];$last=[];
+    $messages=MapsStore::readCollection('chat_messages');$last=[];
     foreach ($messages as $message) if (strpos((string)($message['request_id']??''),'group:')===0) $last[$message['request_id']]=$message;
     $read=[];try{$q=maps_db()->prepare('SELECT request_id,message_id FROM chat_read_receipts WHERE user_id=?');$q->execute([$viewer]);foreach($q->fetchAll(PDO::FETCH_ASSOC) as $row)$read[$row['request_id']]=$row['message_id'];}catch(PDOException $e){}
     foreach ($requests as $request) {
@@ -146,7 +146,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $usersFile = get_data_dir() . '/users.json';
         $userAvatarMap = [];
         if (MapsStore::supports($usersFile)) {
-            $users = json_decode(maps_read($usersFile), true) ?? [];
+            $users = MapsStore::readCollection('users');
             foreach ($users as $u) {
                 if (isset($u['id'])) {
                     $userAvatarMap[$u['id']] = $u['avatar'] ?? '';
@@ -154,7 +154,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             }
         }
         
-        $allMessages = json_decode(maps_read($chatFile), true) ?? [];
+        $allMessages = MapsStore::readCollection('chat_messages');
         foreach ($allMessages as $msg) {
             if (in_array((string)$msg['request_id'], $conversationIds, true)) {
                 if (($msg['kind'] ?? '') === 'companion_event') {

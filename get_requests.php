@@ -15,7 +15,7 @@ if ($feedEnabled) { require_once __DIR__ . '/incremental-feed.php'; header('Cach
 $usersFile = get_data_dir() . '/users.json';
 $users = [];
 if (MapsStore::supports($usersFile)) {
-    $users = json_decode(maps_read($usersFile), true) ?? [];
+    $users = MapsStore::readCollection('users');
 }
 
 // Keep presence current without rewriting every account on each poll.
@@ -107,7 +107,7 @@ if ($feedEnabled) {
     }
     $requests=array_map(static function($row){return json_decode($row['payload'],true)?:[];},$q->fetchAll(PDO::FETCH_ASSOC));
     if(!in_array($feedMode,['map','detail','chat'],true)&&count($requests)>incremental_limit()){$feedMore=true;array_pop($requests);}
-} else { $requests = json_decode(maps_read($requestsFile), true) ?? []; }
+} else { $requests = MapsStore::readCollection('missions'); }
 if(isset($_GET['mission_link'])){
     $selected=$requests[0]??null;$viewer=(string)($_SESSION['user_id']??'');$allowed=$selected&&((string)($selected['requester_id']??'')===$viewer||(string)($selected['volunteer_id']??'')===$viewer||($_SESSION['role']??'')==='admin'||(($_SESSION['role']??'')==='volunteer'&&($selected['status']??'')==='pending'&&empty($selected['outing_waiting'])));
     $linkedOutingMember=false;
@@ -122,7 +122,7 @@ if ($feedMode !== 'map' && MapsStore::supports($chatFile)) {
     if ($feedEnabled) {
         $ids=array_column($requests,'id');$allMessages=[];
         if($ids){$marks=implode(',',array_fill(0,count($ids),'?'));$q=maps_db()->prepare('SELECT payload FROM chat_messages WHERE request_id IN ('.$marks.') ORDER BY sent_at,id');$q->execute($ids);$allMessages=array_map(static function($r){return json_decode($r['payload'],true)?:[];},$q->fetchAll(PDO::FETCH_ASSOC));}
-    } else $allMessages = json_decode(maps_read($chatFile), true) ?? [];
+    } else $allMessages = MapsStore::readCollection('chat_messages');
     foreach ($allMessages as $msg) {
         if (isset($msg['request_id'])) {
             $lastMessagesMap[$msg['request_id']] = [
@@ -154,7 +154,7 @@ if (isset($_SESSION['user_id'])) {
 $reviewsFile = get_data_dir() . '/volunteer_reviews.json';
 $reviewsMap = [];
 if ($feedMode !== 'map' && MapsStore::supports($reviewsFile)) {
-    $reviewsList = json_decode(maps_read($reviewsFile), true) ?? [];
+    $reviewsList = MapsStore::readCollection('volunteer_reviews');
     foreach ($reviewsList as $rev) {
         if (!empty($rev['request_id'])) {
             $reviewsMap[$rev['request_id']] = $rev;
