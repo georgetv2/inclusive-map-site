@@ -208,6 +208,7 @@ require_once __DIR__.'/app/Support/ManagedContent.php';
   <link rel="stylesheet" href="assets/css/responsive-auth.css?v=<?= filemtime(__DIR__ . '/assets/css/responsive-auth.css') ?>" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="assets/css/dock-mobile.css?v=<?= filemtime(__DIR__ . '/assets/css/dock-mobile.css') ?>">
   <link rel="stylesheet" href="assets/css/apple-rail-drawer.css?v=<?= filemtime(__DIR__ . '/assets/css/apple-rail-drawer.css') ?>">
+  <link rel="stylesheet" href="assets/css/drawer-header-shared.css?v=<?= filemtime(__DIR__ . '/assets/css/drawer-header-shared.css') ?>">
   <link rel="stylesheet" href="assets/css/profile-cover-photos.css?v=<?= filemtime(__DIR__ . '/assets/css/profile-cover-photos.css') ?>">
   <link rel="stylesheet" href="assets/css/features-accessibility.css?v=<?= filemtime(__DIR__ . '/assets/css/features-accessibility.css') ?>">
   <link rel="stylesheet" href="assets/css/place-details.css?v=<?= filemtime(__DIR__ . '/assets/css/place-details.css') ?>">
