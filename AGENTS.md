@@ -109,6 +109,13 @@ After making changes:
 
 Prioritize efficiency.
 
+For website work, consult the relevant sections of `docs/TRD.md` for technical
+constraints, `docs/APP_FLOW.md` for user journeys, `docs/IMPLEMENTATION_PLAN.md`
+for priorities and deferred work, and `docs/TESTING.md` for verification.
+Read only what the task needs; do not automatically read all four documents.
+Treat them as project context, verify current behavior in code, and follow newer
+user instructions when documentation is stale or conflicts with the request.
+
 Do not repeatedly reread the same files when their contents have already been established.
 
 Do not inspect files merely because they exist.
@@ -141,3 +148,7 @@ After completing a task, give a concise summary:
 - Any remaining issue or required user action
 
 Do not provide a long explanation unless requested.
+
+### Design preference
+
+- Text on blue buttons must always be white, including active blue tabs.
