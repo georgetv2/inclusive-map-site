@@ -541,6 +541,30 @@
   // Extend the existing companion wizard instead of offering a second request form.
   const trip = {stops:[],people:[],assistance:{},savedId:'',savedBody:'',tourTitle:'',parentTourId:'',ownerId:'',busy:false,contactSequence:0,catalog:[],covers:{},catalogPromise:null,mapShown:false,mapPicking:false,mapControls:null};
   const field=id=>document.getElementById('drawer-req-'+id),value=id=>field(id)?.value||'';
+  const tripDraftKey=id=>'imv_companion_draft_v1:'+id;
+  let restoringTripDraft=false;
+  function saveTripDraft(){
+    if(restoringTripDraft||!trip.ownerId||trip.busy)return;
+    const form=document.getElementById('drawer-companion-form');if(!form||form.hidden)return;
+    const fields={};form.querySelectorAll('[id^="drawer-req-"]').forEach(input=>{if(['INPUT','SELECT','TEXTAREA'].includes(input.tagName)&&input.type!=='hidden'&&input.type!=='radio'&&input.type!=='checkbox')fields[input.id]=input.value;});
+    const checked=[...form.querySelectorAll('input[type="checkbox"]:checked')].map(input=>({name:input.name,value:input.value}));
+    const step=Number(form.querySelector('.drawer-req-step.active')?.dataset.drawerStep)||1;
+    try{localStorage.setItem(tripDraftKey(trip.ownerId),JSON.stringify({version:1,updated:Date.now(),stops:trip.stops,people:trip.people,assistance:trip.assistance,company:value('company'),fields,checked,step,savedId:trip.savedId,savedBody:trip.savedBody,tourism:trip.tourism||null,tourTitle:trip.tourTitle,parentTourId:trip.parentTourId}));}catch{}
+  }
+  function restoreTripDraft(id){
+    let draft;try{draft=JSON.parse(localStorage.getItem(tripDraftKey(id))||'null');}catch{return null;}
+    if(!draft||draft.version!==1||Date.now()-Number(draft.updated)>7*86400000)return null;
+    restoringTripDraft=true;try{
+      trip.stops=Array.isArray(draft.stops)?draft.stops.filter(x=>Number.isInteger(Number(x.place_id))&&Number(x.place_id)>0).slice(0,100):[];
+      trip.people=Array.isArray(draft.people)?draft.people.filter(x=>x&&x.id).slice(0,20):[];trip.assistance=draft.assistance&&typeof draft.assistance==='object'?draft.assistance:{};
+      trip.savedId=/^[a-f0-9]{32}$/.test(draft.savedId||'')?draft.savedId:'';trip.savedBody=typeof draft.savedBody==='string'?draft.savedBody:'';trip.tourism=draft.tourism||null;trip.tourTitle=draft.tourTitle||'';trip.parentTourId=draft.parentTourId||'';
+      field('company').value=draft.company==='friends'?'friends':'alone';
+      for(const [id,val] of Object.entries(draft.fields||{})){const input=document.getElementById(id);if(input&&typeof val==='string'&&['INPUT','SELECT','TEXTAREA'].includes(input.tagName))input.value=val;}
+      document.querySelectorAll('#drawer-companion-form input[type="checkbox"]').forEach(input=>{input.checked=Array.isArray(draft.checked)&&draft.checked.some(item=>item.name===input.name&&item.value===input.value);});
+      window.updateDrawerCompanionDuration?.();renderTripExtras();window.showDrawerCompanionStep(Math.max(1,Math.min(7,Number(draft.step)||1)));
+      return draft;
+    }finally{restoringTripDraft=false;}
+  }
   const stopTitle=p=>en?(p?.titleEN||p?.titleGE||p?.name||p?.title||''):(p?.titleGE||p?.name||p?.titleEN||p?.title||'');
   const tripPlace=id=>{const place=trip.catalog.find(p=>Number(p.id)===Number(id))||(typeof allPlaces!=='undefined'&&Array.isArray(allPlaces)?allPlaces.find(p=>Number(p.id)===Number(id)):null);return place&&place.category!=='parking'&&place.companionEnabled!==false?place:null;};
   const tripStops=()=>trip.stops;
@@ -572,6 +596,7 @@
     document.querySelectorAll('[name="drawer-guide-scope-choice"]').forEach(radio=>radio.checked=radio.value===value('guide-scope'));
     document.querySelectorAll('[name="drawer-assistance-choice"]').forEach(radio=>radio.checked=radio.value===value('type'));
     const type=field('type')?.closest('.drawer-form-group');if(type)type.hidden=local;
+    saveTripDraft();
   }
   function addTripPlace(id){id=Number(id);if(trip.stops.some(s=>s.place_id===id))return;if(trip.stops.length>=12&&!trip.tourism){tripFeedback(t('მაქსიმუმ 12 ობიექტის არჩევა შეგიძლია.','Choose up to 12 places.'),1);return;}if(!tripPlace(id))return;trip.stops.push({place_id:id,minutes:30,time:'',note:''});trip.savedBody='';renderTripExtras();syncTripMap(!trip.mapPicking);updateTripMapControls();}
   async function pickTripStop(){
@@ -637,7 +662,7 @@
     stopsRoot.addEventListener('drop',event=>{const card=event.target.closest('[data-trip-stop]');if(draggedStop===null||!card)return;event.preventDefault();const from=draggedStop,to=Number(card.dataset.tripStop);clearDrag();if(from===to||!trip.stops[from]||!trip.stops[to])return;trip.stops.splice(to,0,trip.stops.splice(from,1)[0]);trip.savedBody='';renderTripExtras();syncTripMap(false);updateTripMapControls();});
     stopsRoot.addEventListener('dragend',clearDrag);
     field('friend-search').oninput=()=>{++trip.contactSequence;clearTimeout(timer);timer=setTimeout(searchTripFriends,250);};
-    form.addEventListener('input',()=>{trip.savedBody='';tripFeedback('');});
+    form.addEventListener('input',()=>{trip.savedBody='';tripFeedback('');setTimeout(saveTripDraft,0);});
     mountCompactNeeds(form);
     form.addEventListener('change',event=>{if(event.target.name==='drawer-trip-company'){field('company').value=event.target.value;if(value('company')==='alone')trip.people=[];++trip.contactSequence;if(value('company')==='friends')searchTripFriends();}if(event.target.name?.startsWith('compact-need-')){const select=field(event.target.name.slice(13));if(select){const checked=event.target.name==='compact-need-language'?form.querySelector('[name="compact-need-language"]:checked'):event.target;select.value=checked?.value||'';}}if(event.target.name==='drawer-guide-scope-choice')field('guide-scope').value=event.target.value;if(event.target.name==='drawer-assistance-choice')field('type').value=event.target.value;if(event.target.dataset.tripAssistance)trip.assistance[event.target.dataset.tripAssistance]=event.target.value;trip.savedBody='';renderTripExtras();});
     form.addEventListener('click',event=>{const remove=event.target.closest('[data-trip-remove]'),person=event.target.closest('[data-trip-person-remove]');if(remove){const index=Number(remove.dataset.tripRemove);delete trip.assistance[trip.stops[index].place_id];trip.stops.splice(index,1);syncTripMap(true);updateTripMapControls();}if(person){trip.people.splice(Number(person.dataset.tripPersonRemove),1);searchTripFriends();}if(remove||person){trip.savedBody='';renderTripExtras();}});
@@ -677,9 +702,18 @@
   };
   window.prepareCompanionDrawer=function(placeId){
     initializeTripForm();document.getElementById('drawer-companion-form').hidden=false;const success=document.getElementById('drawer-trip-success');if(success)success.hidden=true;const identity=typeof currentUser!=='undefined'?String(currentUser?.id||''):'';if(trip.ownerId!==identity){trip.stops=[];trip.people=[];trip.assistance={};trip.savedId='';trip.savedBody='';trip.ownerId=identity;field('company').value='alone';}
-    const result=originalPrepareCompanion(placeId||trip.stops[0]?.place_id);const view=document.getElementById('drawer-view-companion');view?.classList.remove('companion-choice-active');if(innerWidth<=768)view?.classList.add('mobile-dock-window-open');
+    const result=originalPrepareCompanion(placeId||trip.stops[0]?.place_id);if(identity&&!trip.stops.length)restoreTripDraft(identity);const view=document.getElementById('drawer-view-companion');view?.classList.remove('companion-choice-active');if(innerWidth<=768)view?.classList.add('mobile-dock-window-open');
     if(placeId&&tripPlace(placeId))addTripPlace(placeId);renderTripExtras();loadTripCatalog().then(()=>{if(placeId)addTripPlace(placeId);renderTripExtras();syncTripMap(false);}).catch(error=>tripFeedback(error.message,1));return result;
   };
+  window.addEventListener('pagehide',()=>{
+    const form=document.getElementById('drawer-companion-form'),view=document.getElementById('drawer-view-companion');
+    if(!trip.ownerId||!form||form.hidden||!view?.classList.contains('active'))return;
+    saveTripDraft();try{const key=tripDraftKey(trip.ownerId),draft=JSON.parse(localStorage.getItem(key)||'null');if(draft){draft.reopen=true;localStorage.setItem(key,JSON.stringify(draft));}}catch{}
+  });
+  window.addEventListener('load',()=>setTimeout(()=>{
+    const user=typeof currentUser!=='undefined'?currentUser:null;if(!user?.id||user.role!=='requester')return;
+    try{const key=tripDraftKey(String(user.id)),draft=JSON.parse(localStorage.getItem(key)||'null');if(!draft?.reopen||Date.now()-Number(draft.updated)>7*86400000)return;draft.reopen=false;localStorage.setItem(key,JSON.stringify(draft));window.switchDrawerView?.('companion');window.togglePlacesDrawer?.(true);window.prepareCompanionDrawer();}catch{}
+  },500));
   function updateTripMapControls(){if(!trip.mapControls)return;trip.mapControls.querySelector('[data-trip-map-count]').textContent=trip.stops.length+(trip.tourism?' ':'/12 ')+t('ობიექტი არჩეულია','places selected');}
   function finishTripMapSelection(reopen=true){
     window.companionMapPickActive=false;trip.mapPicking=false;const hint=document.getElementById('drawer-trip-map-hint');if(hint)hint.hidden=true;trip.mapControls?.remove();trip.mapControls=null;
@@ -711,7 +745,7 @@
     if(step===4&&value('guide-scope')==='stop'&&!chosenAssistance().length){tripFeedback(t('აირჩიე დახმარების ტიპი მინიმუმ ერთ ობიექტზე.','Choose assistance for at least one place.'),4);return false;}
     return true;
   };
-  window.changeDrawerCompanionStep=function(direction){tripFeedback('');const step=Number(document.querySelector('#drawer-companion-form .drawer-req-step.active')?.dataset.drawerStep)||1;if(direction>0&&!window.validateDrawerCompanionStep(step))return;renderTripExtras();window.showDrawerCompanionStep(Math.max(1,Math.min(7,step+direction)));};
+  window.changeDrawerCompanionStep=function(direction){tripFeedback('');const step=Number(document.querySelector('#drawer-companion-form .drawer-req-step.active')?.dataset.drawerStep)||1;if(direction>0&&!window.validateDrawerCompanionStep(step))return;renderTripExtras();window.showDrawerCompanionStep(Math.max(1,Math.min(7,step+direction)));saveTripDraft();};
   window.submitCompanionRequestFromDrawer=async function(event){
     event?.preventDefault();if(trip.busy)return;tripFeedback('');for(const step of [1,2,3,4,5,6])if(!window.validateDrawerCompanionStep(step))return;
     trip.busy=true;const button=field('submit');if(button){button.disabled=true;button.textContent=t('იგზავნება…','Sending…');}
@@ -726,8 +760,8 @@
       const body={action:'save',id:trip.savedId,title:(tourismStops&&trip.tourTitle?trip.tourTitle:trip.stops.map(stop=>stopTitle(tripPlace(stop.place_id))).join(' → ')).slice(0,140),notes:prepNotes(),visit_date:value('date'),needs,stops:trip.stops,invitee_ids:trip.people.map(person=>person.id),details},signature=JSON.stringify({...body,id:''});
       if(!trip.savedId||trip.savedBody!==signature){const saved=await tripRequest('',{...body,csrf:account.csrf});trip.savedId=saved.id;trip.savedBody=signature;}
       const saved=await tripRequest('id='+encodeURIComponent(trip.savedId));if(!['pending','offered','accepted'].includes(saved.plan.guide?.status))await tripRequest('',{action:'guide',csrf:account.csrf,id:trip.savedId});
-      const sentStops=trip.stops.map(stop=>({...stop})),sentPeople=trip.people.map(person=>({...person}));trip.stops=[];trip.people=[];trip.assistance={};trip.savedId='';trip.savedBody='';field('company').value='alone';renderTripExtras();clearMap();trip.mapShown=false;missionSnapshot=null;window.cabinetMissionsSubFilter='pending';showTripSuccess(sentStops,sentPeople);window.fetchVolunteerRequests?.();
-    }catch(error){tripFeedback((trip.savedId?t('მარშრუტი შენახულია; მეგზურის მოთხოვნა ჯერ არ გაგზავნილა. ','Route saved; the companion request has not been sent yet. '):'')+error.message);}
+      try{localStorage.removeItem(tripDraftKey(trip.ownerId));}catch{}const sentStops=trip.stops.map(stop=>({...stop})),sentPeople=trip.people.map(person=>({...person}));trip.stops=[];trip.people=[];trip.assistance={};trip.savedId='';trip.savedBody='';field('company').value='alone';renderTripExtras();clearMap();trip.mapShown=false;missionSnapshot=null;window.cabinetMissionsSubFilter='pending';showTripSuccess(sentStops,sentPeople);window.fetchVolunteerRequests?.();
+    }catch(error){trip.busy=false;saveTripDraft();tripFeedback((trip.savedId?t('მარშრუტი შენახულია; მეგზურის მოთხოვნა ჯერ არ გაგზავნილა. ','Route saved; the companion request has not been sent yet. '):'')+error.message);}
     finally{trip.busy=false;if(button){button.disabled=false;button.textContent=t('მოთხოვნის გაგზავნა','Send request');}}
   };
 

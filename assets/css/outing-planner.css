@@ -313,3 +313,8 @@ body.dark-theme .mission-compact.mission-compact,body.dark-theme .volunteer-requ
 #drawer-view-companion .drawer-compact-need-choices label>span{display:flex;align-items:center;justify-content:center;min-height:34px;padding:6px 9px;border-radius:9px;background:var(--background,#f5f6f8);color:var(--text,#292928);font-size:11px;line-height:1.3;box-sizing:border-box}
 #drawer-view-companion .drawer-compact-need-choices input:checked+span{background:#c3f832;color:#292928}
 #drawer-view-companion .drawer-compact-need-choices input:focus-visible+span{outline:2px solid #292928;outline-offset:2px}
+
+/* Keep backing select controls hidden even when wizard fields force display:block. */
+#drawer-view-companion #drawer-companion-form .drawer-req-step .drawer-compact-need select[hidden],
+#drawer-view-companion #drawer-companion-form .drawer-req-step select#drawer-req-type[hidden],
+#drawer-view-companion #drawer-companion-form .drawer-req-step select#drawer-req-guide-scope[hidden]{display:none!important}
