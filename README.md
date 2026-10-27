@@ -32,10 +32,10 @@ the web root, with SMTP_HOST, SMTP_USER and SMTP_PASS environment variables as
 fallback. The PHP file returns an array with `host`, `port`, `user`, `password`
 and `secure`. Supply test settings separately; never commit that file.
 
-Nine hardcoded Google API-key occurrences were removed from exported legacy
-JavaScript and replaced with CONFIGURE_SERVER_SIDE_API_KEY. Do not replace
-these with production secrets in browser code. Current server-side AI endpoints
-must be configured independently. The export did not change the live website.
+Browser JavaScript routes AI requests through the server; Google TTS uses
+`google-tts.php` and a private `.inclusive_map_google_tts.php` outside the web
+root. That file returns an `api_key`; GOOGLE_TTS_API_KEY is the environment
+fallback. Browser speech is used when the service is unavailable.
 
 ## Contributing and publishing
 
