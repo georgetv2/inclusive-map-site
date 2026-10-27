@@ -568,6 +568,7 @@
     document.querySelectorAll('[name="drawer-trip-company"]').forEach(radio=>radio.checked=radio.value===value('company'));
     const local=value('guide-scope')==='stop',help=document.getElementById('drawer-trip-assistance');
     if(help){help.hidden=!local;help.innerHTML=trip.stops.map(stop=>'<fieldset class="drawer-trip-stop-help"><legend>'+esc(stopTitle(tripPlace(stop.place_id)))+'</legend><div class="drawer-assistance-cards">'+Object.entries(assistanceLabels).map(([type,label])=>'<label><input type="radio" name="trip-assistance-'+stop.place_id+'" data-trip-assistance="'+stop.place_id+'" value="'+type+'" '+(trip.assistance[stop.place_id]===type?'checked':'')+'><span><span class="material-symbols-rounded" aria-hidden="true">'+({wheelchair:'accessible',sight:'visibility',physical:'directions_walk',social:'forum'}[type])+'</span>'+esc(label)+'</span></label>').join('')+'<label><input type="radio" name="trip-assistance-'+stop.place_id+'" data-trip-assistance="'+stop.place_id+'" value="" '+(!trip.assistance[stop.place_id]?'checked':'')+'><span>'+t('ამ ადგილზე დახმარება არ მჭირდება','No help at this place')+'</span></label></div></fieldset>').join('');}
+    document.querySelectorAll('[name^="compact-need-"]').forEach(radio=>radio.checked=radio.value===value(radio.name.slice(13)));
     document.querySelectorAll('[name="drawer-guide-scope-choice"]').forEach(radio=>radio.checked=radio.value===value('guide-scope'));
     document.querySelectorAll('[name="drawer-assistance-choice"]').forEach(radio=>radio.checked=radio.value===value('type'));
     const type=field('type')?.closest('.drawer-form-group');if(type)type.hidden=local;
@@ -610,6 +611,18 @@
     companionView?.scrollTo({top:0});companionView?.querySelector('.drawer-view-scroll')?.scrollTo({top:0});
     screen.setAttribute('tabindex','-1');screen.focus({preventScroll:true});
   }
+  function mountCompactNeeds(form){
+    for(const name of ['language','wheelchair','vehicle','animal','sign']){
+      const select=field(name);if(!select||select.dataset.compactNeeds)continue;
+      const label=select.closest('label');if(!label)continue;
+      const container=document.createElement('div');container.className='drawer-compact-need'+(label.classList.contains('wide')?' wide':'');
+      while(label.firstChild)container.append(label.firstChild);label.replaceWith(container);
+      const original=select.closest('.a11y-need-select')||select;original.hidden=true;
+      const choices=document.createElement('div');choices.className='drawer-compact-need-choices';choices.setAttribute('role','radiogroup');choices.setAttribute('aria-label',name==='language'?t('კომუნიკაციის ენა','Communication language'):name==='wheelchair'?t('ეტლის ტიპი','Wheelchair type'):name==='vehicle'?t('ავტომობილი','Vehicle'):name==='animal'?t('დამხმარე ცხოველი','Assistance animal'):t('ჟესტური ენა','Sign language'));
+      for(const option of select.options){const choice=document.createElement('label'),radio=document.createElement('input'),text=document.createElement('span');radio.type='radio';radio.name='compact-need-'+name;radio.value=option.value;radio.checked=select.value===option.value;text.textContent=option.textContent;choice.append(radio,text);choices.append(choice);}
+      container.append(choices);select.dataset.compactNeeds='1';
+    }
+  }
   function initializeTripForm(){
     const form=document.getElementById('drawer-companion-form');if(!form||form.dataset.tripReady)return;form.dataset.tripReady='1';form.noValidate=true;
     const legacy=document.createElement('div');legacy.className='drawer-trip-legacy';legacy.hidden=true;form.before(legacy);['drawer-companion-selected-card','drawer-companion-picker-card'].forEach(id=>{const card=document.getElementById(id);if(card)legacy.append(card);});
@@ -623,7 +636,8 @@
     stopsRoot.addEventListener('dragend',clearDrag);
     field('friend-search').oninput=()=>{++trip.contactSequence;clearTimeout(timer);timer=setTimeout(searchTripFriends,250);};
     form.addEventListener('input',()=>{trip.savedBody='';tripFeedback('');});
-    form.addEventListener('change',event=>{if(event.target.name==='drawer-trip-company'){field('company').value=event.target.value;if(value('company')==='alone')trip.people=[];++trip.contactSequence;if(value('company')==='friends')searchTripFriends();}if(event.target.name==='drawer-guide-scope-choice')field('guide-scope').value=event.target.value;if(event.target.name==='drawer-assistance-choice')field('type').value=event.target.value;if(event.target.dataset.tripAssistance)trip.assistance[event.target.dataset.tripAssistance]=event.target.value;trip.savedBody='';renderTripExtras();});
+    mountCompactNeeds(form);
+    form.addEventListener('change',event=>{if(event.target.name==='drawer-trip-company'){field('company').value=event.target.value;if(value('company')==='alone')trip.people=[];++trip.contactSequence;if(value('company')==='friends')searchTripFriends();}if(event.target.name?.startsWith('compact-need-')){const select=field(event.target.name.slice(13));if(select)select.value=event.target.value;}if(event.target.name==='drawer-guide-scope-choice')field('guide-scope').value=event.target.value;if(event.target.name==='drawer-assistance-choice')field('type').value=event.target.value;if(event.target.dataset.tripAssistance)trip.assistance[event.target.dataset.tripAssistance]=event.target.value;trip.savedBody='';renderTripExtras();});
     form.addEventListener('click',event=>{const remove=event.target.closest('[data-trip-remove]'),person=event.target.closest('[data-trip-person-remove]');if(remove){const index=Number(remove.dataset.tripRemove);delete trip.assistance[trip.stops[index].place_id];trip.stops.splice(index,1);syncTripMap(true);updateTripMapControls();}if(person){trip.people.splice(Number(person.dataset.tripPersonRemove),1);searchTripFriends();}if(remove||person){trip.savedBody='';renderTripExtras();}});
     const view=document.getElementById('drawer-view-companion');new MutationObserver(()=>{if(!view.classList.contains('active')){if(trip.mapPicking)finishTripMapSelection(false);if(trip.mapShown){clearMap();trip.mapShown=false;}}}).observe(view,{attributes:true,attributeFilter:['class']});
   }

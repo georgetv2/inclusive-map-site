@@ -303,3 +303,13 @@ body.dark-theme .mission-compact.mission-compact,body.dark-theme .volunteer-requ
 #drawer-view-companion .drawer-assistance-cards input:focus-visible+span,#drawer-view-companion .drawer-trip-company input:focus-visible+span{outline:2px solid #292928;outline-offset:3px}
 #drawer-view-companion .drawer-trip-stop-help legend{padding:0 4px;font-size:13px;font-weight:600}
 #drawer-trip-assistance[hidden],.drawer-assistance-type-group[hidden]{display:none!important}
+
+#drawer-view-companion .drawer-compact-need{text-align:left;min-width:0;font-size:12px;line-height:1.4;color:var(--text,#292928)}
+#drawer-view-companion .drawer-compact-need.wide{grid-column:1/-1}
+#drawer-view-companion .drawer-compact-need [hidden]{display:none!important}
+#drawer-view-companion .drawer-compact-need-choices{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+#drawer-view-companion .drawer-compact-need-choices label{position:relative;cursor:pointer;margin:0!important}
+#drawer-view-companion .drawer-compact-need-choices input{position:absolute;opacity:0;width:1px!important;height:1px!important;min-height:0!important}
+#drawer-view-companion .drawer-compact-need-choices label>span{display:flex;align-items:center;justify-content:center;min-height:34px;padding:6px 9px;border-radius:9px;background:var(--background,#f5f6f8);color:var(--text,#292928);font-size:11px;line-height:1.3;box-sizing:border-box}
+#drawer-view-companion .drawer-compact-need-choices input:checked+span{background:#c3f832;color:#292928}
+#drawer-view-companion .drawer-compact-need-choices input:focus-visible+span{outline:2px solid #292928;outline-offset:2px}
