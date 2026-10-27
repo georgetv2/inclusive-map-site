@@ -253,6 +253,7 @@ require_once __DIR__.'/app/Support/ManagedContent.php';
 <script src="js/map/place-access.js?v=<?= filemtime(__DIR__ . '/js/map/place-access.js') ?>" defer></script>
 <script src="js/map/place-filters.js?v=<?= filemtime(__DIR__ . '/js/map/place-filters.js') ?>" defer></script>
 <script src="js/map/place-hours.js?v=<?= filemtime(__DIR__ . '/js/map/place-hours.js') ?>" defer></script>
+<script src="js/map/place-city.js?v=<?= filemtime(__DIR__ . '/js/map/place-city.js') ?>" defer></script>
 <script src="js/map/places.js?v=<?= filemtime(__DIR__ . '/js/map/places.js') ?>" defer></script>
 <script src="js/map/community-projects.js?v=<?= filemtime(__DIR__ . '/js/map/community-projects.js') ?>" defer></script>
 <script src="js/photo-client-optimize.js?v=<?= filemtime(__DIR__ . '/js/photo-client-optimize.js') ?>" defer></script>
