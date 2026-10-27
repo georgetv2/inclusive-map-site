@@ -32,10 +32,10 @@ the web root, with SMTP_HOST, SMTP_USER and SMTP_PASS environment variables as
 fallback. The PHP file returns an array with `host`, `port`, `user`, `password`
 and `secure`. Supply test settings separately; never commit that file.
 
-Browser JavaScript routes AI requests through the server; Google TTS uses
-`google-tts.php` and a private `.inclusive_map_google_tts.php` outside the web
-root. That file returns an `api_key`; GOOGLE_TTS_API_KEY is the environment
-fallback. Browser speech is used when the service is unavailable.
+Browser JavaScript routes AI requests through the server. The active AI scanner
+uses the existing ElevenLabs voice endpoint and falls back to browser speech if
+that service is unavailable. Older scanner code may still refer to
+`google-tts.php`; do not assume that the legacy Google TTS service is enabled.
 
 ## Contributing and publishing
 
