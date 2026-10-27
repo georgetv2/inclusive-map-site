@@ -638,13 +638,13 @@
   }
   function mountCompactNeeds(form){
     if(!form)return;
-    for(const name of ['language','wheelchair','vehicle','animal','sign']){
+    for(const name of ['language','wheelchair','vehicle','animal','sign','contact','urgency']){
       const select=field(name);if(!select||select.dataset.compactNeeds)continue;
       const label=select.closest('label');if(!label)continue;
       const container=document.createElement('div');container.className='drawer-compact-need'+(label.classList.contains('wide')?' wide':'');
       while(label.firstChild)container.append(label.firstChild);label.replaceWith(container);
-      const original=select.closest('.a11y-need-select')||select;original.hidden=true;
-      const choices=document.createElement('div');choices.className='drawer-compact-need-choices';choices.setAttribute('role',name==='language'?'group':'radiogroup');choices.setAttribute('aria-label',name==='language'?t('კომუნიკაციის ენა','Communication language'):name==='wheelchair'?t('ეტლის ტიპი','Wheelchair type'):name==='vehicle'?t('ავტომობილი','Vehicle'):name==='animal'?t('დამხმარე ცხოველი','Assistance animal'):t('ჟესტური ენა','Sign language'));
+      const original=select.closest('.a11y-need-select, .drawer-contact-select-icon')||select;original.hidden=true;
+      const choices=document.createElement('div');choices.className='drawer-compact-need-choices';choices.setAttribute('role',name==='language'?'group':'radiogroup');choices.setAttribute('aria-label',name==='language'?t('კომუნიკაციის ენა','Communication language'):name==='wheelchair'?t('ეტლის ტიპი','Wheelchair type'):name==='vehicle'?t('ავტომობილი','Vehicle'):name==='animal'?t('დამხმარე ცხოველი','Assistance animal'):name==='contact'?t('დაკავშირება','Contact method'):name==='urgency'?t('პრიორიტეტი','Priority'):t('ჟესტური ენა','Sign language'));
       for(const option of select.options){const choice=document.createElement('label'),radio=document.createElement('input'),text=document.createElement('span');radio.type=name==='language'?'checkbox':'radio';radio.name='compact-need-'+name;radio.value=option.value;radio.checked=select.value===option.value;radio.addEventListener('change',()=>{const checked=name==='language'?choices.querySelector('input:checked'):radio;select.value=checked?.value||'';});text.textContent=option.textContent;choice.append(radio,text);choices.append(choice);}
       container.append(choices);select.dataset.compactNeeds='1';
     }

@@ -318,3 +318,5 @@ body.dark-theme .mission-compact.mission-compact,body.dark-theme .volunteer-requ
 #drawer-view-companion #drawer-companion-form .drawer-req-step .drawer-compact-need select[hidden],
 #drawer-view-companion #drawer-companion-form .drawer-req-step select#drawer-req-type[hidden],
 #drawer-view-companion #drawer-companion-form .drawer-req-step select#drawer-req-guide-scope[hidden]{display:none!important}
+
+#drawer-view-companion #drawer-companion-form .drawer-req-step .drawer-compact-need .drawer-contact-select-icon[hidden]{display:none!important}
