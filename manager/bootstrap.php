@@ -66,12 +66,21 @@ $error = '';
 if (isset($_POST['login'])) {
     $user = $_POST['username'] ?? '';
     $pass = $_POST['password'] ?? '';
-    if ($user === 'admin' && $adminPasswordHash !== '' && password_verify($pass, $adminPasswordHash)) {
+    require_once __DIR__.'/login-throttle.php';
+    try { $loginResult=imv_manager_login_attempt((string)($_SERVER['REMOTE_ADDR']??'unknown'),is_string($user)?$user:'',is_string($pass)?$pass:'',$adminPasswordHash,time()); }
+    catch (Throwable $e) { error_log('Manager login protection: '.$e->getMessage()); $loginResult='unavailable'; }
+    if ($loginResult === 'valid') {
         session_regenerate_id(true);
         $_SESSION['logged_in'] = true;
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
         header('Location: index.php');
         exit;
+    } elseif ($loginResult === 'limited') {
+        http_response_code(429); header('Retry-After: 900');
+        $error = 'მცდელობების ლიმიტი ამოიწურა. სცადეთ 15 წუთში.';
+    } elseif ($loginResult === 'unavailable') {
+        http_response_code(503);
+        $error = 'შესვლა დროებით მიუწვდომელია. სცადეთ მოგვიანებით.';
     } else {
         $error = 'არასწორი მომხმარებელი ან პაროლი!';
     }
