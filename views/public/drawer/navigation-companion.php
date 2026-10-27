@@ -44,7 +44,11 @@
             #drawer-view-navigator .imv-transit-leg{border-left:3px solid #0284c7;padding:8px 10px;margin:12px 0;background:var(--bg,#f8fafc);border-radius:0 10px 10px 0;font-size:13px;line-height:1.7;overflow-wrap:anywhere}
             #drawer-view-navigator .imv-transit-leg.walk{border-color:#94a3b8}
             #drawer-view-navigator .imv-transit-leg strong{display:block}
-          </style>
+          
+#drawer-view-companion .drawer-contact-select-icon{position:relative;display:block;min-width:0}
+#drawer-view-companion .drawer-contact-select-icon svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text-light,#64748b);pointer-events:none;z-index:1}
+#drawer-view-companion #drawer-companion-form .drawer-req-step .drawer-contact-select-icon select{padding-left:38px!important}
+</style>
           <!-- Route Stops Card -->
           <div class="drawer-nav-card">
             <div class="drawer-nav-stops-wrapper">
@@ -358,7 +362,7 @@
 
 <section class="drawer-req-step" data-drawer-step="6">
  <div class="drawer-req-icon"><span class="material-symbols-rounded">contact_phone</span></div><h4><?php echo $is_en?'How should we contact you?':'როგორ დაგიკავშირდეთ?'; ?></h4><p><?php echo $is_en?'Choose the easiest contact method and add anything helpful.':'აირჩიეთ მოსახერხებელი საკონტაქტო გზა და დაამატეთ საჭირო დეტალები.'; ?></p>
- <div class="drawer-req-grid"><label><?php echo $is_en?'Your name':'თქვენი სახელი'; ?><input type="text" id="drawer-req-name" class="drawer-form-input" required></label><label><?php echo $is_en?'Phone':'ტელეფონი'; ?><input type="tel" id="drawer-req-phone" class="drawer-form-input" inputmode="tel" required></label><label><?php echo $is_en?'Contact method':'დაკავშირება'; ?><select id="drawer-req-contact" class="drawer-form-select"><option value="call"><?php echo $is_en?'Phone call':'ზარი'; ?></option><option value="sms">SMS</option><option value="chat"><?php echo $is_en?'Platform chat':'საიტის ჩატი'; ?></option></select></label><label><?php echo $is_en?'Priority':'პრიორიტეტი'; ?><select id="drawer-req-urgency" class="drawer-form-select"><option value="normal"><?php echo $is_en?'Regular request':'ჩვეულებრივი'; ?></option><option value="soon"><?php echo $is_en?'Soon':'სასწრაფოდ მჭირდება'; ?></option><option value="urgent"><?php echo $is_en?'Urgent':'გადაუდებელი'; ?></option></select></label><label class="wide"><?php echo $is_en?'Anything else the companion should know?':'კიდევ რა უნდა იცოდეს მეგზურმა?'; ?><textarea id="drawer-req-notes" class="drawer-form-textarea" rows="3" placeholder="<?php echo $is_en?'For example: stairs, a meeting landmark, sensory needs…':'მაგალითად: კიბე, შეხვედრის ორიენტირი, სენსორული საჭიროება…'; ?>"></textarea></label></div>
+ <div class="drawer-req-grid"><label><?php echo $is_en?'Your name':'თქვენი სახელი'; ?><input type="text" id="drawer-req-name" class="drawer-form-input" required></label><label><?php echo $is_en?'Phone':'ტელეფონი'; ?><input type="tel" id="drawer-req-phone" class="drawer-form-input" inputmode="tel" required></label><label><?php echo $is_en?'Contact method':'დაკავშირება'; ?><span class="drawer-contact-select-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72l.4 2.8a2 2 0 0 1-.57 1.7L7.6 9.55a16 16 0 0 0 6 6l1.33-1.33a2 2 0 0 1 1.7-.57l2.8.4A2 2 0 0 1 21 16z"/></svg><select id="drawer-req-contact" class="drawer-form-select"><option value="call"><?php echo $is_en?'Phone call':'ზარი'; ?></option><option value="sms">SMS</option><option value="chat"><?php echo $is_en?'Platform chat':'საიტის ჩატი'; ?></option></select></span></label><label><?php echo $is_en?'Priority':'პრიორიტეტი'; ?><span class="drawer-contact-select-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4m0 1c5-4 9 4 14 0v10c-5 4-9-4-14 0"/></svg><select id="drawer-req-urgency" class="drawer-form-select"><option value="normal"><?php echo $is_en?'Regular request':'ჩვეულებრივი'; ?></option><option value="soon"><?php echo $is_en?'Soon':'სასწრაფოდ მჭირდება'; ?></option><option value="urgent"><?php echo $is_en?'Urgent':'გადაუდებელი'; ?></option></select></span></label><label class="wide"><?php echo $is_en?'Anything else the companion should know?':'კიდევ რა უნდა იცოდეს მეგზურმა?'; ?><textarea id="drawer-req-notes" class="drawer-form-textarea" rows="3" placeholder="<?php echo $is_en?'For example: stairs, a meeting landmark, sensory needs…':'მაგალითად: კიბე, შეხვედრის ორიენტირი, სენსორული საჭიროება…'; ?>"></textarea></label></div>
 </section>
 
 <section class="drawer-req-step" data-drawer-step="7">
@@ -900,3 +904,4 @@ body.dark-theme #drawer-companion-form .companion-step-track .is-current { color
 #drawer-view-companion #drawer-companion-form .a11y-picker-ready > select,
 #drawer-view-companion #drawer-companion-form .a11y-picker-ready > .a11y-icon { display: none !important; }
 </style>
+
