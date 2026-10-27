@@ -73,6 +73,7 @@ function initRailSettingsMenu() {
   trigger.setAttribute('aria-expanded', 'false');
   trigger.setAttribute('aria-controls', 'rail-settings-menu');
   trigger.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 3-.5 2a8 8 0 0 0-2 1.2L4.5 6 3 8.6 4.4 10a8 8 0 0 0 0 2L3 13.4 4.5 16l2-.2a8 8 0 0 0 2 1.2l.5 2h3l.5-2a8 8 0 0 0 2-1.2l2 .2 1.5-2.6-1.4-1.4a8 8 0 0 0 0-2L18 8.6 16.5 6l-2 .2a8 8 0 0 0-2-1.2L12 3Z"/><circle cx="10.5" cy="11" r="3"/></svg>';
+  const triggerLabel = document.createElement('span'); triggerLabel.className = 'apple-rail-item-label'; trigger.append(triggerLabel);
   strip.append(trigger);
   const menu = document.createElement('div'); menu.id = 'rail-settings-menu';
   menu.hidden = true; menu.setAttribute('role', 'dialog'); document.body.append(menu);
@@ -80,7 +81,8 @@ function initRailSettingsMenu() {
   function close(focus = false) { menu.hidden = true; trigger.setAttribute('aria-expanded','false'); if (focus) trigger.focus(); }
   function labels() {
     const en = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
-    trigger.setAttribute('aria-label', en ? 'Settings' : 'პარამეტრები');
+    triggerLabel.textContent = en ? 'Settings' : 'პარამეტრები';
+    trigger.setAttribute('aria-label', triggerLabel.textContent);
     menu.setAttribute('aria-label', en ? 'Settings' : 'პარამეტრები');
     return en;
   }

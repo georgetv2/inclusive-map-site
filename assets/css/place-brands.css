@@ -370,3 +370,8 @@ body.dark-theme #drawer-view-saved #drawer-saved-places-list .place-card .place-
 }
 
 @media(min-width:769px){#drawer-view-my-missions .drawer-cabinet-missions-section>.drawer-section-title{display:none!important}.drawer-header-left>#drawer-cabinet-missions-total-badge{flex:none;margin-left:8px}}
+
+@media(min-width:769px){
+  body #apple-desktop-rail.palette-rail-expanded #rail-settings-toggle{width:184px!important;justify-content:flex-start!important;padding-inline:12px!important;gap:12px!important}
+  body #apple-desktop-rail #rail-settings-toggle svg{flex-shrink:0}
+}
