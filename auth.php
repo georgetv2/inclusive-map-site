@@ -11,12 +11,12 @@ $usersFile = get_data_dir() . '/users.json';
 
 // Helper to get users array
 function getUsers($file) {
-    return json_decode(maps_read($file), true) ?? [];
+    return MapsStore::readCollection('users');
 }
 
 // Helper to save users array
 function saveUsers($file, $users) {
-    return maps_write($file, json_encode($users, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), LOCK_EX);
+    return MapsStore::writeCollection('users', $users);
 }
 
 function verifyGoogleToken($idToken) {

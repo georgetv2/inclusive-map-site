@@ -25,6 +25,33 @@ final class MapsStore
         return isset(self::TABLES[basename($path)]);
     }
 
+    /** Read a named database collection without relying on legacy JSON paths. */
+    public static function readCollection(string $name): array
+    {
+        return self::read(self::collectionPath($name));
+    }
+
+    /** Preserve the existing locking and notification behavior for collection writes. */
+    public static function writeCollection(string $name, array $records): bool
+    {
+        return self::write(self::collectionPath($name), $records);
+    }
+
+    private static function collectionPath(string $name): string
+    {
+        $collections = [
+            'users' => 'users.json',
+            'missions' => 'volunteer_requests.json',
+            'volunteer_reviews' => 'volunteer_reviews.json',
+            'chat_messages' => 'chat_messages.json',
+            'places' => 'osm_places.json',
+            'categories' => 'categories.json',
+            'site_config' => 'site_config.json',
+        ];
+        if (!isset($collections[$name])) throw new InvalidArgumentException('Unknown collection');
+        return $collections[$name];
+    }
+
     public static function read(string $path): array
     {
         [$table, $key, $associative, $active] = self::definition($path);
