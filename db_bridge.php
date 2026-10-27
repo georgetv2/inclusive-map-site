@@ -10,11 +10,11 @@ function maps_write($path,$contents,$flags=0){
     $data=json_decode((string)$contents,true);
     return is_array($data) && MapsStore::write($path,$data);
 }
-function maps_sync_requests(array $rows): bool {return MapsStore::write('volunteer_requests.json',$rows);}
+function maps_sync_requests(array $rows): bool {return MapsStore::writeCollection('missions',$rows);}
 function maps_write_requests_json($path,array $rows): bool {return MapsStore::write($path,$rows);}
 function maps_sync_named(string $table,array $rows): bool {
-    $file=['chat_messages'=>'chat_messages.json','volunteer_reviews'=>'volunteer_reviews.json'][$table]??null;
-    return $file!==null && MapsStore::write($file,$rows);
+    $collection=['chat_messages'=>'chat_messages','volunteer_reviews'=>'volunteer_reviews'][$table]??null;
+    return $collection!==null && MapsStore::writeCollection($collection,$rows);
 }
 function maps_write_named_json($path,array $rows,string $table): bool {return maps_sync_named($table,$rows);}
 function maps_delete_request_row($path,array $rows,string $id): bool {return MapsStore::write($path,$rows);}
