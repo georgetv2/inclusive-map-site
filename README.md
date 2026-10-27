@@ -19,6 +19,23 @@ The current backend reads registered legacy JSON store names through
 in PHP code does not mean the current users are read from a public JSON file.
 Do not restore old JSON snapshots as a replacement for the database.
 
+## Shared UI and code organization
+
+Drawer headings and actions use shared markup in `views/public/app-shell.php`,
+behavior in `js/drawer/drawer-header.js`, and styles in
+`assets/css/drawer-header-shared.css`.
+The common button styles are in `assets/css/components.css`, with color tokens
+in `assets/css/base-layout.css`. Extend these shared rules when building a new
+panel instead of creating a separate header or button system. Keep text white on
+blue buttons and active blue tabs.
+
+Drawer navigation is in `js/drawer/drawer-core.js`, companion interactions in
+`js/drawer/drawer-companion.js`, and place filters and accessibility indicators
+in `js/map/place-filters.js` and `js/map/place-access.js` respectively. Preserve
+the script order in `index.php` because these scripts share browser globals.
+Use named `MapsStore` collections where available, retaining existing database
+semantics and authorization checks.
+
 ## Runtime setup
 
 Provide the private `.maps_db.php` expected by `app/Database/Connection.php`.
