@@ -108,8 +108,8 @@ Return ONLY a valid JSON object matching the following structure:
 Ensure the entire output is valid JSON, containing no other text or explanation.`;
 
   try {
-    const userApiKey = localStorage.getItem('user_gemini_api_key') || "CONFIGURE_SERVER_SIDE_API_KEY";
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${userApiKey}`, {
+    const userApiKey = localStorage.getItem('user_gemini_api_key') || '';
+    const res = await fetch(userApiKey ? `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(userApiKey)}` : '/ai_proxy.php', {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
@@ -592,8 +592,8 @@ async function analyzeDescriberPhoto(base64Data) {
     : "You are the eyes and visual guide for a visually impaired user. Provide a rich, vivid, and detailed description of the entire environment in English. Describe colors, lighting, objects, spatial layout (left, right, ahead, background), people, interior/exterior architecture, atmosphere, and interesting details. Naturally include practical elements for mobility (pathways, doors, steps), but do not focus solely on obstacles. Keep it engaging, natural, and descriptive (around 3-5 well-formed sentences).";
 
   try {
-    const userApiKey = localStorage.getItem('user_gemini_api_key') || "CONFIGURE_SERVER_SIDE_API_KEY";
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${userApiKey}`, {
+    const userApiKey = localStorage.getItem('user_gemini_api_key') || '';
+    const res = await fetch(userApiKey ? `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(userApiKey)}` : '/ai_proxy.php', {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
@@ -653,22 +653,13 @@ async function playDescriberVoice() {
   // For Georgian language, use Google Cloud Text-to-Speech API to ensure a natural WaveNet voice
   if (currentLanguage === 'ge') {
     try {
-      const apiKey = "CONFIGURE_SERVER_SIDE_API_KEY";
-      const url = `https://texttospeech.googleapis.com/v1/text:synthesize?key=${apiKey}`;
-      
-      const response = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          input: { text: describerLastDescription },
-          voice: { 
-            languageCode: "ka-GE", 
-            name: "ka-GE-Wavenet-A"
-          },
-          audioConfig: { audioEncoding: "MP3" }
-        })
+      const configResponse = await fetch('/google-tts.php', {cache: 'no-store'});
+      if (!configResponse.ok) throw new Error('TTS configuration unavailable');
+      const config = await configResponse.json();
+      const response = await fetch('/google-tts.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ csrf: config.csrf, text: describerLastDescription })
       });
 
       if (!response.ok) {
@@ -964,8 +955,8 @@ Return ONLY a valid JSON object matching this structure (no markdown, no backtic
 }`;
 
   try {
-    const userApiKey = localStorage.getItem('user_gemini_api_key') || "CONFIGURE_SERVER_SIDE_API_KEY";
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${userApiKey}`, {
+    const userApiKey = localStorage.getItem('user_gemini_api_key') || '';
+    const res = await fetch(userApiKey ? `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(userApiKey)}` : '/ai_proxy.php', {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

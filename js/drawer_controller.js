@@ -1686,7 +1686,7 @@ ${JSON.stringify(compactPlaces)}
       window.drawerAiHistory = window.drawerAiHistory.slice(-8);
     }
 
-    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=CONFIGURE_SERVER_SIDE_API_KEY', {
+    const res = await fetch('/ai_proxy.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

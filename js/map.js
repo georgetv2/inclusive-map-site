@@ -3724,7 +3724,7 @@ Your response MUST be a valid JSON object with this EXACT structure (do not incl
       });
       
       try {
-        const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=CONFIGURE_SERVER_SIDE_API_KEY", {
+        const res = await fetch("/ai_proxy.php", {
           method: "POST",
           headers: {
             "Content-Type": "application/json"

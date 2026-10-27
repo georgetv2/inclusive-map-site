@@ -375,22 +375,13 @@ async function playDescriberVoice() {
   // For Georgian language, use Google Cloud Text-to-Speech API to ensure a natural WaveNet voice
   if (currentLanguage === 'ge') {
     try {
-      const apiKey = "CONFIGURE_SERVER_SIDE_API_KEY";
-      const url = `https://texttospeech.googleapis.com/v1/text:synthesize?key=${apiKey}`;
-      
-      const response = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          input: { text: describerLastDescription },
-          voice: { 
-            languageCode: "ka-GE", 
-            name: "ka-GE-Wavenet-A"
-          },
-          audioConfig: { audioEncoding: "MP3" }
-        })
+      const configResponse = await fetch('/google-tts.php', {cache: 'no-store'});
+      if (!configResponse.ok) throw new Error('TTS configuration unavailable');
+      const config = await configResponse.json();
+      const response = await fetch('/google-tts.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ csrf: config.csrf, text: describerLastDescription })
       });
 
       if (!response.ok) {
