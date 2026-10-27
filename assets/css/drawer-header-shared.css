@@ -61,3 +61,34 @@
   }
 
 }
+
+@media (min-width: 769px) {
+/* Hover label for icon-only rail, positioned outside the scrolling rail. */
+#rail-collapsed-tooltip {
+  position: fixed;
+  z-index: 20050;
+  display: none;
+  min-height: 34px;
+  padding: 7px 12px;
+  border-radius: 7px;
+  background: #858b91;
+  color: #fff;
+  box-sizing: border-box;
+  font: 500 13px/20px var(--font-firago);
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 3px 10px rgba(25, 38, 48, .16);
+}
+#rail-collapsed-tooltip.visible { display: block; }
+#rail-collapsed-tooltip::before {
+  content: '';
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 6px solid transparent;
+  border-right-color: #858b91;
+}
+@media (max-width: 768px) { #rail-collapsed-tooltip { display: none !important; } }
+
+}
