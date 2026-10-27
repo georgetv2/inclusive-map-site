@@ -137,7 +137,7 @@
   window.syncAccessibilityNeedIcon = function (selectId) {
     const select = document.getElementById(selectId);
     const icon = document.getElementById(selectId + '-icon');
-    if (!select) return;
+    if (!select || select.hidden) return;
     if (icon) icon.dataset.a11yIcon = names[select.value] || 'universal-access';
     if (selectId === 'edit-disability-category' || selectId === 'drawer-edit-disability-category' || selectId === 'req-assistance-type' || selectId === 'drawer-req-type' || selectId === 'drawer-edit-blind-sub-type' || selectId === 'edit-blind-sub-type') enhanceNeedSelect(select).update();
   };
