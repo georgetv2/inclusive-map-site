@@ -102,7 +102,7 @@ function outing_detail_values(array $input): array {
         }
     }
     $choices=['type'=>['wheelchair','sight','physical','social'],'contact'=>['call','sms','chat'],'language'=>['ka','en','ru','other'],'wheelchair'=>['none','manual','electric'],'vehicle'=>['no','yes'],'animal'=>['no','yes'],'sign'=>['no','preferred','required'],'time-flexibility'=>['fixed','30min','1hour','flexible'],'urgency'=>['normal','soon','urgent']];
-    foreach($choices as $key=>$allowed){if(isset($d[$key])){if(!in_array($d[$key],$allowed,true))outing_reply(['ok'=>false,'error'=>'მოთხოვნის მონაცემები არასწორია.'],422);$extra[$key]=$d[$key];}}
+    foreach($choices as $key=>$allowed){if(isset($d[$key])){if($key==='language'&&is_string($d[$key])){$langs=explode(',',$d[$key]);if(!$langs||count($langs)>count($allowed)||count(array_unique($langs))!==count($langs)||array_diff($langs,$allowed))outing_reply(['ok'=>false,'error'=>'მოთხოვნის მონაცემები არასწორია.'],422);$extra[$key]=implode(',',$langs);continue;}if(!in_array($d[$key],$allowed,true))outing_reply(['ok'=>false,'error'=>'მოთხოვნის მონაცემები არასწორია.'],422);$extra[$key]=$d[$key];}}
     if(isset($d['schedule_mode'])){if($d['schedule_mode']!=='total')outing_reply(['ok'=>false,'error'=>'დროის ფორმატი არასწორია.'],422);$extra['schedule_mode']='total';}
     if(isset($d['stop_assistance'])){
         if(!is_array($d['stop_assistance'])||count($d['stop_assistance'])>(isset($extra['tourism'])?count($input['stops']??[]):12))outing_reply(['ok'=>false,'error'=>'ობიექტების დახმარების მონაცემები არასწორია.'],422);
