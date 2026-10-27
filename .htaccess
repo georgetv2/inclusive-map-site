@@ -8,6 +8,9 @@ Options -Indexes
 <Files ".maps_db.php">
   Require all denied
 </Files>
+<Files ".maps_manager_password_hash">
+  Require all denied
+</Files>
 
 # Protect private database JSON files from direct browser access
 <Files "users.json">
