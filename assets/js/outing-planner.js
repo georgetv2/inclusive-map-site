@@ -106,6 +106,9 @@
       summaryLabel.remove();
       const meta=document.createElement('div');meta.className='mission-compact-meta';
       if(partnerRow)meta.appendChild(partnerRow);
+      if(req.status==='pending'&&typeof currentUser!=='undefined'&&String(req.requester_id)===String(currentUser?.id)){
+        card.classList.add('mission-compact-pending');const status=document.createElement('span');status.className='mission-pending-status';status.textContent=req.outing_plan?.guide?.waiting_for_members?t('მეგობრების პასუხის მოლოდინში','Awaiting friends’ responses'):req.outing_plan&&!req.outing_plan.guide?.id?t('შენახული გეგმა','Saved plan'):t('მეგზურის მოლოდინში','Awaiting a companion');meta.appendChild(status);
+      }
       const date=summary.querySelector('.mission-compact-date');if(date)meta.appendChild(date);
       const chat=actions.querySelector('.mission-compact-chat')||Array.from(actions.querySelectorAll('button')).find(button=>/openChatModal\s*\(/.test(button.getAttribute('onclick')||''));
       if(chat){

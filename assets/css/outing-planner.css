@@ -320,3 +320,10 @@ body.dark-theme .mission-compact.mission-compact,body.dark-theme .volunteer-requ
 #drawer-view-companion #drawer-companion-form .drawer-req-step select#drawer-req-guide-scope[hidden]{display:none!important}
 
 #drawer-view-companion #drawer-companion-form .drawer-req-step .drawer-compact-need .drawer-contact-select-icon[hidden]{display:none!important}
+
+/* Give pending requests a clear status and a subtle division. */
+.mission-two-line.mission-compact-pending .mission-compact-meta{padding-top:7px;margin-top:4px;border-top:1px solid var(--border,#e0e3e5);min-width:0}
+.mission-two-line .mission-pending-status{display:inline-flex;align-items:center;gap:5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;line-height:1.35;color:#536575}
+.mission-two-line .mission-pending-status::before{content:'';width:7px;height:7px;flex:none;border-radius:50%;background:#d99400}
+.mission-two-line.mission-compact-pending .mission-compact-date{margin-left:auto}
+body.dark-theme .mission-two-line .mission-pending-status{color:#cbd5e1}
