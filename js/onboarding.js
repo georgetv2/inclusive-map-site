@@ -107,6 +107,9 @@
     if(window.siteConfig?.features?.onboarding===false)return;
     installMenu();
     setTimeout(installMenu,350);
+    // Temporarily disable automatic onboarding; the guide remains available from the menu.
+    const autoOpenOnboarding = false;
+    if (!autoOpenOnboarding) return;
     let seen=false;try{seen=!!localStorage.getItem(seenKey);}catch(e){seen=true;}
     if(seen||new URLSearchParams(location.search).has('open')||new URLSearchParams(location.search).has('view'))return;
     let attempts=0;
