@@ -33,6 +33,8 @@
             </div>
           </div>
 
+          <?php if (!empty($facebookLoginEnabled)): ?><a class="facebook-login-button" href="/facebook-auth.php?start=1"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#1877f2" d="M24 12a12 12 0 1 0-13.875 11.854v-8.385H7.078V12h3.047V9.356c0-3.007 1.792-4.669 4.533-4.669 1.313 0 2.686.235 2.686.235v2.953h-1.513c-1.49 0-1.956.925-1.956 1.874V12h3.328l-.532 3.469h-2.796v8.385A12 12 0 0 0 24 12z"/></svg><span><?php echo $is_en ? 'Continue with Facebook' : 'Facebook-ით გაგრძელება'; ?></span></a><?php endif; ?>
+
           <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
             <div style="flex: 1; height: 1px; background: var(--border);"></div>
             <span id="txt-auth-or" style="font-size: 0.74rem; color: var(--text-light); font-family: var(--font-firago); font-weight: 500;"><?php echo $is_en ? 'or' : 'ან'; ?></span>

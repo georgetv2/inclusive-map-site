@@ -567,6 +567,7 @@ window.closeAuthModal = closeAuthModal;
 window.switchAuthTab = switchAuthTab;
 
 let pendingGooglePayload = null;
+let pendingFacebookRegistration = false;
 
 async function handleGoogleCredentialResponse(response) {
   if (!response || !response.credential) return;
@@ -581,6 +582,7 @@ async function handleGoogleCredentialResponse(response) {
     
     if (data.success) {
       if (data.require_role) {
+        pendingFacebookRegistration = false;
         pendingGooglePayload = data.google_payload;
         closeAuthModal();
         openGoogleRoleModal();
@@ -660,6 +662,7 @@ function closeGoogleRoleModal() {
     modal.style.display = 'none';
   }
   pendingGooglePayload = null;
+  pendingFacebookRegistration = false;
 }
 
 async function handleGoogleRoleSubmit(e) {
@@ -673,7 +676,7 @@ async function handleGoogleRoleSubmit(e) {
   const phone = document.getElementById('google-reg-phone').value.trim();
   
   try {
-    const res = await fetch(getAuthEndpoint('complete_google_register'), {
+    const res = await fetch(getAuthEndpoint(pendingFacebookRegistration ? 'complete_facebook_register' : 'complete_google_register'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -710,6 +713,14 @@ async function handleGoogleRoleSubmit(e) {
   }
 }
 
+window.addEventListener('DOMContentLoaded', async () => {
+  const url=new URL(location.href), result=url.searchParams.get('facebook_auth');if(!result)return;
+  url.searchParams.delete('facebook_auth');history.replaceState(history.state,'',url.pathname+url.search+url.hash);
+  if(result==='register'){
+    try{const response=await fetch(getAuthEndpoint('facebook_registration_status'),{cache:'no-store'}),data=await response.json();if(!data.pending)throw Error('expired');pendingFacebookRegistration=true;pendingGooglePayload={};openGoogleRoleModal();const text=document.querySelector('#google-role-modal .scanner-modal-content > p');if(text)text.textContent=currentLanguage==='ge'?'Facebook-ით რეგისტრაციის დასასრულებლად აირჩიე სტატუსი. ელფოსტის დასადასტურებლად კოდს მიიღებ.':'Choose your role and verify your email to finish Facebook registration.';}catch{showToast(currentLanguage==='ge'?'თავიდან შედი Facebook-ით.':'Sign in with Facebook again.','error');}
+  }else if(result==='signed_in'){await checkAuthStatus();}
+  else if(result!=='cancelled')showToast(currentLanguage==='ge'?(result==='missing_email'?'Facebook-მა ელფოსტა არ მოგვაწოდა. გადაამოწმე Facebook-ის ელფოსტა და ნებართვა.':'Facebook-ით შესვლა ვერ მოხერხდა. სცადე ხელახლა.'):'Facebook login failed. Check that Facebook can share your email and try again.','error');
+});
 window.handleGoogleCredentialResponse = handleGoogleCredentialResponse;
 window.closeGoogleRoleModal = closeGoogleRoleModal;
 window.handleGoogleRoleSubmit = handleGoogleRoleSubmit;

@@ -2,6 +2,10 @@
 require_once __DIR__ . '/session_helper.php';
 require_once __DIR__ . '/app/Support/SiteSettings.php';
 $siteSettings = MapsSiteSettings::all();
+$facebookConfigPath = dirname(__DIR__) . '/.inclusive_map_facebook.php';
+$facebookConfig = is_file($facebookConfigPath) ? require $facebookConfigPath : [];
+$facebookLoginEnabled = is_array($facebookConfig) && !empty($facebookConfig['enabled']);
+unset($facebookConfig);
 $is_logged_in = !empty($_SESSION['user_id']);
 header('X-Frame-Options: SAMEORIGIN');
 header('X-Content-Type-Options: nosniff');

@@ -39,6 +39,11 @@ function verifyGoogleToken($idToken) {
 
 $action = $_GET['action'] ?? '';
 
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'facebook_registration_status') {
+    $fb = $_SESSION['verified_facebook_registration'] ?? null;
+    echo json_encode(['success'=>true,'pending'=>is_array($fb)&&($fb['expires']??0)>time()]); exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'turnstile') {
     $config = imv_turnstile_config();
     echo json_encode(['success' => true, 'enabled' => true, 'site_key' => $config['site_key']]);
@@ -48,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'turnstile') {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $raw = file_get_contents("php://input");
     $input = json_decode($raw, true) ?? [];
-    if (in_array($action, ['login', 'register', 'complete_google_register'], true)
+    if (in_array($action, ['login', 'register', 'complete_google_register', 'complete_facebook_register'], true)
         && !imv_turnstile_verify($input['turnstile_token'] ?? null, $action)) {
         http_response_code(403);
         echo json_encode(['success' => false, 'code' => 'turnstile_required', 'error' => 'უსაფრთხოების შემოწმება ვერ დასრულდა. სცადეთ ხელახლა; აპლიკაციაში განაახლეთ ვერსია. (Security verification failed. Please retry or update the app.)'], JSON_UNESCAPED_UNICODE);
@@ -166,6 +171,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             "user" => $userSafe
         ]);
         exit;
+    } elseif ($action === 'complete_facebook_register') {
+        $fb=$_SESSION['verified_facebook_registration']??null;
+        if(!is_array($fb)||($fb['expires']??0)<time()){echo json_encode(['success'=>false,'error'=>'თავიდან შედი Facebook-ით. / Sign in with Facebook again.']);exit;}
+        $role=$input['role']??'';$phone=trim((string)($input['phone']??''));
+        if(!in_array($role,['requester','volunteer'],true)||strlen($phone)>60){echo json_encode(['success'=>false,'error'=>'გადაამოწმე მონაცემები. / Check your details.']);exit;}
+        $users=getUsers($usersFile);$existing=null;
+        foreach($users as $u){if(strtolower(trim((string)($u['email']??'')))===$fb['email']){$existing=$u;break;}}
+        if($existing){$user=$existing;$user['_facebook_link']=$fb['facebook_id'];$user['_facebook_picture']=$fb['picture'];}
+        else{
+            $base=preg_replace('/[^a-zA-Z0-9_]/','',explode('@',$fb['email'])[0])?:'user';$username=$base;$n=1;
+            while(array_filter($users,static function($u)use($username){return strtolower((string)($u['username']??''))===strtolower($username);}))$username=$base.'_'.($n++);
+            $user=['id'=>bin2hex(random_bytes(16)),'facebook_id'=>$fb['facebook_id'],'username'=>$username,'password_hash'=>'','full_name'=>$fb['full_name'],'phone'=>$phone,'email'=>$fb['email'],'age'=>0,'role'=>$role,'avatar'=>$fb['picture'],'created_at'=>time()];
+        }
+        try{$_SESSION['email_verification']=imv_ev_issue($user,$_SERVER['REMOTE_ADDR']??'');echo json_encode(imv_ev_public($_SESSION['email_verification']),JSON_UNESCAPED_UNICODE);}
+        catch(Throwable $e){echo json_encode(['success'=>false,'error'=>$e instanceof DomainException?$e->getMessage():'კოდი ვერ გაიგზავნა. / Could not send the code.'],JSON_UNESCAPED_UNICODE);}exit;
     } elseif ($action === 'google_login') {
         $idToken = $input['id_token'] ?? '';
         if (empty($idToken)) {

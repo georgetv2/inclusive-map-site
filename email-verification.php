@@ -65,8 +65,20 @@ function imv_ev_complete(array $user): array {
     if (!$lock->fetchColumn()) throw new RuntimeException('Registration is busy. Please retry.');
     try {
         $users = $db->query('SELECT payload FROM users')->fetchAll(PDO::FETCH_COLUMN);
+        if (!empty($user['_facebook_link'])) {
+            $facebookId=(string)$user['_facebook_link'];$match=null;
+            foreach($users as $raw){$row=json_decode($raw,true)?:[];if(($row['facebook_id']??'')===$facebookId&&(string)($row['id']??'')!==(string)$user['id'])throw new DomainException('Facebook ანგარიში უკვე დაკავშირებულია. / Facebook account already linked.');if((string)($row['id']??'')===(string)$user['id']&&strtolower(trim((string)($row['email']??'')))===$user['email'])$match=$row;}
+            if(!$match||(!empty($match['facebook_id'])&&$match['facebook_id']!==$facebookId))throw new DomainException('ანგარიშის დაკავშირება ვერ მოხერხდა. / Could not link account.');
+            $match['facebook_id']=$facebookId;if(empty($match['avatar'])&&!empty($user['_facebook_picture']))$match['avatar']=$user['_facebook_picture'];
+            $query=$db->prepare('UPDATE users SET payload=? WHERE id=?');$query->execute([json_encode($match,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR),$match['id']]);
+            unset($_SESSION['email_verification'],$_SESSION['verified_facebook_registration']);session_regenerate_id(true);$_SESSION['auth_time']=microtime(true);
+            foreach(['id'=>'user_id','username'=>'username','role'=>'role','full_name'=>'full_name','phone'=>'phone','email'=>'email','age'=>'age','avatar'=>'avatar'] as $field=>$key)$_SESSION[$key]=$match[$field]??'';
+            unset($match['password_hash']);return ['success'=>true,'user'=>$match];
+        }
+
         foreach ($users as $raw) {
             $existing = json_decode($raw, true) ?: [];
+            if (!empty($user['facebook_id']) && ($existing['facebook_id'] ?? '') === $user['facebook_id']) throw new DomainException('Facebook ანგარიში უკვე დაკავშირებულია. / Facebook account already linked.');
             if (strtolower(trim($existing['email'] ?? '')) === $user['email']) throw new DomainException('ეს ელფოსტა უკვე რეგისტრირებულია. შედი ანგარიშში. / Email already registered. Please sign in.');
             if (strtolower($existing['username'] ?? '') === strtolower($user['username'])) throw new DomainException('მომხმარებლის სახელი დაკავებულია. დაიწყე რეგისტრაცია თავიდან. / Username taken. Restart registration.');
         }
@@ -74,7 +86,7 @@ function imv_ev_complete(array $user): array {
         $query = $db->prepare('INSERT INTO users(id,payload,username,role) VALUES(?,?,?,?)');
         $query->execute([$user['id'], json_encode($user, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), $user['username'], $user['role']]);
     } finally { $release = $db->prepare('SELECT RELEASE_LOCK(?)'); $release->execute(['ih_store_users']); }
-    unset($_SESSION['email_verification']);
+    unset($_SESSION['email_verification'], $_SESSION['verified_facebook_registration']);
     session_regenerate_id(true); $_SESSION['auth_time'] = microtime(true);
     foreach (['id' => 'user_id', 'username' => 'username', 'role' => 'role', 'full_name' => 'full_name', 'phone' => 'phone', 'email' => 'email', 'age' => 'age'] as $field => $key) $_SESSION[$key] = $user[$field];
     try { require_once __DIR__ . '/admin-chat-service.php'; ac_onboard($db, (string)$user['id']); } catch (Throwable $e) { error_log('Verified registration onboarding failed'); }

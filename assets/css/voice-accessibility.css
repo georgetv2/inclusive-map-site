@@ -23,3 +23,6 @@
 .imv-voice-search-host .search-icon,.imv-voice-search-host>span.material-symbols-rounded{visibility:visible}
 body.tourism-active .tm-header-search-wrap .imv-voice-search{left:auto!important;right:4px!important}
 body.tourism-active .tm-header-search-wrap .tm-header-search{padding-right:42px!important}
+
+.facebook-login-button{display:flex;align-items:center;justify-content:center;gap:10px;width:min(320px,100%);min-height:44px;margin:8px auto 0;padding:8px 12px;box-sizing:border-box;border:1px solid #d5dce4;border-radius:8px;background:#fff;color:#292928;text-decoration:none;font:500 14px/1.3 var(--font-firago,sans-serif)}
+.facebook-login-button:hover{background:#f4f5f6;color:#292928}.facebook-login-button:focus-visible{outline:2px solid #1877f2;outline-offset:2px}

@@ -14,6 +14,7 @@
             <!-- GOOGLE SIGN-IN IN DRAWER -->
             <div style="margin: 14px 0 16px 0; display: flex; flex-direction: column; align-items: center; width: 100%;">
               <div id="drawer-google-btn-login" style="width: 100%; display: flex; justify-content: center; min-height: 44px;"></div>
+              <?php if (!empty($facebookLoginEnabled)): ?><a class="facebook-login-button" href="/facebook-auth.php?start=1"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#1877f2" d="M24 12a12 12 0 1 0-13.875 11.854v-8.385H7.078V12h3.047V9.356c0-3.007 1.792-4.669 4.533-4.669 1.313 0 2.686.235 2.686.235v2.953h-1.513c-1.49 0-1.956.925-1.956 1.874V12h3.328l-.532 3.469h-2.796v8.385A12 12 0 0 0 24 12z"/></svg><span><?php echo $is_en ? 'Continue with Facebook' : 'Facebook-ით გაგრძელება'; ?></span></a><?php endif; ?>
               <div style="display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 14px;">
                 <div style="flex: 1; height: 1px; background: var(--border, #e2e8f0);"></div>
                 <span style="font-size: 0.76rem; color: #64748b; font-weight: 500; font-family: var(--font-firago);"><?php echo $is_en ? 'or with email' : 'ან ელ.ფოსტით'; ?></span>
@@ -55,6 +56,7 @@
             <!-- GOOGLE SIGN-IN / REGISTER IN DRAWER -->
             <div style="margin: 14px 0 16px 0; display: flex; flex-direction: column; align-items: center; width: 100%;">
               <div id="drawer-google-btn-reg" style="width: 100%; display: flex; justify-content: center; min-height: 44px;"></div>
+              <?php if (!empty($facebookLoginEnabled)): ?><a class="facebook-login-button" href="/facebook-auth.php?start=1"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#1877f2" d="M24 12a12 12 0 1 0-13.875 11.854v-8.385H7.078V12h3.047V9.356c0-3.007 1.792-4.669 4.533-4.669 1.313 0 2.686.235 2.686.235v2.953h-1.513c-1.49 0-1.956.925-1.956 1.874V12h3.328l-.532 3.469h-2.796v8.385A12 12 0 0 0 24 12z"/></svg><span><?php echo $is_en ? 'Continue with Facebook' : 'Facebook-ით გაგრძელება'; ?></span></a><?php endif; ?>
               <div style="display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 14px;">
                 <div style="flex: 1; height: 1px; background: var(--border, #e2e8f0);"></div>
                 <span style="font-size: 0.76rem; color: #64748b; font-weight: 500; font-family: var(--font-firago);"><?php echo $is_en ? 'or register with email' : 'ან ელ.ფოსტით რეგისტრაცია'; ?></span>

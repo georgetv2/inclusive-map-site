@@ -3,7 +3,7 @@
   'use strict';
   const originalFetch = window.fetch.bind(window);
   const endpoint = new URL('../../auth.php', document.currentScript.src);
-  const actions = new Set(['login', 'register', 'complete_google_register']);
+  const actions = new Set(['login', 'register', 'complete_google_register', 'complete_facebook_register']);
   const entries = new WeakMap();
   let configuration, library, busy = false;
   const en = () => typeof currentLanguage !== 'undefined' ? currentLanguage === 'en' : document.documentElement.lang === 'en';
@@ -106,7 +106,7 @@
       const body=JSON.parse(options?.body || await input.clone().text());
       check=await tokenFor(action);
       const response = await originalFetch(input,{...options,body:JSON.stringify({...body,turnstile_token:check.token})});
-      if(action === 'register' && typeof window.imvVerifyEmail === 'function') {
+      if((action === 'register' || action === 'complete_facebook_register') && typeof window.imvVerifyEmail === 'function') {
         const result = await response.clone().json();
         if(result.verification_required) {
           const verified = await window.imvVerifyEmail(result);
