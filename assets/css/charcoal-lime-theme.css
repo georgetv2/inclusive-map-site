@@ -521,6 +521,7 @@
     body #apple-desktop-rail.palette-rail-expanded #rail-volunteer-training .rail-training-label { display: block !important; }
     body #apple-desktop-rail.palette-rail-expanded .apple-rail-auth-menu { width: 100% !important; }
     body #apple-desktop-rail.palette-rail-expanded .apple-rail-logo-img { content: url('/images/logo-desktop-heart-20261014-opt.webp'); width: 184px !important; min-width: 184px !important; max-width: 184px !important; height: 46px !important; }
+    body #apple-desktop-rail.palette-rail-expanded .apple-rail-nav { gap: 0 !important; }
     body #apple-desktop-rail.palette-rail-expanded .apple-rail-nav>.apple-rail-item { position: relative; }
     body #apple-desktop-rail.palette-rail-expanded .apple-rail-nav>.apple-rail-item:not(:last-child)::after { content: ''; position: absolute; pointer-events: none; left: 8px; right: 8px; bottom: 0; height: 1px; background: linear-gradient(to right,transparent,var(--palette-line) 25%,var(--palette-line) 75%,transparent); }
 
