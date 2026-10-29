@@ -59,7 +59,7 @@ function imv_ev_check(array &$challenge, string $token, string $code, string $ip
     if (!preg_match('/^[0-9]{8}$/D', $code) || !hash_equals($challenge['hash'], hash('sha256', $challenge['salt'] . $code))) throw new DomainException('კოდი არასწორია. სცადე ხელახლა. / Incorrect code. Try again.');
     return $challenge['user'];
 }
-function imv_ev_complete(array $user): array {
+function imv_ev_complete(array $user, bool $emailVerified = true): array {
     $db = maps_db();
     $lock = $db->prepare('SELECT GET_LOCK(?,10)'); $lock->execute(['ih_store_users']);
     if (!$lock->fetchColumn()) throw new RuntimeException('Registration is busy. Please retry.');
@@ -82,13 +82,13 @@ function imv_ev_complete(array $user): array {
             if (strtolower(trim($existing['email'] ?? '')) === $user['email']) throw new DomainException('ეს ელფოსტა უკვე რეგისტრირებულია. შედი ანგარიშში. / Email already registered. Please sign in.');
             if (strtolower($existing['username'] ?? '') === strtolower($user['username'])) throw new DomainException('მომხმარებლის სახელი დაკავებულია. დაიწყე რეგისტრაცია თავიდან. / Username taken. Restart registration.');
         }
-        $user['email_verified_at'] = gmdate('c');
+        if ($emailVerified) $user['email_verified_at'] = gmdate('c');
         $query = $db->prepare('INSERT INTO users(id,payload,username,role) VALUES(?,?,?,?)');
         $query->execute([$user['id'], json_encode($user, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), $user['username'], $user['role']]);
     } finally { $release = $db->prepare('SELECT RELEASE_LOCK(?)'); $release->execute(['ih_store_users']); }
     unset($_SESSION['email_verification'], $_SESSION['verified_facebook_registration']);
     session_regenerate_id(true); $_SESSION['auth_time'] = microtime(true);
-    foreach (['id' => 'user_id', 'username' => 'username', 'role' => 'role', 'full_name' => 'full_name', 'phone' => 'phone', 'email' => 'email', 'age' => 'age'] as $field => $key) $_SESSION[$key] = $user[$field];
+    foreach (['id' => 'user_id', 'username' => 'username', 'role' => 'role', 'full_name' => 'full_name', 'phone' => 'phone', 'email' => 'email', 'age' => 'age', 'avatar' => 'avatar'] as $field => $key) $_SESSION[$key] = $user[$field] ?? '';
     try { require_once __DIR__ . '/admin-chat-service.php'; ac_onboard($db, (string)$user['id']); } catch (Throwable $e) { error_log('Verified registration onboarding failed'); }
     try { require_once __DIR__ . '/mail_helper.php'; send_templated_email($user['email'], 'welcome_email', ['full_name' => htmlspecialchars($user['full_name']), 'role' => $user['role'] === 'volunteer' ? 'მოხალისე' : 'შშმ პირი']); } catch (Throwable $e) { error_log('Verified registration welcome email failed'); }
     unset($user['password_hash']); return ['success' => true, 'user' => $user];

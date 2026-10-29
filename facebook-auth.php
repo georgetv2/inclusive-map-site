@@ -37,9 +37,27 @@ $access=$token['access_token'];$proof=hash_hmac('sha256',$access,$secret);
 $profile=imv_fb_graph('https://graph.facebook.com/v26.0/me?'.http_build_query(['fields'=>'id,name,email,picture.width(400).height(400)','access_token'=>$access,'appsecret_proof'=>$proof]));
 $id=$profile['id']??'';$email=strtolower(trim((string)($profile['email']??'')));$name=trim((string)($profile['name']??''));
 if(!is_string($id)||!preg_match('/^[0-9]{1,40}$/D',$id)||!filter_var($email,FILTER_VALIDATE_EMAIL)||$name==='')imv_fb_return('missing_email');
-$picture=(string)($profile['picture']['data']['url']??'');if(!preg_match('~^https://[^/]+\.(?:fbcdn\.net|facebook\.com)/~i',$picture))$picture='';
+$picture=(string)($profile['picture']['data']['url']??'');if(!preg_match('~^https://[^/]+\.(?:fbcdn\.net|facebook\.com|fbsbx\.com)/~i',$picture))$picture='';
 $users=MapsStore::readCollection('users');$found=null;foreach($users as $u){if(isset($u['facebook_id'])&&hash_equals((string)$u['facebook_id'],$id)){$found=$u;break;}}
 if($found){
+    // Refresh only an empty avatar; never replace a user-selected profile photo.
+    if ($picture !== '' && empty($found['avatar'])) {
+        try {
+            $db = maps_db(); $lock = $db->prepare('SELECT GET_LOCK(?,10)'); $lock->execute(['ih_store_users']);
+            if ($lock->fetchColumn()) {
+                try {
+                    $query = $db->prepare('SELECT payload FROM users WHERE id=?'); $query->execute([$found['id']]);
+                    $current = json_decode((string)$query->fetchColumn(), true);
+                    if (is_array($current) && ($current['facebook_id'] ?? '') === $id && empty($current['avatar'])) {
+                        $current['avatar'] = $picture;
+                        $update = $db->prepare('UPDATE users SET payload=? WHERE id=?');
+                        $update->execute([json_encode($current, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), $found['id']]);
+                        $found = $current;
+                    }
+                } finally { $release = $db->prepare('SELECT RELEASE_LOCK(?)'); $release->execute(['ih_store_users']); }
+            }
+        } catch (Throwable $e) { error_log('Facebook avatar update failed'); }
+    }
     session_regenerate_id(true);$_SESSION['auth_time']=microtime(true);
     foreach(['id'=>'user_id','username'=>'username','role'=>'role','full_name'=>'full_name','phone'=>'phone','email'=>'email','age'=>'age','avatar'=>'avatar'] as $field=>$key)$_SESSION[$key]=$found[$field]??'';
     imv_fb_return('signed_in');

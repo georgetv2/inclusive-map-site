@@ -184,7 +184,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             while(array_filter($users,static function($u)use($username){return strtolower((string)($u['username']??''))===strtolower($username);}))$username=$base.'_'.($n++);
             $user=['id'=>bin2hex(random_bytes(16)),'facebook_id'=>$fb['facebook_id'],'username'=>$username,'password_hash'=>'','full_name'=>$fb['full_name'],'phone'=>$phone,'email'=>$fb['email'],'age'=>0,'role'=>$role,'avatar'=>$fb['picture'],'created_at'=>time()];
         }
-        try{$_SESSION['email_verification']=imv_ev_issue($user,$_SERVER['REMOTE_ADDR']??'');echo json_encode(imv_ev_public($_SESSION['email_verification']),JSON_UNESCAPED_UNICODE);}
+        try{if($existing){$_SESSION['email_verification']=imv_ev_issue($user,$_SERVER['REMOTE_ADDR']??'');$result=imv_ev_public($_SESSION['email_verification']);}else{$result=imv_ev_complete($user,false);}echo json_encode($result,JSON_UNESCAPED_UNICODE);}
         catch(Throwable $e){echo json_encode(['success'=>false,'error'=>$e instanceof DomainException?$e->getMessage():'კოდი ვერ გაიგზავნა. / Could not send the code.'],JSON_UNESCAPED_UNICODE);}exit;
     } elseif ($action === 'google_login') {
         $idToken = $input['id_token'] ?? '';
