@@ -13,7 +13,7 @@ try {
     $urls=[];
     if(!empty($place['image']))$urls[]=$place['image'];
     foreach($place['images']??[] as $image)if(!empty($image['url']))$urls[]=$image['url'];
-    $allowed=['media-cdn.tripadvisor.com','dynamic-media-cdn.tripadvisor.com','lh3.googleusercontent.com'];
+    $allowed=['media-cdn.tripadvisor.com','dynamic-media-cdn.tripadvisor.com','lh3.googleusercontent.com','images.inclusivemap.app'];
     foreach(array_slice(array_unique($urls),0,3) as $url){
         $parts=parse_url($url);
         if(($parts['scheme']??'')!=='https'||!in_array($parts['host']??'',$allowed,true)||isset($parts['user'])||isset($parts['pass'])||isset($parts['port']))continue;
@@ -24,7 +24,8 @@ try {
         $size=@getimagesizefromstring($bytes);$type=$size['mime']??'';
         if(!$size||!in_array($type,['image/jpeg','image/png','image/webp'],true)||$size[0]*$size[1]>30000000)continue;
         header('Content-Type: '.$type);header('Cache-Control: public, max-age=86400');
-        header('X-Tourism-Photo-Source: '.(($parts['host']??'')==='lh3.googleusercontent.com'?'Google Maps':'Tripadvisor'));
+        $credit=($parts['host']??'')==='images.inclusivemap.app'?(string)($place['imageSource']??$place['images'][0]['source']??'Inclusive Map'):(($parts['host']??'')==='lh3.googleusercontent.com'?'Google Maps':'Tripadvisor');
+        header('X-Tourism-Photo-Source: '.substr(str_replace(["\r","\n"],' ',$credit),0,150));
         echo $bytes;exit;
     }
     http_response_code(502);

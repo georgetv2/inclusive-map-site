@@ -10,6 +10,12 @@ foreach (place_photo_records() as $record) {
     if (!is_array($record) || ($record['id'] ?? '') !== $id || ($record['status'] ?? '') !== 'pending') continue;
     $extension = (string) ($record['extension'] ?? '');
     if (!in_array($extension, ['webp', 'jpg'], true)) break;
+    if (($record['pending_storage'] ?? '') === 'r2-private') {
+        header('Cache-Control: private, no-store');
+        header('Referrer-Policy: no-referrer');
+        header('Location: ' . imv_image_storage_private_url('pending/place-photos/' . $id . '-' . $variant . '.' . $extension), true, 302);
+        exit;
+    }
     $file = place_photo_pending_dir() . '/' . $id . '-' . $variant . '.' . $extension;
     if (!is_file($file)) break;
     header('Content-Type: ' . ($extension === 'webp' ? 'image/webp' : 'image/jpeg'));

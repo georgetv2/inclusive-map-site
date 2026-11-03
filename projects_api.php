@@ -5,6 +5,7 @@ require_once __DIR__ . '/session_helper.php';
 require_once __DIR__ . '/incremental-feed.php';
 require_once __DIR__ . '/app/Database/Connection.php';
 require_once __DIR__ . '/project-workspace.php';
+require_once __DIR__ . '/image-storage.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
@@ -137,6 +138,10 @@ function projects_store_photo(array $upload, string $id): string {
         $saved = $extension === 'webp' ? imagewebp($canvas, $path, 80) : imagejpeg($canvas, $path, 82);
         imagedestroy($canvas);
         if (!$saved) throw new RuntimeException('Photo could not be saved.');
+        if (imv_image_storage_config()) {
+            try { return imv_store_public_image('uploads/project-photos/' . $id . '.' . $extension, (string)file_get_contents($path)); }
+            finally { @unlink($path); }
+        }
         return '/uploads/project-photos/' . $id . '.' . $extension;
     } finally {
         imagedestroy($source);

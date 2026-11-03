@@ -34,6 +34,13 @@
 .place-details-hero[hidden] { display: none; }
 .place-details-hero img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
 .place-details-hero-open { display: block; width: 100%; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
+.place-details-hero-nav { position: absolute; top: calc(50% - 22px); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; color: #fff; background: rgba(15, 23, 42, .66); box-shadow: 0 1px 5px rgba(15, 23, 42, .2); cursor: pointer; }
+.place-details-hero-prev { left: 10px; }
+.place-details-hero-next { right: 10px; }
+.place-details-hero-nav:hover { background: rgba(15, 23, 42, .88); }
+.place-details-hero-nav, .place-details-hero-nav:hover, .place-details-hero-nav:active { transform: none !important; translate: none !important; scale: none !important; rotate: none !important; }
+.place-details-hero-nav:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.place-details-hero-count { position: absolute; left: 10px; bottom: 10px; padding: 4px 9px; border-radius: 12px; background: rgba(15, 23, 42, .72); color: #fff; font-size: 12px; line-height: 20px; font-variant-numeric: tabular-nums; pointer-events: none; }
 .place-details-hero-tools { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 6px; }
 .place-details-hero-tools button { display: grid; place-items: center; width: 35px; height: 35px; padding: 0; border: 0; border-radius: 50%; background: #fff; color: #334155; box-shadow: 0 1px 5px rgba(15, 23, 42, .16); cursor: pointer; }
 .place-details-hero-tools button:hover { background: #f1f5f9; }

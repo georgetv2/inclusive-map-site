@@ -8,7 +8,7 @@
                 $listPriority = !empty($listPhoto['is_cover']) ? 2 : (($listPhoto['category'] ?? '') === 'place' ? 1 : 0);
                 if (!isset($listPlacePhotos[$listPlaceId]) || $listPriority > $listPlacePhotos[$listPlaceId]['priority']) {
                     $listPublicPhoto = place_photo_public_record($listPhoto);
-                    $listPlacePhotos[$listPlaceId] = ['priority'=>$listPriority, 'url'=>'../'.$listPublicPhoto['thumb']];
+                    $listPlacePhotos[$listPlaceId] = ['priority'=>$listPriority, 'url'=>place_photo_manager_url($listPublicPhoto['thumb'])];
                 }
             }
             foreach ($places as $photoPlace) $photoPlaceNames[(int) ($photoPlace['id'] ?? 0)] = (string) ($photoPlace['titleGE'] ?? '');
@@ -26,8 +26,8 @@
                     $photoId = (string) ($photo['id'] ?? '');
                     if (!preg_match('/^[a-f0-9]{32}$/', $photoId)) continue;
                     $approved = ($photo['status'] ?? '') === 'approved';
-                    $photoUrl = $approved ? '../' . place_photo_public_record($photo)['thumb'] : 'photo-preview.php?id=' . urlencode($photoId);
-                    $fullPhotoUrl = $approved ? '../' . place_photo_public_record($photo)['full'] : 'photo-preview.php?id=' . urlencode($photoId) . '&size=full';
+                    $photoUrl = $approved ? place_photo_manager_url(place_photo_public_record($photo)['thumb']) : 'photo-preview.php?id=' . urlencode($photoId);
+                    $fullPhotoUrl = $approved ? place_photo_manager_url(place_photo_public_record($photo)['full']) : 'photo-preview.php?id=' . urlencode($photoId) . '&size=full';
                 ?>
                     <div style="display:flex;gap:12px;align-items:center;border-top:1px solid var(--border);padding:10px 0;">
                         <a href="<?= htmlspecialchars($fullPhotoUrl, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener"><img src="<?= htmlspecialchars($photoUrl, ENT_QUOTES, 'UTF-8') ?>" alt="ფოტოს ნახვა" loading="lazy" style="width:90px;height:68px;object-fit:cover;border-radius:8px;"></a>

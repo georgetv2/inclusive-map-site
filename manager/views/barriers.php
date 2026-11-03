@@ -40,7 +40,7 @@ $barrierStatusLabels = [
             <tbody>
             <?php foreach ($barrierRows as $barrier): ?>
                 <tr>
-                    <td><a href="../<?= htmlspecialchars($barrier['photo_path'], ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer"><img src="../<?= htmlspecialchars($barrier['photo_path'], ENT_QUOTES, 'UTF-8') ?>" alt="ბარიერის ფოტო" style="width:88px;height:88px;object-fit:cover;border-radius:10px;"></a></td>
+                    <td><a href="<?= htmlspecialchars(place_photo_manager_url($barrier['photo_path']), ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer"><img src="<?= htmlspecialchars(place_photo_manager_url($barrier['photo_path']), ENT_QUOTES, 'UTF-8') ?>" alt="ბარიერის ფოტო" style="width:88px;height:88px;object-fit:cover;border-radius:10px;"></a></td>
                     <td style="min-width:190px;">
                         <strong><?= htmlspecialchars($barrierCategoryLabels[$barrier['category']] ?? $barrier['category'], ENT_QUOTES, 'UTF-8') ?></strong><br>
                         <span style="color:var(--text-muted);font-size:.85rem;"><?= htmlspecialchars($barrier['address'], ENT_QUOTES, 'UTF-8') ?></span><br>

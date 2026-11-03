@@ -124,13 +124,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $photoId = (string) $_POST['place_photo_id'];
         if (in_array($photoAction, ['approve', 'reject', 'delete'], true) && preg_match('/^[a-f0-9]{32}$/', $photoId)) {
             try {
-                place_photo_update(function (&$records) use ($photoAction, $photoId): void {
+                $publishedR2Files = [];
+                $publishedPrivateR2Files = [];
+                place_photo_update(function (&$records) use ($photoAction, $photoId, &$publishedR2Files, &$publishedPrivateR2Files): void {
                     foreach ($records as $index => &$record) {
                         if (!is_array($record) || ($record['id'] ?? '') !== $photoId) continue;
                         $status = (string) ($record['status'] ?? '');
                         $extension = (string) ($record['extension'] ?? '');
                         if (!in_array($extension, ['webp', 'jpg'], true)) throw new RuntimeException('Invalid photo format.');
                         if ($photoAction === 'approve' && $status === 'pending') {
+                            if (place_photo_r2_config()) {
+                                $privateR2 = ($record['pending_storage'] ?? '') === 'r2-private';
+                                place_photo_publish_to_r2($record, place_photo_pending_dir());
+                                $record['status'] = 'approved';
+                                foreach (['full', 'thumb'] as $variant) {
+                                    if ($privateR2) $publishedPrivateR2Files[] = 'pending/place-photos/' . $photoId . '-' . $variant . '.' . $extension;
+                                    else $publishedR2Files[] = place_photo_pending_dir() . '/' . $photoId . '-' . $variant . '.' . $extension;
+                                }
+                                return;
+                            }
                             if (!is_dir(place_photo_public_dir()) && !@mkdir(place_photo_public_dir(), 0755, true)) throw new RuntimeException('Photo directory is unavailable.');
                             $moved = [];
                             try {
@@ -147,6 +159,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             return;
                         }
                         if (($photoAction === 'reject' && $status === 'pending') || ($photoAction === 'delete' && $status === 'approved')) {
+                            if (($record['pending_storage'] ?? '') === 'r2-private') foreach (['full', 'thumb'] as $variant) imv_image_storage_request('DELETE', 'pending/place-photos/' . $photoId . '-' . $variant . '.' . $extension, '', true);
+                            if (($record['storage'] ?? '') === 'r2') {
+                                foreach (['full', 'thumb'] as $variant) place_photo_r2_request('DELETE', $photoId . '-' . $variant . '.' . $extension);
+                            }
                             $directory = $status === 'pending' ? place_photo_pending_dir() : place_photo_public_dir();
                             foreach (['full', 'thumb'] as $variant) @unlink($directory . '/' . $photoId . '-' . $variant . '.' . $extension);
                             unset($records[$index]);
@@ -157,6 +173,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                     throw new RuntimeException('Photo not found.');
                 });
+                foreach ($publishedR2Files as $file) @unlink($file);
+                foreach ($publishedPrivateR2Files as $key) {
+                    try { imv_image_storage_request('DELETE', $key, '', true); }
+                    catch (Throwable $error) { error_log('Pending image cleanup: ' . $error->getMessage()); }
+                }
                 $message = 'ფოტოს მოქმედება შესრულდა.';
             } catch (Throwable $error) {
                 $message = 'ფოტოს მოქმედება ვერ შესრულდა: ' . $error->getMessage();
@@ -515,7 +536,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'lng' => floatval($addr['lng']),
                         'features' => $addr['features'],
                         'googleMapsLink' => "https://www.google.com/maps/search/?api=1&query=" . floatval($addr['lat']) . "," . floatval($addr['lng']),
-                        'photo' => $addr['photo'] ?? null,
+                        'photo' => imv_publish_place_request_photo($addr['photo'] ?? null),
                         'likes' => 0,
                         'dislikes' => 0,
                         'rating' => 5.0,

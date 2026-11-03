@@ -29,8 +29,8 @@
                                     <tr>
                                         <td>
                                             <?php if (!empty($scan['photo'])): ?>
-                                                <a href="../<?= htmlspecialchars($scan['photo']) ?>" target="_blank">
-                                                    <img src="../<?= htmlspecialchars($scan['photo']) ?>" alt="Scan" style="width: 80px; height: 80px; object-fit: cover; border-radius: 12px; border: 1px solid var(--border);">
+                                                <a href="<?= htmlspecialchars(place_photo_manager_url($scan['photo'])) ?>" target="_blank">
+                                                    <img src="<?= htmlspecialchars(place_photo_manager_url($scan['photo'])) ?>" alt="Scan" style="width: 80px; height: 80px; object-fit: cover; border-radius: 12px; border: 1px solid var(--border);">
                                                 </a>
                                             <?php else: ?>
                                                 <span style="color: var(--text-muted);">ფოტო არ არის</span>

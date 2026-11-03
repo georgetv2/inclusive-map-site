@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/app/Support/BarrierReports.php';
+require_once __DIR__ . '/image-storage.php';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' || ($_GET['scope'] ?? '') === 'mine') require_once __DIR__ . '/session_helper.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -100,7 +101,10 @@ try {
     $id = bin2hex(random_bytes(16));
     $relativePhoto = 'uploads/barriers/' . $id . '.' . $extensions[$mime];
     $photoPath = __DIR__ . '/' . $relativePhoto;
-    if (file_put_contents($photoPath, $bytes, LOCK_EX) === false) {
+    if (imv_image_storage_config()) {
+        $relativePhoto = imv_store_public_image($relativePhoto, $bytes);
+        $photoPath = '';
+    } elseif (file_put_contents($photoPath, $bytes, LOCK_EX) === false) {
         barrier_json(500, ['success' => false, 'error' => 'Photo storage unavailable']);
     }
     try {

@@ -548,6 +548,7 @@
     function venuePhotoUrl(place) {
       const url = place?.venuePhotoUrl || '';
       if (place?.category === 'parking' && url === 'images/accessible-parking.webp') return url;
+      if (/^https:\/\/images\.inclusivemap\.app\/uploads\/(tourism-photos|tourism|place-photos)\/[a-f0-9]{32}(?:-(?:thumb|full))?\.(webp|jpg|png)$/.test(url)) return url;
       if (!/^https:\/\/lh3\.googleusercontent\.com\/[A-Za-z0-9_./=\-]+$/.test(url)) return '';
       return url.replace(/=w(\d+)-h(\d+)-k-no$/, (size, width, height) => {
         const scale = Math.min(1, 240 / Math.max(Number(width), Number(height)));
@@ -568,7 +569,7 @@
         .then(data => {
           if (!data.ok || !data.covers || typeof data.covers !== 'object') return;
           Object.entries(data.covers).forEach(([id, src]) => {
-            if (/^\d+$/.test(id) && /^uploads\/place-photos\/[a-f0-9]{32}-thumb\.(webp|jpg)$/.test(src)) placeCardCovers[id] = src;
+            if (/^\d+$/.test(id) && /^(?:https:\/\/images\.inclusivemap\.app\/)?uploads\/place-photos\/[a-f0-9]{32}-thumb\.(webp|jpg)$/.test(src)) placeCardCovers[id] = src;
           });
           document.querySelectorAll('#places-list .place-card, #drawer-saved-places-list .place-card').forEach(card => {
             const id = card.id.match(/^place-card-(\d+)$/)?.[1];

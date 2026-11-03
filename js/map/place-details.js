@@ -71,7 +71,9 @@ function renderPlacePhotoLightbox() {
   if (!viewer || !photo) return;
   const isEn = currentLanguage === 'en';
   const label = placePhotoLabels[photo.category][isEn ? 1 : 0];
-  viewer.querySelector('.place-photo-lightbox-image').src = photo.full;
+  const image = viewer.querySelector('.place-photo-lightbox-image');
+  image.onerror = () => { image.onerror = null; image.src = photo.thumb; };
+  image.src = photo.full;
   viewer.querySelector('.place-photo-lightbox-image').alt = label;
   viewer.querySelector('.place-photo-lightbox-caption').textContent = label;
   viewer.querySelector('.place-photo-lightbox-count').textContent = `${placePhotoLightboxIndex + 1} / ${placeDetailsPhotos.length}`;
@@ -230,6 +232,29 @@ function selectPlaceDetailsTab(tab) {
   }
 }
 
+function stepPlaceHeroPhoto(direction) {
+  const hero = document.getElementById('place-details-hero');
+  if (!hero || placeDetailsPhotos.length < 2) return;
+  const index = (Number(hero.dataset.photoIndex) + direction + placeDetailsPhotos.length) % placeDetailsPhotos.length;
+  hero.dataset.photoIndex = String(index);
+  hero.querySelector('.place-details-hero-open img').src = placeDetailsPhotos[index].thumb;
+  hero.querySelector('.place-details-hero-open').setAttribute('onclick', `openPlacePhotoLightbox(${index})`);
+  hero.querySelector('.place-details-hero-count').textContent = `${index + 1} / ${placeDetailsPhotos.length}`;
+}
+
+function loadAvailablePlacePhoto(photo) {
+  return new Promise(resolve => {
+    const image = new Image();
+    image.onload = () => resolve({ ...photo, thumb: image.src });
+    image.onerror = () => {
+      if (image.dataset.triedFull || photo.thumb === photo.full) { resolve(null); return; }
+      image.dataset.triedFull = '1';
+      image.src = photo.full;
+    };
+    image.src = photo.thumb;
+  });
+}
+
 async function loadPlacePhotos(placeId) {
   const gallery = document.getElementById('place-details-gallery');
   if (!gallery) return;
@@ -239,13 +264,16 @@ async function loadPlacePhotos(placeId) {
     if (!response.ok) throw new Error('photos unavailable');
     const data = await response.json();
     if (!gallery.isConnected || gallery.dataset.placeId !== String(placeId)) return;
-    const photos = (Array.isArray(data.photos) ? data.photos : []).filter(photo =>
+    let photos = (Array.isArray(data.photos) ? data.photos : []).filter(photo =>
       placePhotoLabels[photo.category] &&
-      /^uploads\/place-photos\/[a-f0-9]{32}-(thumb|full)\.(webp|jpg)$/.test(photo.thumb) &&
-      /^uploads\/place-photos\/[a-f0-9]{32}-(thumb|full)\.(webp|jpg)$/.test(photo.full)
+      /^(?:https:\/\/images\.inclusivemap\.app\/)?uploads\/place-photos\/[a-f0-9]{32}-(thumb|full)\.(webp|jpg)$/.test(photo.thumb) &&
+      /^(?:https:\/\/images\.inclusivemap\.app\/)?uploads\/place-photos\/[a-f0-9]{32}-(thumb|full)\.(webp|jpg)$/.test(photo.full)
     );
     const place = Array.isArray(places) ? places.find(item => Number(item.id) === Number(placeId)) : null;
     const venueUrl = place?.venuePhotoUrl || '';
+    if (/^https:\/\/images\.inclusivemap\.app\/uploads\/(tourism-photos|tourism|place-photos)\/[a-f0-9]{32}(?:-(?:thumb|full))?\.(webp|jpg|png)$/.test(venueUrl) && !photos.some(photo => photo.thumb === venueUrl || photo.full === venueUrl)) {
+      photos.push({ category: 'place', thumb: venueUrl, full: venueUrl });
+    }
     if (place?.category === 'parking' && venueUrl === 'images/accessible-parking.webp') {
       photos.push({ category: 'place', thumb: venueUrl, full: venueUrl });
     }
@@ -253,6 +281,11 @@ async function loadPlacePhotos(placeId) {
       photos.push({ category: 'place', thumb: venueUrl, full: venueUrl,
         credit: 'Google Maps', source_url: place.googleMapsLink || '' });
     }
+    const requestedPhotoCount = photos.length;
+    photos = (await Promise.all(photos.map(loadAvailablePlacePhoto))).filter(Boolean);
+    if (!gallery.isConnected || gallery.dataset.placeId !== String(placeId)) return;
+    const unavailable = requestedPhotoCount > 0 && !photos.length;
+    const unavailableText = isEn ? 'Photo is temporarily unavailable from its source.' : 'ფოტო წყაროდან დროებით ვერ იტვირთება.';
     placeDetailsPhotos = photos;
     const hero = document.getElementById('place-details-hero');
     const photoCount = document.getElementById('place-details-photo-count');
@@ -260,8 +293,13 @@ async function loadPlacePhotos(placeId) {
     if (hero) {
       const firstPhoto = photos.find(photo => photo.is_cover) || photos.find(photo => photo.category === 'place') || photos[0];
       const heroIndex = Math.max(0, photos.indexOf(firstPhoto));
-      hero.hidden = !firstPhoto;
+      hero.dataset.photoIndex = String(heroIndex);
+      hero.hidden = !firstPhoto && !unavailable;
+      if (unavailable) hero.innerHTML = `<div class="place-details-photo-placeholder" role="status"><span class="material-symbols-rounded" aria-hidden="true">image</span><span>${unavailableText}</span></div>`;
       if (firstPhoto) hero.innerHTML = `<button type="button" class="place-details-hero-open" onclick="openPlacePhotoLightbox(${heroIndex})" aria-label="${isEn ? 'Enlarge photo' : 'ფოტოს გადიდება'}"><img src="${firstPhoto.thumb}" alt="" loading="lazy" decoding="async"></button>
+        ${photos.length > 1 ? `<button type="button" class="place-details-hero-nav place-details-hero-prev" onclick="stepPlaceHeroPhoto(-1)" aria-label="${isEn ? 'Previous photo' : 'წინა ფოტო'}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6 9 12l6 6"/></svg></button>
+        <button type="button" class="place-details-hero-nav place-details-hero-next" onclick="stepPlaceHeroPhoto(1)" aria-label="${isEn ? 'Next photo' : 'შემდეგი ფოტო'}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+        <span class="place-details-hero-count" aria-live="polite" aria-atomic="true">${heroIndex + 1} / ${photos.length}</span>` : ''}
         <div class="place-details-hero-tools">
           <button type="button" class="place-details-save${isPlaceSaved(placeId) ? ' active' : ''}" onclick="togglePlaceDetailsSave(${placeId}, event)" aria-pressed="${isPlaceSaved(placeId)}" aria-label="${isEn ? (isPlaceSaved(placeId) ? 'Remove from saved' : 'Save place') : (isPlaceSaved(placeId) ? 'შენახულებიდან ამოღება' : 'ობიექტის შენახვა')}"><span class="material-symbols-rounded" aria-hidden="true">${isPlaceSaved(placeId) ? 'bookmark' : 'bookmark_border'}</span></button>
           <button type="button" onclick="sharePlaceDetails(${placeId})" aria-label="${isEn ? 'Share place' : 'ობიექტის გაზიარება'}"><span class="material-symbols-rounded" aria-hidden="true">ios_share</span></button>
@@ -272,7 +310,7 @@ async function loadPlacePhotos(placeId) {
       const source = /^https:\/\/(?:commons\.wikimedia\.org\/wiki\/File:|www\.google\.com\/maps\/)/.test(photo.source_url || '') ? photo.source_url : '';
       const credit = photo.credit ? `<a class="place-details-photo-credit" href="${escapePlaceDetail(source || photo.full)}" target="_blank" rel="noopener noreferrer">${escapePlaceDetail(photo.credit)}${photo.license ? ` · ${escapePlaceDetail(photo.license)}` : ''}</a>` : '';
       return `<div class="place-details-photo-item"><button type="button" class="place-details-photo" onclick="openPlacePhotoLightbox(${index})" aria-label="${isEn ? 'Enlarge' : 'გადიდება'}: ${label}"><img src="${photo.thumb}" alt="${label}" loading="lazy" decoding="async" width="480" height="320"><span>${label}</span></button>${credit}</div>`;
-    }).join('') : `<p class="place-details-no-photos">${isEn ? 'No photos yet' : 'ფოტოები ჯერ არ არის'}</p>`;
+    }).join('') : `<p class="place-details-no-photos">${unavailable ? unavailableText : (isEn ? 'No photos yet' : 'ფოტოები ჯერ არ არის')}</p>`;
     document.querySelectorAll('#place-details-overlay .place-details-criterion-photos').forEach(container => {
       const matching = photos.map((photo, index) => ({ photo, index }))
         .filter(({ photo }) => photo.category === container.dataset.photoCategory);

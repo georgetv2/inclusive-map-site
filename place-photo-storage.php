@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/app/Data/MapsStore.php';
+require_once __DIR__ . '/place-photo-r2.php';
 
 function place_photo_store_file(): string {
     return dirname(__DIR__) . '/.inclusivehub_place_photos.json';
@@ -75,7 +76,7 @@ function place_photo_save_upload(array $upload, int $placeId, string $category, 
     }
     $id = bin2hex(random_bytes(16));
     $extension = function_exists('imagewebp') ? 'webp' : 'jpg';
-    $directory = $approved ? place_photo_public_dir() : place_photo_pending_dir();
+    $directory = $approved && !place_photo_r2_config() ? place_photo_public_dir() : place_photo_pending_dir();
     if (!is_dir($directory) && !@mkdir($directory, 0755, true)) {
         imagedestroy($source);
         throw new RuntimeException('Photo directory is unavailable.');
@@ -100,7 +101,16 @@ function place_photo_save_upload(array $upload, int $placeId, string $category, 
             'status' => $approved ? 'approved' : 'pending', 'user_id' => $userId,
             'extension' => $extension, 'created_at' => gmdate('c')
         ];
+        if ($approved) place_photo_publish_to_r2($record, $directory);
+        elseif (imv_image_storage_config(true)) {
+            foreach (['full', 'thumb'] as $variant) {
+                $name = $id . '-' . $variant . '.' . $extension;
+                imv_image_storage_request('PUT', 'pending/place-photos/' . $name, (string)file_get_contents($directory . '/' . $name), true);
+            }
+            $record['pending_storage'] = 'r2-private';
+        }
         place_photo_update(function (&$records) use ($record): void { $records[] = $record; });
+        if (($record['storage'] ?? '') === 'r2' || ($record['pending_storage'] ?? '') === 'r2-private') foreach ($paths as $path) @unlink($path);
         return $record;
     } catch (Throwable $error) {
         foreach ($paths as $path) @unlink($path);
@@ -110,8 +120,14 @@ function place_photo_save_upload(array $upload, int $placeId, string $category, 
     }
 }
 
+function place_photo_manager_url(string $url): string {
+    return strpos($url, '/') === 0 || strpos($url, 'https://images.inclusivemap.app/') === 0 ? $url : '../' . $url;
+}
+
 function place_photo_public_record(array $record): array {
     $base = 'uploads/place-photos/' . $record['id'];
+    $config = place_photo_r2_config();
+    if (($record['storage'] ?? '') === 'r2' && $config) $base = rtrim($config['public_base'], '/') . '/' . $base;
     $extension = $record['extension'];
     return [
         'id' => $record['id'], 'place_id' => $record['place_id'], 'category' => $record['category'],

@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/session_helper.php';
+require_once __DIR__ . '/image-storage.php';
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 
@@ -23,6 +24,11 @@ if (!isset($allowed[$mime])) email_upload_error(400, 'Unsupported image type');
 $folder = __DIR__ . '/uploads/email_images';
 if (!is_dir($folder) && !mkdir($folder, 0755, true)) email_upload_error(500, 'Upload directory unavailable');
 $name = bin2hex(random_bytes(16)) . '.' . $allowed[$mime];
+if (imv_image_storage_config()) {
+    try { echo json_encode(['location'=>imv_store_public_image('uploads/email_images/'.$name,(string)file_get_contents($file['tmp_name']))]); }
+    catch (Throwable $error) { email_upload_error(503, 'Photo storage unavailable'); }
+    exit;
+}
 $destination = $folder . '/' . $name;
 if (!move_uploaded_file($file['tmp_name'], $destination)) email_upload_error(500, 'Could not save upload');
 @chmod($destination, 0644);

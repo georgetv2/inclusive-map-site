@@ -2,6 +2,7 @@
 require_once __DIR__ . '/db_bridge.php';
 require_once __DIR__ . '/session_helper.php';
 require_once __DIR__ . '/companion-chat-helper.php';
+require_once __DIR__ . '/image-storage.php';
 header("Content-Type: application/json");
 header("Access-Control-Allow-Headers: Content-Type");
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_SERVER['HTTP_ORIGIN'])) {
@@ -184,6 +185,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $requestId = $input['request_id'] ?? '';
     $messageText = trim($input['message'] ?? '');
     $imageUrl = trim($input['image_url'] ?? '');
+    $privatePhoto = imv_private_image_name($imageUrl);
+    if ($privatePhoto !== '') {
+        $metadata = imv_private_image_metadata($privatePhoto);
+        if (!$metadata || ($metadata['kind'] ?? '') !== 'chat' || ($metadata['owner'] ?? '') !== (string)$_SESSION['user_id']) {
+            http_response_code(403); echo json_encode(['success'=>false,'error'=>'Photo does not belong to this account']); exit;
+        }
+        $imageUrl = '/private-image.php?file=' . rawurlencode($privatePhoto);
+    }
 
     if (empty($requestId) || (empty($messageText) && empty($imageUrl))) {
         echo json_encode(["success" => false, "error" => "პარამეტრები არასრულია (Missing parameters)"]);

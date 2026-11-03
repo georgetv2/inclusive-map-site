@@ -80,99 +80,6 @@ function setupMapParkingToggle(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setupMapParkingToggle);else setupMapParkingToggle();
 
-function setupMapPinHints() {
-  const container = document.querySelector('.map-container');
-  if (!container || document.body.classList.contains('v2-portal') || document.getElementById('map-pin-hints')) return;
-  const control = document.createElement('div');
-  control.id = 'map-pin-hints';
-  const info = '<svg width="20" height="24" viewBox="0 0 24 30" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 1C5 1 1 6 1 12c0 7 11 17 11 17s11-10 11-17C23 6 19 1 12 1Z"/><circle cx="12" cy="11" r="3"/></svg>';
-  control.innerHTML = '<button type="button" class="map-pin-hints-toggle" aria-expanded="false" aria-controls="map-pin-hints-panel">' + info + '<span></span></button><section id="map-pin-hints-panel" hidden></section>';
-  document.body.appendChild(control);
-  const button = control.querySelector('button'), panel = control.querySelector('section');
-  const modeSwitch = document.getElementById('apple-map-mode-pill-container');
-  const design = window.siteConfig?.managed_ui?.design || {};
-  const pin = color => '<svg width="22" height="28" viewBox="0 0 24 30" style="color:' + color + '" aria-hidden="true"><ellipse cx="12" cy="28" rx="5.8" ry="1.3" fill="none" stroke="currentColor" stroke-width="1"/><path d="M12 0.8a10.2 10.2 0 0 0-10.2 10.2c0 5.7 5.4 10.6 9.5 15.7a.9.9 0 0 0 1.4 0C16.8 21.6 22.2 16.7 22.2 11A10.2 10.2 0 0 0 12 .8Z" fill="currentColor"/><circle cx="12" cy="11" r="7.5" fill="#fff"/><path d="M12 15.7 7.6 11.5C4.4 8.4 8.5 4.9 12 8c3.5-3.1 7.6.4 4.4 3.5Z" fill="currentColor"/></svg>';
-  const row = (symbol, text) => '<div class="map-pin-hints-row"><span class="map-pin-hints-symbol">' + symbol + '</span><span>' + text + '</span></div>';
-  window.syncMapPinHints = function(volunteer) {
-    const en = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
-    document.getElementById('map-parking-toggle')?.removeAttribute('hidden');
-    button.querySelector('span').textContent = en ? 'Pin guide' : 'პინების ნიშნები';
-    button.setAttribute('aria-label', en ? 'Pin guide' : 'პინების ნიშნები');
-    button.title = en ? 'Pin guide' : 'პინების ნიშნები';
-    panel.setAttribute('aria-label', en ? 'Map pin guide' : 'რუკის პინების განმარტება');
-    const title = volunteer ? (en ? 'Volunteer map' : 'მოხალისის რუკა') : (en ? 'Places map' : 'ობიექტების რუკა');
-    let rows;
-    if (volunteer) {
-      rows = row(pin(design.mission_open_color || '#dc4b52'), en ? 'Open request waiting for a volunteer' : 'ღია მოთხოვნა, რომელიც მოხალისეს ელოდება')
-        + row(pin(design.mission_offered_color || '#d49a15'), en ? 'Offer sent, awaiting confirmation' : 'შეთავაზება გაგზავნილია და დასტურს ელოდება')
-        + row(pin(design.mission_confirmed_color || '#16a16e'), en ? 'Mission confirmed by both participants' : 'ორმხრივად დადასტურებული მისია')
-        + row(pin(design.mission_completed_color || '#8793a3'), en ? 'Completed mission' : 'დასრულებული მისია')
-        + row('<span class="map-pin-hints-owner"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="5" r="2.5"/><path d="M3 14v-1a5 5 0 0 1 10 0v1Z"/></svg></span>', en ? 'Your mission, regardless of status' : 'შენი მისია, სტატუსის მიუხედავად');
-    } else {
-      rows = row('<svg width="22" height="28" viewBox="0 0 24 30" aria-hidden="true"><path d="M12 1a10 10 0 0 0-10 10c0 5 5 10 10 18 5-8 10-13 10-18A10 10 0 0 0 12 1Z" fill="#ff8500" stroke="#fff" stroke-width=".7"/><g fill="none" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"><path d="m7 9 1.5-3h7L17 9v6H7Z"/><path d="M7 9h10m-6 6v-4h3v4"/></g></svg>', en ? 'Place: the icon shows its category.' : 'ობიექტი: შიდა აიქონი მის კატეგორიას აჩვენებს.')
-        + (window.siteConfig?.features?.projects === false ? '' : row('<span class="map-pin-hints-project">◆</span>', en ? 'Community project' : 'საზოგადოებრივი პროექტი'));
-    }
-    panel.innerHTML = '<div class="map-pin-hints-heading"><span>' + title + '</span><button type="button" aria-label="' + (en ? 'Close' : 'დახურვა') + '">×</button></div><div class="map-pin-hints-items">' + rows + '</div>';
-    const labels = volunteer
-      ? (en ? ['Open: needs a volunteer', 'Offer sent: awaiting confirmation', 'Confirmed by both participants', 'Completed mission', 'Your mission'] : ['ღია მოთხოვნა: ელოდება მოხალისეს', 'შეთავაზება გაგზავნილია: დასტურს ელოდება', 'მისია ორმხრივად დადასტურებულია', 'დასრულებული მისია', 'შენი მისია'])
-      : (en ? ['Place: icon shows its category', 'Project: community activity'] : ['ობიექტი: აიქონი მის კატეგორიას აჩვენებს', 'პროექტი: საზოგადოებრივი აქტივობა']);
-    if (!volunteer && window.siteConfig?.features?.projects === false) labels.splice(1, 1);
-    panel.querySelectorAll('.map-pin-hints-row').forEach((item, index) => {
-      const label = item.lastElementChild;
-      item.title = label.textContent;
-      item.setAttribute('aria-label', label.textContent);
-      const desktopLabels = volunteer
-        ? (en ? ['Open request: waiting for a volunteer', 'Offer sent: waiting for the requester to confirm', 'Mission confirmed by both the volunteer and requester', 'Completed mission: assistance has been provided', 'Your mission, regardless of its status'] : ['ღია მოთხოვნა: ელოდება მოხალისის დახმარებას', 'შეთავაზება გაგზავნილია: ელოდება დახმარების მთხოვნელის დასტურს', 'მისია მოხალისემ და დახმარების მთხოვნელმა დაადასტურეს', 'დასრულებული მისია: დახმარება უკვე გაწეულია', 'შენი მისია, მისი სტატუსის მიუხედავად'])
-        : (en ? ['Place: the icon shows its category; click for accessibility details', 'Community project: click for details and participation'] : ['ობიექტი: აიქონი აჩვენებს კატეგორიას; დაჭერით ნახავ მისაწვდომობის დეტალებს', 'საზოგადოებრივი პროექტი: დაჭერით ნახავ დეტალებსა და მონაწილეობის ინფორმაციას']);
-      const managed = window.siteConfig?.managed_ui?.hints?.[en ? 'en' : 'ge']?.[volunteer ? 'volunteer' : 'places']?.[innerWidth > 768 ? 'desktop' : 'mobile'];
-      label.textContent = managed?.[index] ?? (innerWidth > 768 ? desktopLabels[index] : labels[index]);
-    });
-    panel.querySelector('button').onclick = close;
-  };
-  let autoOpened = false;
-  try { autoOpened = localStorage.getItem('inclusivehub_pin_hints_dismissed') === '1'; } catch (e) {}
-  function close() { autoOpened = true; try { localStorage.setItem('inclusivehub_pin_hints_dismissed', '1'); } catch (e) {} panel.hidden = true; control.classList.remove('expanded'); button.setAttribute('aria-expanded', 'false'); button.focus({preventScroll:true}); }
-  function open() { autoOpened = true; panel.hidden = false; control.classList.add('expanded'); button.setAttribute('aria-expanded', 'true'); }
-  button.addEventListener('click', () => {
-    window.syncMapPinHints(typeof isVolunteerMode !== 'undefined' && isVolunteerMode);
-    if (panel.hidden) open(); else close();
-  });
-  document.addEventListener('keydown', event => { if (event.key === 'Escape' && !panel.hidden) { close(); button.focus(); } });
-  window.syncMapPinHints(typeof isVolunteerMode !== 'undefined' && isVolunteerMode);
-  function fitRibbon() {
-    control.classList.remove('hints-stacked');
-    if (modeSwitch) modeSwitch.style.translate = '';
-    window.imvPositionMapTools?.();
-    window.imvPositionParkingToggle?.();
-  }
-  fitRibbon(); window.addEventListener('resize', fitRibbon);
-  const search = document.querySelector('.map-floating-filter-bar') || document.getElementById('search-box-wrapper');
-  if (search) {
-    new ResizeObserver(fitRibbon).observe(search);
-    search.addEventListener('transitionend', fitRibbon);
-  }
-  const column = document.querySelector('.desktop-left-column');
-  if (column) {
-    new MutationObserver(fitRibbon).observe(column, {attributes:true, attributeFilter:['class']});
-    column.addEventListener('transitionend', fitRibbon);
-  }
-  const rail = document.getElementById('apple-desktop-rail');
-  if (rail) rail.addEventListener('transitionend', fitRibbon);
-  // Wait for first-visit consent and onboarding instead of stacking introductory UI.
-  const autoTimer = setInterval(() => {
-    if (autoOpened) { clearInterval(autoTimer); return; }
-    const cookie = document.getElementById('cookie-consent');
-    const cookieVisible = cookie && cookie.getBoundingClientRect().height && getComputedStyle(cookie).display !== 'none' && getComputedStyle(cookie).visibility !== 'hidden';
-    if (document.hidden || cookieVisible || document.querySelector('dialog[open]') || typeof places === 'undefined' || !places.length) return;
-    let seen = true; try { seen = !!localStorage.getItem('inclusivehub_onboarding_v1'); } catch (e) {}
-    const query = new URLSearchParams(location.search);
-    if (!seen && !query.has('open') && !query.has('view') && !document.getElementById('inclusive-onboarding')) return;
-    fitRibbon(); open(); clearInterval(autoTimer);
-  }, 750);
-}
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setupMapPinHints);
-else setupMapPinHints();
-
     function loadStyle(href) {
       return new Promise((resolve) => {
         const link = document.createElement('link');
@@ -326,7 +233,7 @@ if (typeof window.renderCommunityProjectMarkers === 'function') {
     // Lightweight GPU pin sprites for individual and selected places.
     function registerCategoryPinImages() {
       const specs={cafe:'cafe',culture:'culture',medical:'medical',hotel:'hotel',shop:'shop',services:'services',transport:'transport',parking:'parking',park:'park',tourism:'tourism',barrier:'barrier',other:'other'};
-      const glyph=(c,g)=>{c.save();c.strokeStyle='#fff';c.fillStyle='#fff';c.lineWidth=2.15;c.lineCap='round';c.lineJoin='round';
+      const glyph=(c,g,color)=>{c.save();c.strokeStyle=color;c.fillStyle=color;c.lineWidth=2.15;c.lineCap='round';c.lineJoin='round';
         if(g==='cafe'){c.strokeRect(15,17,14,11);c.beginPath();c.arc(30,21.5,4,-Math.PI/2,Math.PI/2);c.stroke();c.beginPath();c.moveTo(14,31);c.lineTo(32,31);c.stroke()}
         else if(g==='medical'){c.fillRect(21,13,6,20);c.fillRect(14,20,20,6)}
         else if(g==='hotel'){c.strokeRect(14,21,21,9);c.beginPath();c.moveTo(14,16);c.lineTo(14,33);c.moveTo(35,20);c.lineTo(35,33);c.stroke();c.strokeRect(17,18,7,4)}
@@ -343,17 +250,17 @@ if (typeof window.renderCommunityProjectMarkers === 'function') {
           if(map.hasImage(id))return;
           const cv=document.createElement('canvas');cv.width=96;cv.height=116;
           const c=cv.getContext('2d');c.scale(2,2);
-          c.beginPath();c.moveTo(24,2);c.bezierCurveTo(11,2,3,11,3,23);
-          c.bezierCurveTo(3,36,14,45,24,56);c.bezierCurveTo(34,45,45,36,45,23);
-          c.bezierCurveTo(45,11,37,2,24,2);c.closePath();
-          c.shadowColor=selected?'rgba(2,132,199,.55)':'rgba(15,23,42,.22)';
-          c.shadowBlur=selected?7:3;c.shadowOffsetY=2;
-          const gradient=c.createLinearGradient(3,23,45,23);
-          // Orange place-pin design trial, matching the brand's location pin.
-          gradient.addColorStop(0,name==='parking'?'#00a3db':'#ff9a16');gradient.addColorStop(1,name==='parking'?'#0088bd':'#ff7500');
-          c.fillStyle=gradient;c.fill();c.shadowColor='transparent';
-          c.strokeStyle=selected?'#0284c7':'#fff';c.lineWidth=selected?2.5:1;c.stroke();
-          glyph(c,icon);
+          // Cached once per category: vivid fill and a high-contrast white glyph.
+          const color=({cafe:'#d96612',culture:'#7c3aed',medical:'#dc3545',hotel:'#5755cf',shop:'#c44983',services:'#2563b5',transport:'#087fa8',parking:'#0284c7',park:'#168257',tourism:'#087f8c',barrier:'#d04532',other:'#52667d'})[name];
+          c.beginPath();c.moveTo(24,3);c.bezierCurveTo(12,3,4,11,4,23);
+          c.bezierCurveTo(4,34,15,43,22,53);c.quadraticCurveTo(24,56,26,53);
+          c.bezierCurveTo(33,43,44,34,44,23);c.bezierCurveTo(44,11,36,3,24,3);c.closePath();
+          // Bake the soft category-colored halo into the cached sprite once.
+          c.shadowColor=color+'99';c.shadowBlur=6;c.shadowOffsetY=1;
+          c.fillStyle=color;c.fill();c.shadowColor='transparent';
+          c.strokeStyle=color;c.globalAlpha=.3;c.lineWidth=6;c.stroke();c.globalAlpha=1;
+          if(selected){c.strokeStyle='#0f172a';c.lineWidth=2;c.stroke();}
+          glyph(c,icon,'#fff');
           map.addImage(id,c.getImageData(0,0,cv.width,cv.height),{pixelRatio:2});
         });
       });
@@ -377,8 +284,9 @@ if (typeof window.renderCommunityProjectMarkers === 'function') {
         registerCategoryPinImages();
 
         const categoryPinImage=['match',['get','category'],'cafe','ih-category-pin-cafe','restaurant','ih-category-pin-cafe','museum','ih-category-pin-culture','cinema','ih-category-pin-culture','theatre','ih-category-pin-culture','entertainment','ih-category-pin-culture','kids_activity','ih-category-pin-culture','library','ih-category-pin-culture','school','ih-category-pin-culture','kindergarten','ih-category-pin-culture','pharmacy','ih-category-pin-medical','clinic','ih-category-pin-medical','dentist','ih-category-pin-medical','hospital','ih-category-pin-medical','hotel','ih-category-pin-hotel','shop','ih-category-pin-shop','mall','ih-category-pin-shop','beauty','ih-category-pin-shop','bank','ih-category-pin-services','exchange','ih-category-pin-services','notary','ih-category-pin-services','metro','ih-category-pin-transport','transport','ih-category-pin-transport','train_station','ih-category-pin-transport','parking','ih-category-pin-parking','park','ih-category-pin-park','tourism','ih-category-pin-tourism','barrier','ih-category-pin-barrier','ih-category-pin-other'];
-        const managedPinScale = (Number(window.siteConfig?.managed_ui?.design?.pin_size) || 34) / 34;
-        const pinSize=['interpolate',['linear'],['zoom'],8,.24*managedPinScale,12,.34*managedPinScale,14,.61*managedPinScale,17,.82*managedPinScale];
+        const volunteerPinSize=Number(window.siteConfig?.managed_ui?.design?.volunteer_pin_size);
+        // Match the volunteer marker's screen size at every zoom level.
+        const pinSize=(volunteerPinSize>=24&&volunteerPinSize<=56?volunteerPinSize:34)/48;
         // GPU-rendered category pins; the selected place uses its own small source.
         map.addLayer({
           id:'unclustered-point',type:'symbol',source:'places-src',
@@ -393,11 +301,11 @@ if (typeof window.renderCommunityProjectMarkers === 'function') {
           id:'selected-place-point',type:'symbol',source:'selected-place-src',
           layout:{'icon-image':['concat','ih-category-pin-selected-',
             ['match',['get','category'],'cafe','cafe','restaurant','cafe','museum','culture','cinema','culture','theatre','culture','entertainment','culture','kids_activity','culture','library','culture','school','culture','kindergarten','culture','pharmacy','medical','clinic','medical','dentist','medical','hospital','medical','hotel','hotel','shop','shop','mall','shop','beauty','shop','bank','services','exchange','services','notary','services','metro','transport','transport','transport','train_station','transport','parking','parking','park','park','tourism','tourism','barrier','barrier','other']],
-            'icon-size':['interpolate',['linear'],['zoom'],8,.30*managedPinScale,12,.40*managedPinScale,14,.74*managedPinScale,17,.99*managedPinScale],
+            'icon-size':pinSize,
             'icon-anchor':'bottom','icon-allow-overlap':true,'icon-ignore-placement':true}
         });
 
-        // Native Mapbox Click Handler (Instant 0ms Popup Display)
+        // Open desktop place details directly; keep the compact mobile preview.
         const handlePlacePinClick = (e) => {
           if (!e.features || !e.features[0]) return;
           const feature = e.features[0];
@@ -413,6 +321,11 @@ if (typeof window.renderCommunityProjectMarkers === 'function') {
 
           // Keep the selected map pin visible while the mobile preview sits above the dock.
           if (activePopup) activePopup.remove();
+          if (window.innerWidth > 768) {
+            selectPlaceFromMapPin(place.id);
+            openPlaceDetails(place.id);
+            return;
+          }
           if (window.innerWidth <= 768 && typeof showMobilePlacePreview === 'function') {
             showMobilePlacePreview(place);
             if (e.point.y > map.getCanvas().clientHeight - 270) {

@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__) . '/image-storage.php';
 // Included only after manager/bootstrap.php has checked the administrator session and CSRF token.
 if (empty($_SESSION['logged_in'])) { http_response_code(403); exit; }
 if ($_SERVER['REQUEST_METHOD']==='POST' && (empty($_SESSION['csrf_token']) || !hash_equals((string)$_SESSION['csrf_token'],(string)($_POST['csrf_token']??'')))) { http_response_code(403); exit('Invalid request token'); }
@@ -75,6 +76,10 @@ function mc_project_photo(array $upload, string $id): string {
         $saved = $extension === 'webp' ? imagewebp($canvas, $path, 80) : imagejpeg($canvas, $path, 82);
         imagedestroy($canvas);
         if (!$saved) throw new RuntimeException('Photo could not be saved.');
+        if (imv_image_storage_config()) {
+            try { return imv_store_public_image('uploads/project-photos/' . $id . '.' . $extension, (string)file_get_contents($path)); }
+            finally { @unlink($path); }
+        }
         return '/uploads/project-photos/' . $id . '.' . $extension;
     } finally {
         imagedestroy($source);
@@ -143,7 +148,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mc_action'])) {
             if(!$exists)throw new InvalidArgumentException('ჯერ მიუთითეთ არსებული ობიექტის ID.');
             MapsStore::edit(PLACE_REQUESTS_PATH,function(&$requests)use($id,$placeId){foreach($requests as&$request)if(($request['id']??'')===$id&&($request['created_by']??'')==='business_page'){
                 $mapping=['venue_photo'=>'place','evidence_wheelchair'=>'entrance','evidence_ramp'=>'entrance','evidence_seating'=>'interior','evidence_toilet'=>'restroom','evidence_parking'=>'parking'];
-                foreach(($request['attachments']??[])as$field=>$file){$base=preg_replace('/_[bc]$/','',$field);if(!isset($mapping[$base])||!empty($request['imported_photos'][$field]))continue;$filename=(string)($file['filename']??'');if(basename($filename)!==$filename||strpos($filename,$id.'_')!==0)throw new RuntimeException('ფოტოს ბმული არასწორია.');$path=dirname(__DIR__,2).'/business-request-uploads/'.$filename;$record=place_photo_save_upload(['tmp_name'=>$path,'name'=>$file['original_name']??$filename,'size'=>is_file($path)?filesize($path):0,'error'=>UPLOAD_ERR_OK],$placeId,$mapping[$base],'admin',true,true);$request['imported_photos'][$field]=$record['id'];}
+                foreach (($request['attachments'] ?? []) as $field => $file) {
+                    $base = preg_replace('/_[bc]$/', '', $field);
+                    if (!isset($mapping[$base]) || !empty($request['imported_photos'][$field])) continue;
+                    $filename = (string)($file['filename'] ?? '');
+                    if (basename($filename) !== $filename || strpos($filename, $id . '_') !== 0) throw new RuntimeException('ფოტოს ბმული არასწორია.');
+                    $directory = dirname(__DIR__, 2) . '/business-request-uploads';
+                    $path = $directory . '/' . $filename;
+                    $temporary = ($file['storage'] ?? '') === 'r2-private';
+                    if ($temporary) {
+                        if (!is_dir($directory) && !mkdir($directory, 0750, true)) throw new RuntimeException('Photo directory unavailable.');
+                        $bytes = imv_image_storage_request('GET', 'business/' . $filename, '', true);
+                        if (file_put_contents($path, $bytes, LOCK_EX) === false) throw new RuntimeException('Photo unavailable.');
+                    }
+                    try {
+                        $record = place_photo_save_upload(['tmp_name'=>$path, 'name'=>$file['original_name']??$filename, 'size'=>is_file($path)?filesize($path):0, 'error'=>UPLOAD_ERR_OK], $placeId, $mapping[$base], 'admin', true, true);
+                        $request['imported_photos'][$field] = $record['id'];
+                    } finally { if ($temporary) @unlink($path); }
+                }
                 $request['processed_place_id']=$placeId;return;
             }throw new RuntimeException('განაცხადი ვერ მოიძებნა.');});
         }

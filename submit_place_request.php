@@ -5,6 +5,7 @@ require_once __DIR__ . '/app/Support/SiteSettings.php';
 require_once __DIR__ . '/app/Support/FeatureGate.php';
 maps_require_feature('add_place');
 require_once __DIR__ . '/session_helper.php';
+require_once __DIR__ . '/image-storage.php';
 header("Content-Type: application/json; charset=UTF-8");
 header("Access-Control-Allow-Headers: Content-Type");
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_SERVER['HTTP_ORIGIN'])) {
@@ -65,6 +66,8 @@ foreach ($addresses as $addr) {
     $lng = floatval($addr['lng'] ?? 0);
     $features = $addr['features'] ?? [];
     $photo = trim($addr['photo'] ?? '');
+    try { $photo = imv_store_place_request_photo($photo, (string)($_SESSION['user_id'] ?? '')); }
+    catch (Throwable $error) { http_response_code(422); echo json_encode(['success'=>false,'error'=>'ფოტო ვერ აიტვირთა. გამოიყენეთ JPG, PNG ან WebP, მაქსიმუმ 5 MB.'],JSON_UNESCAPED_UNICODE); exit; }
 
     if (empty($titleGe) || empty($titleEn) || empty($addressGe) || empty($addressEn) || $lat === 0.0 || $lng === 0.0) {
         echo json_encode(["success" => false, "error" => "მისამართის ყველა ველი სავალდებულოა კოორდინატების ჩათვლით."]);

@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__) . '/image-storage.php';
 require_once __DIR__.'/../tourism-support.php';
 // Tourism details share the database with the ordinary places catalogue.
 const TOURISM_CATEGORIES = ['Cultural Monuments', 'Natural Wonders', 'Arts & Culture', 'Family Attractions', 'City Breaks', 'Health & Wellness'];
@@ -115,8 +116,13 @@ function tourism_save_catalogue($action, $form, $upload) {
                 $directory = __DIR__ . '/../uploads/tourism';
                 if (!is_dir($directory) && !mkdir($directory, 0755, true)) throw new RuntimeException('ფოტოს საქაღალდე ვერ შეიქმნა.');
                 $filename = bin2hex(random_bytes(16)) . '.' . $extensions[$mime];
-                if (!move_uploaded_file($upload['tmp_name'], $directory . '/' . $filename)) throw new RuntimeException('ფოტო ვერ აიტვირთა.');
-                $photos[] = ['url' => '/uploads/tourism/' . $filename, 'source' => 'Inclusive Map'];
+                if (imv_image_storage_config()) {
+                    $url=imv_store_public_image('uploads/tourism/'.$filename,(string)file_get_contents($upload['tmp_name']));
+                } else {
+                    if (!move_uploaded_file($upload['tmp_name'], $directory . '/' . $filename)) throw new RuntimeException('ფოტო ვერ აიტვირთა.');
+                    $url='/uploads/tourism/'.$filename;
+                }
+                $photos[] = ['url' => $url, 'source' => 'Inclusive Map'];
             }
             if (!$photos) throw new InvalidArgumentException('ადგილს მინიმუმ ერთი ფოტო სჭირდება.');
             $place = array_merge($old, [

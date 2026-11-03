@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/session_helper.php';
 require_once __DIR__ . '/app/Support/PlaceCorrections.php';
+require_once __DIR__ . '/image-storage.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');
@@ -52,7 +53,10 @@ try {
         $directory = __DIR__ . '/uploads/place-corrections';
         if (!is_dir($directory) && !mkdir($directory, 0755, true) && !is_dir($directory)) throw new RuntimeException('Photo storage unavailable');
         $photo = '/uploads/place-corrections/' . $id . '.' . $extension;
-        if (!move_uploaded_file($file['tmp_name'], __DIR__ . $photo)) throw new RuntimeException('Photo upload failed');
+        if (imv_image_storage_config(true)) {
+            $name = 'correction_' . $id . '.' . $extension;
+            $photo = imv_store_private_image($name, 'uploads/place-corrections/' . $id . '.' . $extension, (string)file_get_contents($file['tmp_name']), 'correction', $user);
+        } elseif (!move_uploaded_file($file['tmp_name'], __DIR__ . $photo)) throw new RuntimeException('Photo upload failed');
     }
     $q = $db->prepare('INSERT INTO place_corrections (id,place_id,place_title,reporter_user_id,category,description,photo_path) VALUES (?,?,?,?,?,?,?)');
     $q->execute([$id, $placeId, $title, $user, $category, $description, $photo]);

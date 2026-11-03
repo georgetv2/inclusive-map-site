@@ -2,6 +2,7 @@
 require_once __DIR__ . '/db_bridge.php';
 require_once __DIR__ . '/manager/db_bridge.php';
 require_once __DIR__ . '/app/Support/FeatureGate.php';
+require_once __DIR__ . '/image-storage.php';
 maps_require_feature('scanner');
 header("Content-Type: application/json");
 header("Access-Control-Allow-Headers: Content-Type");
@@ -61,7 +62,11 @@ $photoData = base64_decode(preg_replace('#^data:image/\w+;base64,#i', '', $photo
 $filename = 'scan_' . time() . '_' . rand(1000, 9999) . '.jpg';
 $photoPath = $uploadsDir . '/' . $filename;
 
-if (!file_put_contents($photoPath, $photoData, LOCK_EX)) {
+$scanPhotoUrl = 'uploads/' . $filename;
+if (imv_image_storage_config(true)) {
+    try { $scanPhotoUrl = imv_store_private_image($filename, 'uploads/scans/' . $filename, (string)$photoData, 'scan', (string)($_SESSION['user_id'] ?? '')); }
+    catch (Throwable $error) { http_response_code(503); echo json_encode(['success'=>false,'error'=>'Photo storage unavailable']); exit; }
+} elseif (!file_put_contents($photoPath, $photoData, LOCK_EX)) {
     echo json_encode(["success" => false, "error" => "Failed to save photo file"]);
     exit;
 }
@@ -76,7 +81,7 @@ if (MapsStore::supports($scansFile)) {
 $newScan = [
     "id" => uniqid(),
     "timestamp" => time(),
-    "photo" => 'uploads/' . $filename,
+    "photo" => $scanPhotoUrl,
     "ai_title" => $aiTitle,
     "ai_category" => $aiCategory,
     "ai_status" => $aiStatus,

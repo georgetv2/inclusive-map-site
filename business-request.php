@@ -77,6 +77,16 @@ foreach ($uploads as $field => $upload) {
     @chmod($path, 0640);
     $savedPaths[] = $path;
     $attachments[$field] = ['filename' => $filename, 'original_name' => substr(basename((string)$upload['file']['name']), 0, 180)];
+    if (imv_image_storage_config(true)) {
+        try {
+            imv_image_storage_request('PUT', 'business/' . $filename, (string)file_get_contents($path), true);
+            $attachments[$field]['storage'] = 'r2-private';
+            @unlink($path);
+        } catch (Throwable $error) {
+            foreach ($savedPaths as $saved) @unlink($saved);
+            business_error('ფოტოების შენახვა დროებით ვერ მოხერხდა. სცადეთ ხელახლა.', 503);
+        }
+    }
 }
 $request = [
     'id' => $id, 'request_kind' => $kind, 'place_id' => $kind === 'add' ? null : $placeId,
