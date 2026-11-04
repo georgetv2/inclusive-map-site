@@ -168,8 +168,14 @@ function syncPlaceDetailsDesktopLayout() {
   const drawerOpen = drawer && !drawer.classList.contains('drawer-closed');
   const left = window.innerWidth >= 1250 && drawerOpen ? drawer.getBoundingClientRect().right : railRight;
   const width = Math.min(440, window.innerWidth - left);
-  document.body.style.setProperty('--place-details-left', `${Math.round(left)}px`);
-  document.body.style.setProperty('--place-details-width', `${Math.round(width)}px`);
+  const leftValue = `${Math.round(left)}px`;
+  const widthValue = `${Math.round(width)}px`;
+  if (document.body.style.getPropertyValue('--place-details-left') !== leftValue) {
+    document.body.style.setProperty('--place-details-left', leftValue);
+  }
+  if (document.body.style.getPropertyValue('--place-details-width') !== widthValue) {
+    document.body.style.setProperty('--place-details-width', widthValue);
+  }
   document.querySelector('#place-details-overlay .place-details-panel')?.classList.toggle('compact', width < 600);
 }
 

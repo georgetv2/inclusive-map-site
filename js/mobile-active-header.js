@@ -511,12 +511,17 @@ function init(){
     }
    });
   });
-  var dockObserver=new MutationObserver(function(){requestAnimationFrame(function(){syncDockPill()})});
+  var dockPillFrame=null;
+  function scheduleDockPill(){
+   if(dockPillFrame!==null)return;
+   dockPillFrame=requestAnimationFrame(function(){dockPillFrame=null;syncDockPill()});
+  }
+  var dockObserver=new MutationObserver(scheduleDockPill);
   ['mobile-missions-modal','auth-modal','cabinet-modal','chat-list-modal','chat-modal','scanner-menu-overlay','scanner-modal','barrier-report-modal','voice-describer-modal','drawer-view-saved','drawer-view-companion','drawer-view-navigator'].forEach(function(id){
    var el=document.getElementById(id);
    if(el)dockObserver.observe(el,{attributes:true,attributeFilter:['class','style']});
   });
-  addEventListener('resize',function(){requestAnimationFrame(function(){syncDockPill()})},{passive:true});
+  addEventListener('resize',scheduleDockPill,{passive:true});
   requestAnimationFrame(function(){syncDockPill()});
   setTimeout(function(){syncDockPill()},500);
  }
