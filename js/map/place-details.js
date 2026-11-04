@@ -4,7 +4,7 @@ let placeDetailsPreviousMapCamera = null;
 let placeDetailsLayoutObserver = null;
 let placeDetailsPhotos = [];
 async function openPlaceCorrection(placeId, button) {
-  const form = button.nextElementSibling;
+  const form = button.closest('.place-details-summary')?.querySelector('.place-correction-form');
   if (!form || !form.matches('.place-correction-form')) return;
   form.hidden = !form.hidden;
   if (form.hidden) return;
@@ -43,7 +43,7 @@ async function submitPlaceCorrection(event, placeId) {
     const response = await fetch('/place-corrections.php', {method:'POST', credentials:'same-origin', body});
     const data = await response.json();
     if (!response.ok || !data.success) throw Error(data.error || 'server');
-    const trigger = form.previousElementSibling;
+    const trigger = form.closest('.place-details-summary')?.querySelector('.place-correction-trigger');
     trigger.textContent = en ? '✓ Report sent' : '✓ შეტყობინება გაგზავნილია';
     trigger.disabled = true;
     const success = document.createElement('p');
