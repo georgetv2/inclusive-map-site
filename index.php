@@ -174,7 +174,7 @@ require_once __DIR__.'/app/Support/ManagedContent.php';
   </script>
   <meta charset="UTF-8">
   <base href="/">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <title><?= htmlspecialchars((string)$pageTitle, ENT_QUOTES) ?></title>
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261014">
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=20261014">

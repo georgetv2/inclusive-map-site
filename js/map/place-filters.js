@@ -12,6 +12,9 @@
       const hasActiveFeatures = activeFeatures.length > 0;
       const hasActiveCategory = activeCategory !== 'all';
       const isFiltered = hasActiveFeatures || hasActiveCategory || !!activeCity;
+      document.querySelectorAll('.feature-filter-btn[data-feature],.map-filter-chip.feature-chip').forEach(chip => {
+        chip.setAttribute('aria-pressed', String(activeFeatures.includes(chip.getAttribute('data-feature'))));
+      });
       
       const totalFiltersCount = activeFeatures.length + (hasActiveCategory ? 1 : 0) + (activeCity ? 1 : 0);
       

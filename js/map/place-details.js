@@ -294,8 +294,8 @@ async function loadPlacePhotos(placeId) {
       const firstPhoto = photos.find(photo => photo.is_cover) || photos.find(photo => photo.category === 'place') || photos[0];
       const heroIndex = Math.max(0, photos.indexOf(firstPhoto));
       hero.dataset.photoIndex = String(heroIndex);
-      hero.hidden = !firstPhoto && !unavailable;
-      if (unavailable) hero.innerHTML = `<div class="place-details-photo-placeholder" role="status"><span class="material-symbols-rounded" aria-hidden="true">image</span><span>${unavailableText}</span></div>`;
+      hero.hidden = false;
+      if (!firstPhoto) hero.innerHTML = `<div class="place-details-photo-placeholder" role="status"><span class="material-symbols-rounded" aria-hidden="true">image</span><span>${unavailable ? unavailableText : (isEn ? 'No photos yet' : 'ფოტოები ჯერ არ არის')}</span></div>`;
       if (firstPhoto) hero.innerHTML = `<button type="button" class="place-details-hero-open" onclick="openPlacePhotoLightbox(${heroIndex})" aria-label="${isEn ? 'Enlarge photo' : 'ფოტოს გადიდება'}"><img src="${firstPhoto.thumb}" alt="" loading="lazy" decoding="async"></button>
         ${photos.length > 1 ? `<button type="button" class="place-details-hero-nav place-details-hero-prev" onclick="stepPlaceHeroPhoto(-1)" aria-label="${isEn ? 'Previous photo' : 'წინა ფოტო'}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6 9 12l6 6"/></svg></button>
         <button type="button" class="place-details-hero-nav place-details-hero-next" onclick="stepPlaceHeroPhoto(1)" aria-label="${isEn ? 'Next photo' : 'შემდეგი ფოტო'}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
@@ -321,7 +321,11 @@ async function loadPlacePhotos(placeId) {
         </button>`).join('')}</div>` : `<div class="place-details-photo-placeholder"><span class="material-symbols-rounded" aria-hidden="true">image</span><span>${isEn ? 'No photo of this space yet' : 'ამ სივრცის ფოტო ჯერ არ არის'}</span></div>`;
     });
   } catch (_) {
-    if (gallery.isConnected && gallery.dataset.placeId === String(placeId)) gallery.textContent = isEn ? 'Photos are unavailable' : 'ფოტოები ვერ ჩაიტვირთა';
+    if (gallery.isConnected && gallery.dataset.placeId === String(placeId)) {
+      gallery.textContent = isEn ? 'Photos are unavailable' : 'ფოტოები ვერ ჩაიტვირთა';
+      const status = document.querySelector('#place-details-hero [role="status"]');
+      if (status) status.textContent = gallery.textContent;
+    }
   }
 }
 
@@ -476,7 +480,10 @@ function openPlaceDetails(placeId) {
     });
   }
 
-  placeDetailsPreviousFocus = document.activeElement;
+  placeDetailsPreviousFocus = document.activeElement !== document.body ? document.activeElement
+    : document.querySelector(`#place-card-${id} .place-title-open`);
+  const initialCover = (typeof placeCardCovers !== 'undefined' && placeCardCovers[id]) ||
+    (typeof venuePhotoUrl === 'function' ? venuePhotoUrl(place) : '');
   overlay.innerHTML = `
     <section class="place-details-panel" role="dialog" aria-modal="${window.innerWidth <= 768}" aria-label="${title}">
       <div class="place-details-top">
@@ -487,7 +494,9 @@ function openPlaceDetails(placeId) {
       </div>
       <div class="place-details-layout">
         <aside class="place-details-summary">
-          <div id="place-details-hero" class="place-details-hero" hidden></div>
+          <div id="place-details-hero" class="place-details-hero">${initialCover
+            ? `<img src="${escapePlaceDetail(initialCover)}" alt="" width="480" height="270" decoding="async">`
+            : `<div class="place-details-photo-placeholder" role="status">${isEn ? 'Loading photo…' : 'იტვირთება ფოტო…'}</div>`}</div>
           <div class="place-details-heading">
             <span class="place-details-eyebrow">${isEn ? 'Place details' : 'ობიექტის დეტალები'}</span>
             <h2>${title}</h2>

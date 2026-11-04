@@ -19,6 +19,11 @@ function handleNavigatorViewOpen(extraData) {
   const isEn = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
   
   if (extraData) {
+    if (window.innerWidth <= 768) {
+      document.getElementById('drawer-view-saved')?.classList.remove('mobile-dock-window-open');
+      document.getElementById('drawer-view-companion')?.classList.remove('mobile-dock-window-open');
+      document.getElementById('drawer-view-navigator')?.classList.add('mobile-dock-window-open', 'active');
+    }
     // If extraData is a place object or place ID
     let place = extraData;
     if (typeof extraData === 'number' || typeof extraData === 'string') {
@@ -74,6 +79,14 @@ function useCurrentGpsAsOrigin(autoCalculate = false) {
   const isEn = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
   const inp = document.getElementById('nav-input-origin');
   if (inp) inp.value = isEn ? 'Locating GPS...' : 'GPS მდებარეობის დადგენა...';
+  const unavailable = () => {
+    if (revision !== navigatorGpsRevision || window.navState.origin !== previousOrigin) return;
+    if (inp) inp.value = previousOrigin ? previousOrigin.name : '';
+    if (typeof showToast === 'function') showToast(isEn
+      ? 'Location is unavailable. Choose a starting point.'
+      : 'მდებარეობა მიუწვდომელია. აირჩიეთ საწყისი წერტილი.', 'info');
+    if (!previousOrigin && inp) inp.focus();
+  };
 
   if (navigator.geolocation) {
     navigator.geolocation.getCurrentPosition(
@@ -90,21 +103,10 @@ function useCurrentGpsAsOrigin(autoCalculate = false) {
           triggerNavigatorRouteCalculation();
         }
       },
-      (err) => {
-        if (revision !== navigatorGpsRevision || window.navState.origin !== previousOrigin) return;
-        if (typeof map !== 'undefined' && map && map.getCenter) {
-          const c = map.getCenter();
-          window.navState.origin = {
-            name: isEn ? 'Map Center' : 'რუკის ცენტრი',
-            lat: c.lat, lng: c.lng
-          };
-          if (inp) inp.value = window.navState.origin.name;
-          if (autoCalculate && window.navState.destination) triggerNavigatorRouteCalculation();
-        }
-      },
+      unavailable,
       { enableHighAccuracy: true, timeout: 8000 }
     );
-  }
+  } else unavailable();
 }
 window.useCurrentGpsAsOrigin = useCurrentGpsAsOrigin;
 

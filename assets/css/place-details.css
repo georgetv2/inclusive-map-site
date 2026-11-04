@@ -30,7 +30,8 @@
 .place-details-scroll { overflow-y: auto; flex: 1; padding: 22px 24px; }
 .place-details-layout { display: grid; grid-template-columns: minmax(250px, 42%) minmax(0, 1fr); flex: 1; min-height: 0; }
 .place-details-summary { min-width: 0; padding: 22px; border-right: 1px solid #e7ebf0; overflow-y: auto; }
-.place-details-hero { position: relative; margin-bottom: 20px; overflow: hidden; border-radius: 8px; background: #eef2f5; }
+.place-details-hero { position: relative; aspect-ratio: 16 / 9; margin-bottom: 20px; overflow: hidden; border-radius: 8px; background: #eef2f5; }
+.place-details-hero > .place-details-photo-placeholder { position: absolute; inset: 0; height: 100%; min-height: 0; box-sizing: border-box; }
 .place-details-hero[hidden] { display: none; }
 .place-details-hero img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
 .place-details-hero-open { display: block; width: 100%; padding: 0; border: 0; background: transparent; cursor: zoom-in; }

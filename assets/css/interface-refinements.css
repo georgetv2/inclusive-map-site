@@ -116,4 +116,10 @@ body.dark-theme{--imv-ink:#d8e9ef;--imv-muted:#b6c6d0;--imv-line:#3b4d5d;--imv-s
 }
 
 /* Reserve the vertical scrollbar track before content grows or disclosures open. */
+/* Closed panels must leave both the keyboard order and the accessibility tree. */
+#filters-dropdown:not(.active), #ai-chat-panel:not(.active),
+#dock-modal-about:not(.active), #dock-modal-faq:not(.active), #dock-modal-contact:not(.active) { visibility: hidden !important; }
+.place-title-open { display: inline; padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
+.place-title-open:hover, .place-title-open:active { background: transparent; color: inherit; transform: none !important; translate: none !important; scale: none !important; }
+.place-title-open:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 :where(.drawer-view-scroll,.places-list,.place-details-layout,.tm-integrated-results,.tm-integrated-detail,.tm-journey,.drawer-chat-messages-body,.chat-messages,.scanner-body,#public-person-content,#drawer-view-auth,#filters-dropdown){scrollbar-gutter:stable}

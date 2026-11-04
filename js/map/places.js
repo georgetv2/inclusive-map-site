@@ -665,7 +665,7 @@
         >
           ${placeCardCoverHtml(place.id)}
           <div class="place-header">
-            <h3 class="place-title">${title}</h3>
+            <h3 class="place-title"><button type="button" class="place-title-open" onclick="event.stopPropagation(); openPlaceDetails(${place.id})">${title}</button></h3>
             <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
               <span class="place-tag" style="background-color: ${config.color}10; color: ${config.color}; border: none;">
                 ${cleanCatLabel}
