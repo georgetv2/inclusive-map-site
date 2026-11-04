@@ -125,7 +125,7 @@
             #drawer-view-navigator .imv-terrain-limit{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
             #drawer-view-navigator .imv-terrain-limit select{font:inherit;color:inherit;background:var(--card-bg,#fff);border:1px solid var(--border,#e2e8f0);border-radius:8px;padding:6px}
             #drawer-view-navigator .imv-transit-choices button[data-nav-transport][aria-pressed=true],
-            #drawer-view-navigator .imv-transit-choices button[data-terrain-preference][aria-pressed=true]{background:#eef0f2;border-color:#9ca3af;color:#292928;font-weight:500}
+            #drawer-view-navigator .imv-transit-choices button[data-terrain-preference][aria-pressed=true]{background:#eef0f2;border-color:transparent;color:#292928;font-weight:500}
             #drawer-view-navigator .imv-transit-choices button[data-nav-transport]:not(:disabled):hover,
             #drawer-view-navigator .imv-transit-choices button[data-terrain-preference]:hover{background:#f3f4f5}
             #drawer-view-navigator .imv-transit-choices button[data-nav-transport][aria-pressed=true]:hover,
@@ -133,10 +133,11 @@
             #drawer-view-navigator .imv-transit-choices button[data-nav-transport]:focus-visible,
             #drawer-view-navigator .imv-transit-choices button[data-terrain-preference]:focus-visible{outline:2px solid currentColor;outline-offset:2px}
             body.dark-theme #drawer-view-navigator .imv-transit-choices button[data-nav-transport][aria-pressed=true],
-            body.dark-theme #drawer-view-navigator .imv-transit-choices button[data-terrain-preference][aria-pressed=true]{background:#374151;border-color:#9ca3af;color:#f3f4f6}
+            body.dark-theme #drawer-view-navigator .imv-transit-choices button[data-terrain-preference][aria-pressed=true]{background:#374151;border-color:transparent;color:#f3f4f6}
             body.dark-theme #drawer-view-navigator .imv-transit-choices button[data-nav-transport]:not(:disabled):hover,
             body.dark-theme #drawer-view-navigator .imv-transit-choices button[data-terrain-preference]:hover{background:#374151}
-            #drawer-view-navigator .imv-transit-choices button[data-terrain-preference]{flex-direction:column;align-items:flex-start;flex:1}
+            #drawer-view-navigator .imv-transit-choices button[data-terrain-preference]{flex-direction:column;align-items:center;justify-content:center;text-align:center;flex:1}
+            #drawer-view-navigator [data-terrain-choice-detail]:empty{display:none!important}
             #drawer-view-navigator .imv-terrain-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
             #drawer-view-navigator .imv-terrain-stats strong{display:block;color:var(--text,#334155);font-size:16px}
             #drawer-view-navigator .imv-terrain-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:11px}
