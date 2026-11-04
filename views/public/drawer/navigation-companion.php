@@ -31,6 +31,7 @@
             </div>
           </section>
           <style>
+            #drawer-view-navigator.drawer-view .drawer-nav-mode-btn{min-height:56px;box-sizing:border-box;justify-content:center;align-items:center}
             #drawer-view-navigator.drawer-view .imv-transit-options > .imv-transit-choices{grid-template-columns:repeat(3,minmax(0,1fr))}
             #drawer-view-navigator.drawer-view .imv-transit-choices button[data-nav-transport],
             #drawer-view-navigator.drawer-view .imv-transit-choices button[data-terrain-preference]{min-height:44px;box-sizing:border-box;padding:4px 6px;font-size:12px;line-height:1.4;justify-content:center;text-align:center;white-space:normal;border-radius:10px}
