@@ -87,7 +87,7 @@ body.dark-theme .imv-map-area-actions button,body.dark-theme .imv-location-statu
 
 /* Shared action hierarchy. Use imv-btn + a semantic variant for new controls. */
 html body :is(.imv-btn,.apple-auth-submit-btn,.scanner-btn-primary,.drawer-btn-primary,.drawer-primary-btn,.drawer-primary-button,.drawer-btn-secondary,.scanner-btn-secondary,.btn-action-secondary,.drawer-btn-danger){
-  min-height:var(--imv-control-height);padding:10px 14px;border-radius:var(--imv-control-radius)!important;
+  min-height:44px;box-sizing:border-box;padding:10px 14px;border-radius:var(--imv-control-radius)!important;
   font-family:var(--font-firago),sans-serif;font-size:var(--imv-type-body)!important;font-weight:500!important;line-height:1.4;
   box-sizing:border-box;box-shadow:none;cursor:pointer;
 }

@@ -31,6 +31,9 @@
             </div>
           </section>
           <style>
+            #drawer-view-navigator.drawer-view .imv-transit-options > .imv-transit-choices{grid-template-columns:repeat(3,minmax(0,1fr))}
+            #drawer-view-navigator.drawer-view .imv-transit-choices button[data-nav-transport],
+            #drawer-view-navigator.drawer-view .imv-transit-choices button[data-terrain-preference]{min-height:44px;box-sizing:border-box;padding:4px 6px;font-size:12px;line-height:1.4;justify-content:center;text-align:center;white-space:normal;border-radius:10px}
             #drawer-view-navigator .imv-transit-options{margin:0 0 16px;padding:12px;border:1px solid var(--border,#e2e8f0);border-radius:16px;background:var(--card-bg,#fff)}
             #drawer-view-navigator .imv-transit-choices{display:flex;flex-wrap:wrap;gap:6px}
             #drawer-view-navigator .imv-transit-choices button,#drawer-view-navigator .imv-transit-choice{font:inherit;font-size:12px;cursor:pointer;border:1px solid var(--border,#e2e8f0);border-radius:10px;padding:9px;background:var(--card-bg,#fff);color:var(--text,#334155);display:inline-flex;align-items:center;gap:4px}
