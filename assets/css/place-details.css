@@ -424,8 +424,13 @@ body.dark-theme #place-details-overlay .place-details-access-grid .place-access-
 body.dark-theme #place-details-overlay .place-details-access-grid .place-access-feature[data-access-state="yes"]{background:#193c32;color:#8ed8b5}
 body.dark-theme #place-details-overlay .place-details-access-grid .place-access-feature[data-access-state="no"]{background:#422c31;color:#e7a6a6}
 /* The fifth accessibility tile spans both columns and opens the sensory check. */
-#place-details-overlay .place-details-access-grid>.sensory-access-tile{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 19px;align-items:center;gap:8px;box-sizing:border-box;width:100%;min-height:44px;margin:0;padding:10px;border:0;border-radius:9px;background:#f1f3f6;color:var(--heading,#263749);font:400 11px/1.45 var(--font-firago),sans-serif;text-align:left;cursor:pointer}
+#place-details-overlay .place-details-access-grid>.sensory-access-tile{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;box-sizing:border-box;width:100%;min-height:44px;margin:0;padding:10px;border:0;border-radius:9px;background:#f1f3f6;color:var(--heading,#263749);font:400 11px/1.45 var(--font-firago),sans-serif;text-align:left;cursor:default}
 #place-details-overlay .sensory-access-tile .sensory-strip-title{flex:0 0 auto;white-space:nowrap}
+#place-details-overlay .sensory-access-tile{padding-block:3px!important}
+#place-details-overlay .sensory-access-action{display:flex;align-items:center;gap:2px;white-space:nowrap}
+#place-details-overlay .sensory-access-mic{display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:9px;background:transparent;color:inherit;cursor:pointer}
+#place-details-overlay .sensory-access-mic:hover{background:rgba(127,127,127,.1)}
+#place-details-overlay .sensory-access-mic:focus-visible{outline:2px solid currentColor;outline-offset:1px}
 #place-details-overlay .sensory-access-tile:focus-visible{outline:2px solid var(--primary,#0284c7);outline-offset:2px}
 body.dark-theme #place-details-overlay .place-details-access-grid>.sensory-access-tile{background:#34404e;color:#e6edf5}
 /* Report sits beside Edit; retain its muted color and underline only on hover. */
