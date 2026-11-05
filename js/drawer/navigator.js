@@ -1189,6 +1189,7 @@ function renderNavHistoryAndSavedLists() {
   const isEn = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
   const container = document.getElementById('drawer-nav-history-wrapper');
   if (!container) return;
+  const recentHistoryOpen = container.querySelector('.drawer-nav-recent-history')?.open || false;
 
   let html = '';
 
@@ -1278,10 +1279,11 @@ function renderNavHistoryAndSavedLists() {
 
   if (recentRoutes.length > 0) {
     html += `
-      <div class="drawer-nav-section-title" style="margin-top: ${savedRoutes.length > 0 ? '10px' : '0'};">
-        <span class="material-symbols-rounded" style="font-size: 16px; color: #64748b;">history</span>
+      <details class="drawer-nav-recent-history" ${recentHistoryOpen ? 'open' : ''}>
+      <summary class="drawer-nav-section-title" style="margin-top: ${savedRoutes.length > 0 ? '10px' : '0'};">
+        <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 16px; color: #64748b;">history</span>
         <span>${isEn ? 'Recent Searches' : 'ბოლოს მოძებნილი'}</span>
-      </div>
+      </summary>
       <div class="drawer-nav-history-list">
         ${recentRoutes.map((r, idx) => `
           <div class="drawer-nav-history-item" onclick="loadNavigatorPresetRoute(${idx}, 'recent')">
@@ -1291,6 +1293,7 @@ function renderNavHistoryAndSavedLists() {
           </div>
         `).join('')}
       </div>
+      </details>
     `;
   }
 
