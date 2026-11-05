@@ -1,13 +1,13 @@
 window.userRequests = window.userRequests || [];
 // Cache only the rows in each loaded page or map viewport.
 window.incrementalFeedCache = new Map();
-window.loadIncrementalFeed = async function(endpoint, params, scope) {
+window.loadIncrementalFeed = async function(endpoint, params, scope, signal) {
   const identity = typeof currentUser !== 'undefined' && currentUser ? String(currentUser.id) : '';
   const key = endpoint + ':' + scope + ':' + identity;
   let state = window.incrementalFeedCache.get(key);
   if (!state) { state = {rows:new Map(),token:''}; window.incrementalFeedCache.set(key,state); }
   const query = new URLSearchParams(params); if(state.token) query.set('since',state.token);
-  const response = await fetch(endpoint+'?'+query, {credentials:'same-origin',cache:'no-store'});
+  const response = await fetch(endpoint+'?'+query, {credentials:'same-origin',cache:'no-store',signal});
   const data = await response.json(); if(!response.ok||!data.success) throw new Error(data.error||'Could not load data');
   const changed = data.reset || data.items.length>0 || data.removed.length>0 || JSON.stringify(state.order)!==JSON.stringify(data.order);
   if(data.reset) state.rows.clear(); for(const id of data.removed)state.rows.delete(String(id));
@@ -146,6 +146,8 @@ function confirmCompleteRequest(requestId) {
 }
 
 let notificationPollerInterval = null;
+let notificationPollAbort = null;
+let notificationPollingUser = '';
 const confirmedChatReads = new Map();
 
 function chatReadKey(requestId) {
@@ -244,32 +246,57 @@ function updateDockChatBadge(count) {
 function startNotificationPolling() {
   if (typeof startLegacyMissionNotificationPolling === 'function') startLegacyMissionNotificationPolling();
   if (notificationPollerInterval) clearInterval(notificationPollerInterval);
-  
+  notificationPollAbort?.abort();
+  notificationPollAbort = null;
+  window.notificationFeedBusy = false;
+  const identity = String(currentUser?.id || '');
+  if (identity !== notificationPollingUser) {
+    notificationPollingUser = identity;
+    window.userRequests = [];
+    window.latestChatRequests = [];
+    window.latestOutingGroupChats = [];
+    window.latestFriendChats = [];
+    window.friendChatUnreadCount = 0;
+    window._hasPolledOnce = false;
+    updateDockChatBadge(0);
+  }
+
   async function poll() {
     if (document.visibilityState === 'hidden') return;
-    if (!currentUser || !currentUser.id) {
-      updateDockChatBadge(false);
+    if (!currentUser?.id) {
+      window.friendChatUnreadCount = 0;
+      updateDockChatBadge(0);
       updateCabinetBadge(false);
       return;
     }
-
     if (window.notificationFeedBusy) return;
+    const owner = String(currentUser.id);
+    const controller = new AbortController();
+    notificationPollAbort = controller;
     window.notificationFeedBusy = true;
-    // 1. Fetch latest requests first
+    const timeout = setTimeout(() => controller.abort(), 12000);
     try {
-      const results=await Promise.allSettled([
-        window.loadIncrementalFeed('/get_requests.php', {feed:'mine',limit:10000}, 'notification-mine'),
-        fetch('/chat.php?group_list=1',{cache:'no-store'}).then(response=>response.json()),
-        fetch('/chat.php?friend_list=1',{cache:'no-store'}).then(response=>response.json())
+      const results = await Promise.allSettled([
+        window.loadIncrementalFeed('/get_requests.php', {feed:'mine',limit:10000}, 'notification-mine', controller.signal),
+        fetch('/chat.php?group_list=1', {cache:'no-store',signal:controller.signal}).then(response => {if(!response.ok)throw Error('groups');return response.json();}),
+        fetch('/chat.php?friend_list=1', {cache:'no-store',signal:controller.signal}).then(response => {if(!response.ok)throw Error('friends');return response.json();}),
+        window.loadIncrementalFeed('/get_requests.php', {feed:'chat',limit:10000}, 'notification-chat', controller.signal)
       ]);
-      const feed=results[0].status==='fulfilled'?results[0].value:{rows:window.userRequests||[]};
-      const groupData=results[1].status==='fulfilled'?results[1].value:{success:false};
-      const groups=groupData.success?groupData.chats:(window.latestOutingGroupChats||[]),groupRequests=new Set(groups.map(chat=>String(chat.group_request_id)));
-      const friendData=results[2].status==='fulfilled'?results[2].value:{success:false};
-      if(friendData.success)window.friendChatUnreadCount=(friendData.chats||[]).filter(isChatUnread).length;
-      window.latestOutingGroupChats=groups;
-      const reqData = {success:true,requests:feed.rows};
-      updateChatUnreadFromRequests([...feed.rows.filter(chat=>!groupRequests.has(String(chat.id))),...groups]);
+      if (controller.signal.aborted || String(currentUser?.id) !== owner) return;
+      const feed = results[0].status === 'fulfilled' ? results[0].value : {rows:window.userRequests || []};
+      const groupData = results[1].status === 'fulfilled' ? results[1].value : {success:false};
+      const groups = groupData.success ? groupData.chats : (window.latestOutingGroupChats || []);
+      const groupRequests = new Set(groups.map(chat => String(chat.group_request_id)));
+      const friendData = results[2].status === 'fulfilled' ? results[2].value : {success:false};
+      const friends = friendData.success ? friendData.chats : (window.latestFriendChats || []);
+      window.latestOutingGroupChats = groups;
+      window.latestFriendChats = friends;
+      window.friendChatUnreadCount = friends.filter(isChatUnread).length;
+      const chatFeed = results[3].status === 'fulfilled' ? results[3].value : {rows:window.latestChatRequests || feed.rows};
+      const requests = [...chatFeed.rows.filter(chat => !groupRequests.has(String(chat.id)) && !String(chat.id).startsWith('friend:')), ...groups, ...friends];
+      updateChatUnreadFromRequests(requests);
+      window.dispatchEvent(new CustomEvent('imv:chat-feed', {detail:{owner, requests, hasMore:!!chatFeed.has_more}}));
+      const reqData = {success:results[0].status === 'fulfilled', requests:feed.rows};
       if (reqData.success && Array.isArray(reqData.requests)) {
         const prevRequests = window.userRequests || [];
         window.userRequests = reqData.requests;
@@ -304,43 +331,27 @@ function startNotificationPolling() {
         }
         window._hasPolledOnce = true;
       }
-    } catch (e) {
-      console.error("Cabinet notification poll error:", e);
+    } catch (error) {
+      if (!controller.signal.aborted) console.error('Notification poll failed:', error);
+    } finally {
+      clearTimeout(timeout);
+      if (notificationPollAbort === controller) {
+        notificationPollAbort = null;
+        window.notificationFeedBusy = false;
+      }
     }
-
-    // 2. Poll unread chat messages with latest window.userRequests
-    try {
-      const lastTimestamps = {};
-      if (Array.isArray(window.userRequests)) {
-        [...window.userRequests,...(window.latestOutingGroupChats||[])].forEach(req => {
-          if (req.status === 'accepted' || req.status === 'offered') {
-            const lastRead = parseInt(localStorage.getItem('chat_last_read_' + req.id) || '0', 10);
-            lastTimestamps[req.id] = lastRead;
-          }
-        });
-      }
-
-      const chatRes = await fetch('chat_unread.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ last_timestamps: lastTimestamps })
-      });
-      const chatData = await chatRes.json();
-      if (chatData.success) {
-        const newMsgs = Array.isArray(chatData.new_messages) ? chatData.new_messages : [];
-        const hasUnreadChat = newMsgs.length > 0;
-        updateChatUnreadFromRequests(window.latestChatRequests);
-
-
-      }
-    } catch (e) {
-      console.error("Chat unread poll error:", e);
-    } finally { window.notificationFeedBusy = false; }
   }
-
+  window.refreshChatNotifications = poll;
   poll();
   notificationPollerInterval = setInterval(poll, 3000);
 }
+
+// Browsers pause background timers. Catch up as soon as the page becomes usable.
+window.addEventListener('focus', () => window.refreshChatNotifications?.());
+window.addEventListener('online', () => window.refreshChatNotifications?.());
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) window.refreshChatNotifications?.();
+});
 
 
 window.toggleDisabilitySubFields = function() {

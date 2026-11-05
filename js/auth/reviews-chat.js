@@ -369,6 +369,7 @@ function imvRenderChatList(state) {
     if (chat.is_admin_chat) {
       const template = document.createElement('template');
       template.innerHTML = acCard({...chat, last_read_message_id: chat.last_read_message_id}, state.drawer);
+      template.content.firstElementChild.dataset.chatId = String(chat.id);
       container.append(template.content);
       continue;
     }
@@ -377,6 +378,7 @@ function imvRenderChatList(state) {
     const avatar = mine ? chat.volunteer_avatar : chat.user_avatar;
     const row = document.createElement('button');
     row.type = 'button';
+    row.dataset.chatId = String(chat.id);
     row.className = 'imv-chat-row' + (chat.conversation_unread ? ' unread' : '');
     row.setAttribute('aria-label', name + (chat.conversation_unread ? ' · ' + acText('წაუკითხავი', 'Unread') : ''));
     row.innerHTML = '<span class="imv-chat-avatar"></span><span class="imv-chat-copy"><span class="imv-chat-row-top"><strong></strong><time></time></span><span class="imv-chat-preview"></span><span class="imv-chat-place"></span></span>';
@@ -462,6 +464,32 @@ async function imvLoadConversationList(container, drawer, more) {
     }
   }
 }
+
+// The notification poll owns live updates; keep the visible list and badges in sync.
+window.addEventListener('imv:chat-feed', event => {
+  const detail = event.detail;
+  if (!detail || typeof currentUser === 'undefined' || String(currentUser?.id) !== detail.owner) return;
+  for (const container of document.querySelectorAll('.imv-chat-list')) {
+    const state = container._chatListState;
+    if (!state || state.owner !== detail.owner || state.loading || !container.getClientRects().length) continue;
+    const modal = container.closest('#chat-list-modal');
+    if (modal && !modal.classList.contains('active')) continue;
+    const drawer = container.closest('.drawer-view');
+    if (drawer && !drawer.classList.contains('active')) continue;
+    const chats = imvChatConversations(detail.requests);
+    const signature = JSON.stringify(chats);
+    if (state.liveSignature === signature) continue;
+    state.liveSignature = signature;
+    const scroll = container.scrollTop;
+    const focused = container.contains(document.activeElement) ? document.activeElement?.dataset.chatId : null;
+    state.chats = chats;
+    state.hasMore = detail.hasMore;
+    state.error = false;
+    imvRenderChatList(state);
+    if (focused) [...container.querySelectorAll('[data-chat-id]')].find(row => row.dataset.chatId === focused)?.focus({preventScroll:true});
+    container.scrollTop = scroll;
+  }
+});
 
 async function renderChatList(more = false) {
   return imvLoadConversationList(document.getElementById('chat-list-container'), false, more);
