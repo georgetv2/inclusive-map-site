@@ -126,4 +126,10 @@ body.dark-theme{--imv-ink:#d8e9ef;--imv-muted:#b6c6d0;--imv-line:#3b4d5d;--imv-s
 .drawer-nav-recent-history>summary::-webkit-details-marker{display:none}
 .drawer-nav-recent-history>summary::after{content:'▸';margin-left:auto;font-size:14px}
 .drawer-nav-recent-history[open]>summary::after{content:'▾'}
+#drawer-view-navigator>.drawer-view-scroll{row-gap:0}
+#drawer-view-navigator .drawer-nav-card{margin-bottom:4px}
+#drawer-view-navigator #drawer-nav-history-wrapper{margin-bottom:6px;gap:6px}
+#drawer-view-navigator #drawer-nav-history-wrapper:empty{display:none}
+#drawer-view-navigator .drawer-nav-recent-history>summary{min-height:36px;margin-bottom:0}
+#drawer-view-navigator .drawer-nav-recent-history[open]>summary{margin-bottom:6px}
 :where(.drawer-view-scroll,.places-list,.place-details-layout,.tm-integrated-results,.tm-integrated-detail,.tm-journey,.drawer-chat-messages-body,.chat-messages,.scanner-body,#public-person-content,#drawer-view-auth,#filters-dropdown){scrollbar-gutter:stable}
