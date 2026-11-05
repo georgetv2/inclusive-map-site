@@ -246,7 +246,7 @@
   <div class="scanner-modal-overlay" id="chat-modal">
     <div class="scanner-modal-content" style="max-width: 500px; height: 80vh; display: flex; flex-direction: column; padding: 0;">
       <!-- Chat Header -->
-      <div style="padding: 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--card-bg); border-top-left-radius: 20px; border-top-right-radius: 20px;">
+      <div style="padding: 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 14px; background: var(--card-bg); border-top-left-radius: 20px; border-top-right-radius: 20px;">
         <div style="display: flex; align-items: center; gap: 10px;">
           <div>
             <h4 id="chat-title" style="margin:0; font-size:0.95rem; font-weight:700; color:var(--heading); font-family:var(--font-firago);"><?php echo $is_en ? 'Live Chat' : 'ჩატი'; ?></h4>
