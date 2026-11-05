@@ -1,7 +1,7 @@
 window.imvEnsureChatTools=window.imvEnsureChatTools||async function(){if(window.imvChatSend)return;if(!window.imvChatToolsLoading)window.imvChatToolsLoading=new Promise((resolve,reject)=>{if(!document.querySelector('link[href*="interface-refinements.css"]')){const css=document.createElement('link');css.rel='stylesheet';css.href='/assets/css/interface-refinements.css?v=20261018-1';document.head.append(css);}const script=document.createElement('script');script.src='/assets/js/interface-refinements.js?v=20261018-1';script.onload=resolve;script.onerror=()=>{window.imvChatToolsLoading=null;reject(Error('Chat tools could not load. Refresh and retry.'));};document.head.append(script);});await window.imvChatToolsLoading;};
 async function acOpenPhoto(src){if(!document.getElementById('chat-lightbox-modal')&&typeof ensureCabinetChatModals==='function')await ensureCabinetChatModals();document.getElementById('chat-lightbox-modal')?.style.setProperty('z-index','400150','important');openChatImageLightbox(src);}
 const acText=(ge,en)=>currentLanguage==='en'?en:ge;
-function acStyles(){if(document.getElementById('admin-chat-style'))return;const link=document.createElement('link');link.id='admin-chat-style';link.rel='stylesheet';link.href='/assets/css/admin-chat.css?v=20261015.2';document.head.append(link);}
+function acStyles(){if(document.getElementById('admin-chat-style'))return;const link=document.createElement('link');link.id='admin-chat-style';link.rel='stylesheet';link.href='/assets/css/admin-chat.css?v=20261105-chat-tabs-1';document.head.append(link);}
 function acBody(message){return currentLanguage==='en'?(message?.message_en||message?.message_ge||message?.message||''):(message?.message_ge||message?.message_en||message?.message||'');}
 function acCard(chat,drawer=false){acStyles();const unread=isChatUnread(chat),preview=acBody(chat.last_message)||acText('ფოტო','Photo');return `<button type="button" class="ac-pinned-card ${unread?'unread':''}" onclick="${drawer?"openDrawerChatThread('administration','','','','')":"openChatModalFromList('administration','','')"}" aria-label="${acText('ადმინისტრაციის ჩატი','Administration chat')}${unread?' · '+acText('წაუკითხავი','Unread'):''}"><span class="ac-team-icon material-symbols-rounded" aria-hidden="true">verified</span><span class="ac-card-copy"><strong>${acText('ადმინისტრაცია','Administration')} <svg class="ac-pin" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m16 3 5 5-4 1-3 5v4l-4-4-5-3 4-1 3-3 1-4Z"/><path d="m10 14-6 6"/></svg></strong><span>${vrEscape(preview)}</span><small>Inclusive Map · ${acText('ოფიციალური შეტყობინებები','Official announcements')}</small></span>${unread?'<span class="ac-unread-dot" aria-hidden="true"></span>':''}</button>`;}
 function acComposer(formId,isAdmin){acStyles();const form=document.getElementById(formId);if(!form)return;form.classList.toggle('ac-composer-hidden',isAdmin);if(isAdmin)form.style.setProperty('display','none','important');else form.style.setProperty('display','flex','important');const id=formId+'-admin-note';document.getElementById(id)?.remove();if(isAdmin){const note=document.createElement('p');note.id=id;note.className='ac-readonly-note';note.textContent=acText('ადმინისტრაციის ოფიციალური შეტყობინებები · ეს ჩატი ყოველთვის შენთან რჩება.','Official announcements from our team · This conversation stays pinned.');form.before(note);}}
@@ -282,124 +282,189 @@ function formatUserActivityStatus(lastActiveTimestamp) {
   return currentLanguage === 'ge' ? `აქტიური იყო ${diffDays} დღის წინ` : `Active ${diffDays}d ago`;
 }
 
-async function renderChatList(more = false) {
-  const feedKey="renderChatList";
-  if(!more)window[feedKey+"Limit"]=30;else window[feedKey+"Limit"]+=30;
-  const container = document.getElementById('chat-list-container');
-  if (!container) return;
-  
-  container.innerHTML = `<div style="text-align:center; padding:20px; color:var(--text-light); font-family:var(--font-firago);">${currentLanguage === 'ge' ? 'იტვირთება ჩატები...' : 'Loading chats...'}</div>`;
-  
-  try {
-    const feed=await window.loadIncrementalFeed('/get_requests.php',{feed:'chat',limit:window[feedKey+'Limit']},feedKey);
-    const groupData=await(await fetch('/chat.php?group_list=1',{cache:'no-store'})).json();
-    const groups=groupData.success?groupData.chats:[];
-    const groupRequests=new Set(groups.map(chat=>String(chat.group_request_id)));
-    const requests=[...feed.rows.filter(chat=>!groupRequests.has(String(chat.id))),...groups];
-    updateChatUnreadFromRequests(requests);
-
-    
-    const requestChats = requests.filter(r => !r.chat_hidden && ['offered', 'accepted', 'completed'].includes(r.status) &&
-      (r.is_group_chat || (String(r.requester_id) === String(currentUser.id)) || (String(r.volunteer_id) === String(currentUser.id)))
-    );
-    const conversations = new Map();
-    requestChats.forEach(chat => {
-      const key = chat.is_admin_chat?'administration':chat.is_group_chat ? chat.id : JSON.stringify([String(chat.requester_id), String(chat.volunteer_id)].sort());
-      const existing = conversations.get(key);
-      if (!existing) conversations.set(key, {...chat, conversation_unread:isChatUnread(chat)});
-      else {
-        existing.conversation_unread = existing.conversation_unread || isChatUnread(chat);
-        if ((chat.last_message?.timestamp || 0) > (existing.last_message?.timestamp || 0)) {
-          const unread = existing.conversation_unread;
-          Object.assign(existing, chat, {conversation_unread:unread});
-        }
-      }
-    });
-    const activeChats = Array.from(conversations.values());
-    
-    if (activeChats.length === 0) {
-      container.innerHTML = `<div style="text-align:center; padding:30px; color:var(--text-light); font-family:var(--font-firago); font-weight:600;">${currentLanguage === 'ge' ? 'აქტიური ჩატი არ გაქვთ.' : 'You have no active chats.'}</div>`;
-      return;
-    }
-    
-    // Sort chats by latest activity (last message timestamp, fallback to request creation time)
-    activeChats.sort((a, b) => {
-      if(a.is_admin_chat||b.is_admin_chat)return Number(!!b.is_admin_chat)-Number(!!a.is_admin_chat);
-      const aTime = a.last_message ? a.last_message.timestamp : (a.timestamp || 0);
-      const bTime = b.last_message ? b.last_message.timestamp : (b.timestamp || 0);
-      return bTime - aTime;
-    });
-    
-    let html = '';
-    activeChats.forEach(chat => {
-      if(chat.is_admin_chat){html+=acCard(chat);return;}
-      const isRequester = String(chat.requester_id) === String(currentUser.id);
-      const otherName = chat.is_group_chat ? (currentLanguage==='ge'?'მისიის ჯგუფური ჩატი':'Mission group chat') : (isRequester ? chat.volunteer_name : chat.user_name);
-      const otherAvatar = isRequester ? chat.volunteer_avatar : chat.user_avatar;
-      const otherLastActive = isRequester ? chat.volunteer_last_active : chat.user_last_active;
-      const statusText = chat.is_group_chat ? chat.group_participants.length+' '+(currentLanguage==='ge'?'მონაწილე':'participants') : formatUserActivityStatus(otherLastActive);
-      
-      let avatarHtml = '';
-      if (otherAvatar) {
-        avatarHtml = `
-          <div style="position: relative; flex-shrink: 0;">
-            <img src="${otherAvatar}" style="width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--border);">
-            <span style="position: absolute; bottom: 1px; right: 1px; width: 10px; height: 10px; border-radius: 50%; background-color: #22c55e; border: 2px solid var(--card-bg);"></span>
-          </div>
-        `;
-      } else {
-        const avatarChar = otherName ? otherName.charAt(0).toUpperCase() : 'U';
-        avatarHtml = `
-          <div style="position: relative; flex-shrink: 0;">
-            <div style="width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(135deg, #00acec, #2563eb); color: white; font-weight: 700; font-size: 1.05rem; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0, 172, 236, 0.25);">
-              ${avatarChar}
-            </div>
-            <span style="position: absolute; bottom: 1px; right: 1px; width: 10px; height: 10px; border-radius: 50%; background-color: #22c55e; border: 2px solid var(--card-bg);"></span>
-          </div>
-        `;
-      }
-
-      // Read / Unread status check
-      const lastMsg = chat.last_message;
-      const isUnread = chat.conversation_unread;
-      
-      const unreadClass = isUnread ? 'unread' : '';
-      const unreadBadgeHtml = isUnread ? '<span style="width: 8px; height: 8px; border-radius: 50%; background-color: var(--primary); box-shadow: 0 0 6px var(--primary); flex-shrink: 0;"></span>' : '';
-      
-      // Last message preview snippet
-      const msgPreview = chat.last_message 
-        ? (chat.last_message.message ? chat.last_message.message : (currentLanguage === 'ge' ? '<img src="/assets/fci/camera_identification.svg" style="width: 20px; height: 20px; vertical-align: middle; display: inline-block; " alt="" /> ფოტო' : '<img src="/assets/fci/camera_identification.svg" style="width: 20px; height: 20px; vertical-align: middle; display: inline-block; " alt="" /> Photo'))
-        : (currentLanguage === 'ge' ? 'საუბარი ჯერ არ დაწყებულა' : 'No messages yet');
-      const truncatedPreview = msgPreview.length > 32 ? msgPreview.substring(0, 32) + '...' : msgPreview;
-      
-      html += `
-        <div class="chat-list-item ${unreadClass}" onclick="openChatModalFromList('${chat.id}', '${chat.user_name.replace(/'/g, "\\'")}', '${chat.volunteer_name.replace(/'/g, "\\'")}')">
-          ${avatarHtml}
-          <div class="chat-list-details" style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-              <span class="chat-list-name" style="font-weight: ${isUnread ? '800' : '600'}; font-size: 0.88rem; color: ${isUnread ? 'var(--heading)' : 'var(--text-light)'}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${otherName}</span>
-              <span class="chat-list-time" style="font-size: 0.68rem; color: var(--text-light); white-space: nowrap; flex-shrink: 0;">${statusText}</span>
-            </div>
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px;">
-              <span style="font-size: 0.78rem; color: ${isUnread ? 'var(--heading)' : 'var(--text-light)'}; font-weight: ${isUnread ? '700' : '400'}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1;">
-                ${truncatedPreview}
-              </span>
-              <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
-                <span style="font-size: 0.7rem; padding: 2px 6px; border-radius: 6px; background: rgba(0, 172, 236, 0.08); color: var(--primary); font-weight: 600; max-width: 110px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                  <img src="/assets/fci/radar.svg" style="width: 16px; height: 16px; vertical-align: middle; display: inline-block; " alt="" /> ${chat.place_title}
-                </span>
-                ${unreadBadgeHtml}
-              </div>
-            </div>
-          </div>
-        </div>
-      `;
-    });
-    container.innerHTML = html;
-  } catch (err) {
-    console.error("Failed to load chat list:", err);
-    container.innerHTML = `<div style="text-align:center; padding:20px; color:#ef4444; font-family:var(--font-firago); font-weight:600;">${currentLanguage === 'ge' ? 'შეცდომა ჩატვირთვისას' : 'Error loading chats'}</div>`;
+// Shared conversation controls for the desktop popup and the mobile drawer.
+function imvChatListSurface(container, drawer) {
+  const owner = String(currentUser.id);
+  let state = container._chatListState;
+  if (state && state.owner === owner) return state;
+  state?.toolbar.remove();
+  container.replaceChildren();
+  const toolbar = document.createElement('div');
+  toolbar.className = 'imv-chat-toolbar';
+  toolbar.innerHTML = `<div class="imv-chat-search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" autocomplete="off"><button type="button" class="imv-chat-clear" hidden><span aria-hidden="true">×</span></button></div><div class="imv-chat-filters" role="group"></div><p class="imv-chat-results" role="status" aria-live="polite" aria-atomic="true"></p>`;
+  container.before(toolbar);
+  container.classList.add('imv-chat-list');
+  state = {owner, container, toolbar, drawer, chats: [], query: '', filter: 'all', limit: 30, generation: 0, loading: false, hasMore: false};
+  container._chatListState = state;
+  const input = toolbar.querySelector('input');
+  const clear = toolbar.querySelector('button');
+  input.addEventListener('input', () => {state.query = input.value; imvRenderChatList(state);});
+  clear.addEventListener('click', () => {state.query = ''; input.value = ''; imvRenderChatList(state); input.focus();});
+  const filters = toolbar.querySelector('.imv-chat-filters');
+  for (const key of ['all', 'unread', 'groups']) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.chatFilter = key;
+    button.addEventListener('click', () => {state.filter = key; container.scrollTop = 0; imvRenderChatList(state);});
+    filters.append(button);
   }
+  return state;
+}
+
+function imvConversationName(chat) {
+  if (chat.is_admin_chat) return acText('ადმინისტრაცია', 'Administration');
+  if (chat.is_group_chat) return acText('მისიის ჯგუფური ჩატი', 'Mission group chat');
+  return (String(chat.requester_id) === String(currentUser.id) ? chat.volunteer_name : chat.user_name) || acText('მომხმარებელი', 'User');
+}
+
+function imvChatConversations(requests) {
+  const conversations = new Map();
+  for (const chat of requests) {
+    if (chat.chat_hidden || !['offered', 'accepted', 'completed'].includes(chat.status) ||
+      !(chat.is_group_chat || String(chat.requester_id) === String(currentUser.id) || String(chat.volunteer_id) === String(currentUser.id))) continue;
+    const key = chat.is_admin_chat ? 'administration' : chat.is_group_chat || String(chat.id).startsWith('friend:') ? String(chat.id) : JSON.stringify([String(chat.requester_id), String(chat.volunteer_id)].sort());
+    const existing = conversations.get(key);
+    const unread = isChatUnread(chat);
+    if (!existing) conversations.set(key, {...chat, conversation_unread: unread});
+    else {
+      const anyUnread = existing.conversation_unread || unread;
+      if (Number(chat.last_message?.timestamp || 0) > Number(existing.last_message?.timestamp || 0)) Object.assign(existing, chat);
+      existing.conversation_unread = anyUnread;
+    }
+  }
+  return [...conversations.values()].sort((a, b) => Number(!!b.is_admin_chat) - Number(!!a.is_admin_chat) || Number(b.last_message?.timestamp || b.timestamp || 0) - Number(a.last_message?.timestamp || a.timestamp || 0));
+}
+
+function imvRenderChatList(state) {
+  if (typeof currentUser === 'undefined' || String(currentUser?.id) !== state.owner) return;
+  const {container, toolbar} = state;
+  const input = toolbar.querySelector('input');
+  input.placeholder = acText('მოძებნე ჩატებში', 'Search chats');
+  input.setAttribute('aria-label', acText('ძიება სახელით, ადგილით ან შეტყობინებით', 'Search by name, place or message'));
+  const clear = toolbar.querySelector('.imv-chat-clear');
+  clear.hidden = !state.query;
+  clear.setAttribute('aria-label', acText('ძიების გასუფთავება', 'Clear search'));
+  toolbar.querySelector('.imv-chat-filters').setAttribute('aria-label', acText('ჩატების ფილტრი', 'Filter chats'));
+  const labels = {all: acText('ყველა', 'All'), unread: acText('წაუკითხავი', 'Unread'), groups: acText('ჯგუფები', 'Groups')};
+  toolbar.querySelectorAll('[data-chat-filter]').forEach(button => {
+    button.textContent = labels[button.dataset.chatFilter];
+    button.setAttribute('aria-pressed', String(button.dataset.chatFilter === state.filter));
+  });
+  const query = state.query.trim().toLocaleLowerCase();
+  const matches = state.chats.filter(chat => {
+    if (state.filter === 'unread' && !chat.conversation_unread) return false;
+    if (state.filter === 'groups' && !chat.is_group_chat) return false;
+    return !query || [imvConversationName(chat), chat.place_title, acBody(chat.last_message), ...(chat.group_participants || [])].join(' ').toLocaleLowerCase().includes(query);
+  });
+  toolbar.querySelector('.imv-chat-results').textContent = state.loading && !state.chats.length ? acText('ჩატები იტვირთება…', 'Loading chats…') : `${matches.length} ${acText('ჩატი', 'chats')}${state.hasMore ? acText(' · მეტი ჩატიც ხელმისაწვდომია', ' · more chats available') : ''}`;
+  container._feedObserver?.disconnect();
+  container.replaceChildren();
+  if (!matches.length) {
+    const empty = document.createElement('p');
+    empty.className = 'imv-chat-empty';
+    empty.textContent = state.loading ? acText('ჩატები იტვირთება…', 'Loading chats…') : state.error ? acText('ჩატები ვერ ჩაიტვირთა. სცადე თავიდან.', 'Could not load chats. Please retry.') : query ? acText('ჩატი ვერ მოიძებნა. სცადე სხვა სახელი ან გაასუფთავე ძიება.', 'No chats found. Try another name or clear your search.') : state.filter === 'unread' ? acText('წაუკითხავი ჩატი არ გაქვს.', 'You have no unread chats.') : state.filter === 'groups' ? acText('ჯგუფური ჩატი ჯერ არ გაქვს.', 'You have no group chats yet.') : acText('აქტიური ჩატი ჯერ არ გაქვს.', 'You have no active chats yet.');
+    container.append(empty);
+  }
+  for (const chat of matches) {
+    if (chat.is_admin_chat) {
+      const template = document.createElement('template');
+      template.innerHTML = acCard({...chat, last_read_message_id: chat.last_read_message_id}, state.drawer);
+      container.append(template.content);
+      continue;
+    }
+    const name = imvConversationName(chat);
+    const mine = String(chat.requester_id) === state.owner;
+    const avatar = mine ? chat.volunteer_avatar : chat.user_avatar;
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'imv-chat-row' + (chat.conversation_unread ? ' unread' : '');
+    row.setAttribute('aria-label', name + (chat.conversation_unread ? ' · ' + acText('წაუკითხავი', 'Unread') : ''));
+    row.innerHTML = '<span class="imv-chat-avatar"></span><span class="imv-chat-copy"><span class="imv-chat-row-top"><strong></strong><time></time></span><span class="imv-chat-preview"></span><span class="imv-chat-place"></span></span>';
+    const avatarHost = row.querySelector('.imv-chat-avatar');
+    avatarHost.textContent = chat.is_group_chat ? '↗' : name.charAt(0).toUpperCase();
+    if (avatar && /^(https?:\/\/|\/|assets\/)/i.test(avatar) && !String(avatar).startsWith('//')) {
+      const image = document.createElement('img');
+      image.src = avatar;
+      image.alt = '';
+      image.loading = 'lazy';
+      image.addEventListener('error', () => image.remove(), {once: true});
+      avatarHost.append(image);
+    }
+    row.querySelector('strong').textContent = name;
+    const stamp = Number(chat.last_message?.timestamp || 0);
+    if (stamp > 0 && Number.isFinite(stamp)) {
+      const date = new Date(stamp * 1000);
+      if (!Number.isNaN(date.getTime())) {
+        row.querySelector('time').dateTime = date.toISOString();
+        row.querySelector('time').textContent = date.toLocaleDateString(currentLanguage === 'en' ? 'en-GB' : 'ka-GE', {day: 'numeric', month: 'short'});
+      }
+    }
+    row.querySelector('.imv-chat-preview').textContent = chat.last_message ? acBody(chat.last_message) || acText('ფოტო', 'Photo') : acText('საუბარი ჯერ არ დაწყებულა', 'No messages yet');
+    row.querySelector('.imv-chat-place').textContent = chat.place_title || (chat.is_group_chat ? `${(chat.group_participants || []).length} ${acText('მონაწილე', 'participants')}` : '');
+    if (chat.conversation_unread) {
+      const dot = document.createElement('span');
+      dot.className = 'imv-chat-unread';
+      dot.setAttribute('aria-hidden', 'true');
+      row.append(dot);
+    }
+    row.addEventListener('click', () => {
+      if (String(currentUser?.id) !== state.owner) return;
+      if (state.drawer) openDrawerChatThread(chat.id, name, chat.place_title || '', avatar || '', chat.comment || '');
+      else openChatModalFromList(chat.id, chat.user_name || '', chat.volunteer_name || '');
+    });
+    container.append(row);
+  }
+  if (state.error) {
+    const retry = document.createElement('button');
+    retry.type = 'button'; retry.className = 'imv-chat-retry';
+    retry.textContent = acText('თავიდან ცდა', 'Retry');
+    retry.onclick = () => imvLoadConversationList(container, state.drawer, false);
+    container.append(retry);
+  } else if (state.hasMore && !state.loading) {
+    window.attachFeedMore(container, true, () => imvLoadConversationList(container, state.drawer, true));
+    // Search must not silently crawl every page; the user chooses to load more.
+    container._feedObserver?.disconnect();
+  }
+}
+
+async function imvLoadConversationList(container, drawer, more) {
+  if (!container || typeof currentUser === 'undefined' || !currentUser?.id) return;
+  acStyles();
+  const state = imvChatListSurface(container, drawer);
+  if (more && state.loading) return;
+  const generation = ++state.generation;
+  state.limit = more ? state.limit + 30 : 30;
+  state.loading = true; state.error = false;
+  imvRenderChatList(state);
+  const feedKey = drawer ? 'loadDrawerChatList' : 'renderChatList';
+  try {
+    const [feed, groupData, friendData] = await Promise.all([
+      window.loadIncrementalFeed('/get_requests.php', {feed: 'chat', limit: state.limit}, feedKey),
+      fetch('/chat.php?group_list=1', {cache: 'no-store'}).then(r => {if (!r.ok) throw Error('groups'); return r.json();}),
+      fetch('/chat.php?friend_list=1', {cache: 'no-store'}).then(r => {if (!r.ok) throw Error('friends'); return r.json();})
+    ]);
+    if (generation !== state.generation || String(currentUser?.id) !== state.owner) return;
+    const groups = groupData.success ? groupData.chats : [];
+    const friends = friendData.success ? friendData.chats : [];
+    const groupRequests = new Set(groups.map(chat => String(chat.group_request_id)));
+    const requests = [...feed.rows.filter(chat => !groupRequests.has(String(chat.id))), ...groups, ...friends];
+    window.friendChatUnreadCount = friends.filter(isChatUnread).length;
+    updateChatUnreadFromRequests(requests);
+    state.chats = imvChatConversations(requests);
+    state.hasMore = !!feed.has_more;
+  } catch (_) {
+    if (generation !== state.generation || String(currentUser?.id) !== state.owner) return;
+    state.error = true;
+  } finally {
+    if (generation === state.generation && String(currentUser?.id) === state.owner) {
+      state.loading = false;
+      imvRenderChatList(state);
+    }
+  }
+}
+
+async function renderChatList(more = false) {
+  return imvLoadConversationList(document.getElementById('chat-list-container'), false, more);
 }
 
 function openChatModalFromList(requestId, requesterName, volunteerName) {
