@@ -1065,12 +1065,12 @@ body.dark-theme #drawer-view-cabinet #drawer-wheelchair-specs-group {
     display: block;
   }
   body.dark-theme .apple-rail-logo-img {
-    filter: brightness(1.1);
+    filter: none;
   }
   body.dark-theme .apple-rail-logo-link {
-    background: #fff;
+    background: transparent;
     border-radius: 8px;
-    padding: 3px 6px;
+    padding: 0;
   }
 
   .apple-rail-beta-badge {
