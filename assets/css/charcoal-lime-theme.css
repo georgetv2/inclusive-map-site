@@ -51,6 +51,7 @@
   }
 
   body.dark-theme {
+    color-scheme: dark;
     --palette-ink: #f5f5f2 !important;
     --palette-muted: #b5b5ae !important;
     --palette-paper: #20201f !important;
@@ -71,6 +72,67 @@
     --heading: #f5f5f2 !important;
     --text-light: #b5b5ae !important;
     --border: #40403b !important;
+  }
+
+  body.dark-theme :is(#map-floating-filter-bar,.place-brands,.desktop-map-filter-menu,
+    .desktop-city-menu,.ammh-menu,.place-details-panel) {
+    background: var(--palette-paper) !important;
+    color: var(--palette-ink) !important;
+    border-color: var(--palette-line) !important;
+  }
+  body.dark-theme :is(.place-row-arrow,.place-brand,.desktop-map-filter-tab,
+    .desktop-city-filter,.desktop-map-search) {
+    color: var(--palette-ink) !important;
+    border-color: var(--palette-line) !important;
+  }
+  body.dark-theme .place-row-arrow {
+    background: var(--palette-hover) !important;
+  }
+  body.dark-theme :is(.place-category-more,.place-brands-clear) {
+    color: #8ed5f4 !important;
+  }
+  body.dark-theme #desktop-map-search-input {
+    color: var(--palette-ink) !important;
+  }
+  body.dark-theme #desktop-map-search-input::placeholder {
+    color: var(--palette-muted) !important;
+    opacity: 1 !important;
+  }
+  body.dark-theme :is(.ammh-more,.mobile-window-bar-close,.drawer-nav-mode-selector,
+    .drawer-nav-stops-wrapper,.drawer-nav-input-wrap,.drawer-nav-swap-btn) {
+    background: var(--palette-surface) !important;
+    color: var(--palette-ink) !important;
+    border-color: var(--palette-line) !important;
+  }
+  body.dark-theme .active-mobile-map-header #search-box-wrapper>div:first-child {
+    background: var(--palette-surface) !important;
+    border-color: var(--palette-line) !important;
+  }
+  body.dark-theme .active-mobile-map-header #search-input {
+    color: var(--palette-ink) !important;
+    background: transparent !important;
+  }
+  body.dark-theme #drawer-view-navigator .drawer-nav-input::placeholder {
+    color: var(--palette-muted) !important;
+    background: transparent !important;
+  }
+  body.dark-theme #drawer-view-navigator .drawer-nav-input {
+    color: var(--palette-ink) !important;
+  }
+  body.dark-theme #drawer-view-navigator .imv-transit-choices button[aria-pressed=true] {
+    background: var(--palette-hover) !important;
+    color: var(--palette-ink) !important;
+  }
+  body.dark-theme :is(.place-access-feature[data-access-state=unknown],.sensory-access-tile) {
+    background: var(--palette-hover) !important;
+    color: var(--palette-muted) !important;
+  }
+  body.dark-theme .sensory-venue-badge {
+    color: color-mix(in srgb,var(--sensory-tone) 55%,#ffffff) !important;
+  }
+  body.dark-theme .place-details-hero-tools button {
+    background: var(--palette-surface) !important;
+    color: var(--palette-ink) !important;
   }
 
   body :is(.apple-desktop-rail,.desktop-left-column,.drawer-view,.drawer-view-scroll,
