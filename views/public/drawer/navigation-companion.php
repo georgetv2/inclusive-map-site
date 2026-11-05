@@ -115,6 +115,8 @@
               <button type="button" data-terrain-preference="shortest" aria-pressed="true" onclick="setNavigatorTerrainPreference('shortest')"><?php echo $is_en ? 'Shorter route' : 'მოკლე გზა'; ?></button>
               <button type="button" data-terrain-preference="gentle" aria-pressed="false" onclick="setNavigatorTerrainPreference('gentle')"><?php echo $is_en ? 'Less steep' : 'ნაკლები აღმართით'; ?></button>
             </div>
+            <details class="imv-terrain-full">
+            <summary><?php echo $is_en ? 'Full details' : 'დეტალები სრულად'; ?></summary>
             <label class="imv-terrain-limit"><?php echo $is_en ? 'Preferred slope limit' : 'სასურველი დახრილობის ზღვარი'; ?>
               <select id="nav-terrain-limit" onchange="setNavigatorSlopeLimit(Number(this.value))"><option value="3">3%</option><option value="6" selected>6%</option><option value="10">10%</option><option value="15">15%</option></select>
             </label>
@@ -122,8 +124,10 @@
             <div id="nav-terrain-summary"></div>
             <div class="imv-terrain-legend"><span><i style="background:#f59e0b"></i><?php echo $is_en ? 'From 3%' : '3%-დან'; ?></span><span><i style="background:#dc2626"></i><?php echo $is_en ? 'At selected limit or steeper' : 'არჩეული ზღვარი ან მეტი'; ?></span></div>
             <details><summary><?php echo $is_en ? 'How to read the estimate' : 'როგორ წავიკითხოთ შეფასება'; ?></summary><p><?php echo $is_en ? '6% means 6 metres of height change over 100 metres horizontally. These are terrain estimates over roughly 80 metres, not measurements of a specific pavement or ramp. Short steep ramps, steps, cross slopes, bridges and tunnels may not be represented accurately. The preferred limit is a search setting, not a guarantee of safe passage. Transit analysis covers walking connections only; departure times are TTC estimates.' : '6% ნიშნავს 100 მეტრ ჰორიზონტალურ მანძილზე სიმაღლის 6 მეტრით ცვლილებას. ეს რელიეფის სავარაუდო შეფასებაა დაახლოებით 80-მეტრიან მონაკვეთებზე და არა კონკრეტული ტროტუარის ან პანდუსის გაზომვა. მოკლე ციცაბო პანდუსები, საფეხურები, გვერდითი დახრილობა, ხიდები და გვირაბები შესაძლოა ზუსტად არ აისახოს. არჩეული ზღვარი ძიების პარამეტრია და უსაფრთხო გავლის გარანტია არ არის. ტრანსპორტის ანალიზი ეხება მხოლოდ გაჩერებებამდე გასავლელ მონაკვეთებს; გასვლის დროები TTC-ის პროგნოზია.'; ?></p></details>
+            </details>
           </section>
           <style>
+            #drawer-view-navigator .imv-terrain-full>summary{display:list-item;min-height:36px;align-content:center;color:var(--text,#334155);font-weight:500}
             #drawer-view-navigator .imv-terrain-panel{margin:0 0 16px;padding:14px;border:1px solid var(--border,#e2e8f0);border-radius:16px;background:var(--card-bg,#fff);font-size:12px;line-height:1.7}
             #drawer-view-navigator .imv-terrain-panel p{font-size:12px;color:var(--text-muted,#64748b);margin:10px 0}
             #drawer-view-navigator .imv-terrain-limit{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
