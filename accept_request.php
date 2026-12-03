@@ -30,16 +30,15 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-$rawInput = file_get_contents("php://input");
-$input = json_decode($rawInput, true);
-
-if (!$input) {
-    echo json_encode(["success" => false, "error" => "Invalid JSON input"]);
+$input = maps_security_read_web_json(4096);
+$requestId = $input['request_id'] ?? null;
+if (!maps_security_mission_id($requestId)) {
+    http_response_code(422);
+    echo json_encode(["success" => false, "error" => "მიუთითეთ მისიის ID / A mission ID is required"], JSON_UNESCAPED_UNICODE);
     exit;
 }
-
-$requestId = $input['request_id'] ?? '';
 require_once __DIR__ . '/app/Support/VolunteerTraining.php';
+require_once __DIR__ . '/mission-expiry.php';
 try {
     if (!MapsVolunteerTraining::passed((string)$_SESSION['user_id'])) {
         http_response_code(403);
@@ -49,11 +48,25 @@ try {
 } catch (Throwable $error) {
     http_response_code(503);echo json_encode(['success'=>false,'error'=>'კურსის სტატუსი ვერ გადამოწმდა. სცადე ხელახლა.']);exit;
 }
-$volunteerName = $input['volunteer_name'] ?? '';
-$volunteerPhone = $input['volunteer_phone'] ?? '';
+// The volunteer's identity comes from the authenticated profile.
+$personQuery = maps_db()->prepare('SELECT payload FROM users WHERE id=?');
+$personQuery->execute([(string)$_SESSION['user_id']]);
+$person = json_decode((string)$personQuery->fetchColumn(), true) ?: [];
+$volunteerName = trim((string)($person['full_name'] ?? $person['username'] ?? ''));
+$volunteerPhone = trim((string)($person['phone'] ?? ''));
+if (array_key_exists('volunteer_phone', $input)) {
+    $phone = is_string($input['volunteer_phone']) ? trim($input['volunteer_phone']) : '';
+    if (strlen($phone) > 40 || !preg_match('/^\+?[0-9 ().-]+$/D', $phone)
+        || !preg_match('/^\d{7,15}$/D', preg_replace('/\D/', '', $phone))) {
+        http_response_code(422);
+        echo json_encode(['success' => false, 'error' => 'შეამოწმე საკონტაქტო ნომერი. / Check the contact phone number.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $volunteerPhone = $phone;
+}
 
-if (empty($requestId) || empty($volunteerName) || empty($volunteerPhone)) {
-    echo json_encode(["success" => false, "error" => "Request ID, Volunteer Name and Phone are required"]);
+if ($volunteerName === '' || $volunteerPhone === '') {
+    echo json_encode(["success" => false, "error" => "Volunteer Name and Phone are required"]);
     exit;
 }
 
@@ -66,7 +79,8 @@ try {
     if($raw===false)$error='Request not found';
     else {
         $previousRequest=json_decode($raw,true)?:[];
-        if(($previousRequest['status']??'')!=='pending')$error='მოთხოვნა აღარ არის თავისუფალი (Request is no longer pending)';
+        if(imv_unassigned_mission_expired($previousRequest, new DateTimeImmutable()))$error='მისიის დრო გავიდა (The scheduled time has passed)';
+        elseif(($previousRequest['status']??'')!=='pending')$error='მოთხოვნა აღარ არის თავისუფალი (Request is no longer pending)';
         else {
             $waiting->execute([$requestId]);
             if($waiting->fetchColumn())$error='მოთხოვნა მეგობრების პასუხს ელოდება.';

@@ -40,17 +40,13 @@ if(is_file($cache)&&filemtime($cache)>time()-1800) {
     $saved=json_decode((string)file_get_contents($cache),true);
     if(($saved['id']??'')===$requestId&&isset($saved['body']))imv_terrain_reply($saved['body']);
 }
-// Guard the upstream quota against repeated uncached anonymous requests.
-$rateFile=sys_get_temp_dir().'/imv-terrain-rate-'.hash('sha256',__DIR__.($_SERVER['REMOTE_ADDR']??'local'));
-$handle=fopen($rateFile,'c+');
-if($handle&&flock($handle,LOCK_EX)) {
-    $rate=json_decode((string)stream_get_contents($handle),true)?:['start'=>time(),'count'=>0];
-    if($rate['start']<time()-60)$rate=['start'=>time(),'count'=>0];
-    if($rate['count']>=8){flock($handle,LOCK_UN);fclose($handle);imv_terrain_reply(['error'=>'rate_limited'],429);}
-    $rate['count']++;rewind($handle);ftruncate($handle,0);fwrite($handle,json_encode($rate));flock($handle,LOCK_UN);fclose($handle);@chmod($rateFile,0600);
+// Cache hits do not spend provider capacity.
+require_once __DIR__ . '/security-controls.php';
+if (($quota = maps_security_public_budget('terrain-route', 8, 60))) {
+    imv_terrain_reply(['error'=>$quota === 429 ? 'rate_limited' : 'provider_unavailable'], $quota);
 }
 function imv_ors_route(string $key,string $profile,array $body): array {
-    $ch=curl_init('https://api.openrouteservice.org/v2/directions/'.$profile.'/geojson');
+    $ch=curl_init('https://api.heigit.org/openrouteservice/v2/directions/'.$profile.'/geojson');
     curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_POST=>true,CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>25,
         CURLOPT_HTTPHEADER=>['Authorization: '.$key,'Content-Type: application/json','Accept: application/geo+json'],CURLOPT_POSTFIELDS=>json_encode($body)]);
     $raw=curl_exec($ch);$status=curl_getinfo($ch,CURLINFO_HTTP_CODE);curl_close($ch);

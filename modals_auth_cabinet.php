@@ -1,3 +1,4 @@
+<?php $is_en = ($_GET['lang'] ?? '') === 'en'; ?>
 <div class="scanner-modal-overlay" id="cabinet-modal">
     <div class="scanner-modal-content cabinet-modal-panel" style="max-width: 840px; width: 94%; height: auto; max-height: 90vh; padding: 0; border-radius: 28px; display: flex; flex-direction: row; overflow: hidden; background: var(--bg, #ffffff); box-shadow: 0 30px 60px -12px rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.2);">
 
@@ -39,7 +40,7 @@
             <span id="sidebar-cnt-pending" class="cabinet-sidebar-subcount">0</span>
           </button>
           <button class="cabinet-sidebar-subitem" id="sidebar-subitem-completed" onclick="switchCabinetMainTab('missions'); setCabinetMissionsSubFilter('completed');">
-            <span id="sidebar-txt-completed"><span class="material-symbols-rounded" style="font-size: 15px; color: #64748b; vertical-align: middle;">task_alt</span> შესრულებული</span>
+            <span id="sidebar-txt-completed"><span class="material-symbols-rounded" style="font-size: 15px; color: #737373; vertical-align: middle;">task_alt</span> შესრულებული</span>
             <span id="sidebar-cnt-completed" class="cabinet-sidebar-subcount">0</span>
           </button>
         </div>
@@ -57,7 +58,7 @@
       <h3 id="txt-cabinet-title" style="display: none;"></h3>
 
       <!-- User Profile Header Summary Card -->
-      <div class="cabinet-user-header-card" style="padding: 14px 16px; border: none; border-radius: 20px; background: #f8fafc; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.03); box-sizing: border-box;">
+      <div class="cabinet-user-header-card" style="padding: 14px 16px; border: none; border-radius: 20px; background: var(--palette-surface, #f8f8f8); display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.03); box-sizing: border-box;">
         <div class="cabinet-mobile-cover" id="cabinet-mobile-cover" data-cover-theme="1">
         </div>
         <div class="cabinet-user-identity" style="display: flex; align-items: center; gap: 12px; min-width: 0;">
@@ -106,8 +107,13 @@
           <div class="cabinet-mobile-social">
             <section class="cabinet-mobile-impact" id="cabinet-mobile-impact" hidden></section>
           </div>
+<section class="community-contributions"><strong data-community-contributions-title><?php echo $is_en?'My accessibility contributions':'ჩემ მიერ დამატებული ადაპტაციები'; ?></strong><div data-community-contribution-list><p><?php echo $is_en?'Loading…':'იტვირთება…'; ?></p></div></section>
+<section class="verification-program-card" style="margin:0 0 18px;padding:18px;border:1px solid var(--border,#fddfd1);border-radius:14px;background:var(--card-bg,var(--background,#fff));color:var(--text);">
+<strong data-verification-program-title style="display:block;font-size:15px;margin-bottom:8px"><?php echo $is_en?'Accessibility verification programme':'ადაპტაციის გადამოწმების პროგრამა'; ?></strong>
+<p data-verification-program-body style="font-size:13px;line-height:1.7;margin:0 0 12px"><?php echo $is_en?'Choose a place on the Verify map and submit a check. Programme submissions are kept in Verify.':'Verify-ში შეარჩიე ობიექტი რუკაზე და გააგზავნე შემოწმება. პროგრამის განაცხადები Verify-ში ინახება.'; ?></p>
+<a data-verification-program-link href="https://verify.inclusivemap.app/" style="display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 14px;border:1px solid var(--border,#fddfd1);border-radius:9px;color:var(--text);font-size:13px;font-weight:600;text-decoration:none"><?php echo $is_en?'Open Verify':'Verify-ის გახსნა'; ?></a></section>
           <!-- Profile View Block -->
-          <div id="cabinet-profile-view-block" style="padding: 16px; border: none; border-radius: 20px; background: #f8fafc;">
+          <div id="cabinet-profile-view-block" style="padding: 16px; border: none; border-radius: 20px; background: var(--palette-surface, #f8f8f8);">
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
               <h5 id="txt-cabinet-personal-info" style="margin: 0; font-size: 0.88rem; font-weight: 500; color: var(--heading); font-family: var(--font-firago);">პირადი მონაცემები</h5>
               <button onclick="toggleCabinetEditProfile(true)" style="padding: 4px 10px; border-radius: 8px; border: none; background: var(--background); color: var(--text); font-size: 0.74rem; font-weight: 400; font-family: var(--font-firago); cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
@@ -172,7 +178,7 @@
 
             <!-- Requester Wheelchair & Mobility Fields (Visible for Requester) -->
             <div id="edit-section-wheelchair" style="border-top: 1px dashed var(--border); padding-top: 8px; display: flex; flex-direction: column; gap: 8px;">
-              <div style="font-size: 0.78rem; font-weight: 500; color: var(--primary); font-family: var(--font-firago);"><span class="a11y-icon" style="font-size: 17px; vertical-align: middle; color: var(--primary, #0284c7); margin-right: 4px;" data-a11y-icon="wheelchair" aria-hidden="true"></span> გადაადგილება & სპეციალური საჭიროებები</div>
+              <div style="font-size: 0.78rem; font-weight: 500; color: var(--primary); font-family: var(--font-firago);"><span class="a11y-icon" style="font-size: 17px; vertical-align: middle; color: var(--primary, #da500b); margin-right: 4px;" data-a11y-icon="wheelchair" aria-hidden="true"></span> გადაადგილება & სპეციალური საჭიროებები</div>
               
               <!-- 1. Primary Disability Category Selector -->
               <div>
@@ -187,7 +193,7 @@
               </div>
 
               <!-- 2. Checkbox for Wheelchair Usage (ვარ ეტლით მოსარგებლე) -->
-              <div class="cabinet-mobile-wheelchair-row" style="padding: 8px 10px; border-radius: 8px; background: rgba(2, 132, 199, 0.04); border: 1px solid rgba(2, 132, 199, 0.15); display: flex; align-items: center; gap: 8px;">
+              <div class="cabinet-mobile-wheelchair-row" style="padding: 8px 10px; border-radius: 8px; background: rgba(218,80,11, 0.04); border: 1px solid rgba(218,80,11, 0.15); display: flex; align-items: center; gap: 8px;">
                 <input type="checkbox" id="edit-uses-wheelchair" onchange="toggleWheelchairSpecsVisibility()" style="width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer;">
                 <label for="edit-uses-wheelchair" style="font-size: 0.76rem; font-weight: 500; color: var(--heading); font-family: var(--font-firago); cursor: pointer; margin: 0;">
                   ვიყენებ ეტლს (ზემოთ არჩეული საჭიროების მიუხედავად)
@@ -195,7 +201,7 @@
               </div>
 
               <!-- 2A. Sub-fields for Wheelchair Users (ეტლის მონაცემები) -->
-              <div id="subfield-wheelchair-group" style="display: flex; flex-direction: column; gap: 6px; background: rgba(2, 132, 199, 0.04); padding: 10px; border-radius: 10px; border: 1px solid rgba(2, 132, 199, 0.2);">
+              <div id="subfield-wheelchair-group" style="display: flex; flex-direction: column; gap: 6px; background: rgba(218,80,11, 0.04); padding: 10px; border-radius: 10px; border: 1px solid rgba(218,80,11, 0.2);">
                 <div style="font-size: 0.72rem; font-weight: 500; color: var(--primary);"><img src="assets/fci/rules.svg" style="width: 16px; height: 16px; vertical-align: middle; display: inline-block; " alt="" /> ეტლის დეტალური პარამეტრები:</div>
                 <div>
                   <label style="display:block; font-size: 0.68rem; color: var(--text-light); font-weight: 400;">ეტლის ტიპი</label>
@@ -226,7 +232,7 @@
               </div>
 
               <!-- 2B. Sub-fields for Visually Impaired (უსინათლო / მცირემხედველი) -->
-              <div id="subfield-blind-group" style="display: none; flex-direction: column; gap: 6px; background: rgba(2, 132, 199, 0.04); padding: 10px; border-radius: 10px; border: 1px solid rgba(2, 132, 199, 0.2);">
+              <div id="subfield-blind-group" style="display: none; flex-direction: column; gap: 6px; background: rgba(218,80,11, 0.04); padding: 10px; border-radius: 10px; border: 1px solid rgba(218,80,11, 0.2);">
                 <label style="display:block; font-size: 0.70rem; color: var(--text-light); font-weight: 400;" id="lbl-edit-blind-sub-type">გადაადგილების საშუალება / დამხმარე</label>
                 <div class="a11y-need-select"><span class="a11y-icon" data-a11y-icon="person-walking-with-cane" aria-hidden="true"></span><select id="edit-blind-sub-type" style="width:100%; padding: 6px; border-radius: 6px; border: none; background: var(--card-bg); color: var(--text); font-size: 0.76rem;">
                   <option value="cane"><img src="assets/fci/search.svg" style="width: 18px; height: 18px; vertical-align: middle; display: inline-block; " alt="" /> ვიყენებ თეთრ ხელჯოხს</option>
@@ -236,7 +242,7 @@
               </div>
 
               <!-- 2C. Sub-fields for Other (სხვა - Custom Specification) -->
-              <div id="subfield-other-group" style="display: none; flex-direction: column; gap: 4px; background: rgba(2, 132, 199, 0.04); padding: 10px; border-radius: 10px; border: 1px solid rgba(2, 132, 199, 0.2);">
+              <div id="subfield-other-group" style="display: none; flex-direction: column; gap: 4px; background: rgba(218,80,11, 0.04); padding: 10px; border-radius: 10px; border: 1px solid rgba(218,80,11, 0.2);">
                 <label style="display:block; font-size: 0.70rem; color: var(--text-light); font-weight: 400;" id="lbl-edit-other-disability">მიუთითეთ თქვენი საჭიროება</label>
                 <input type="text" id="edit-other-disability-text" placeholder="ჩაწერეთ თქვენი სტატუსი/საჭიროება..." style="width:100%; padding: 6px 8px; border-radius: 6px; border: none; background: var(--card-bg); color: var(--text); font-size: 0.76rem; box-sizing: border-box;">
               </div>
@@ -301,21 +307,20 @@
         <!-- SECTION 2: MISSIONS TAB CONTENT -->
         <div id="cabinet-section-missions" style="display: block;">
           <div class="cabinet-subfilter-nav">
-            <button id="cabinet-subfilter-offered" onclick="setCabinetMissionsSubFilter('offered')" style="padding: 7px 10px; border-radius: 8px; border: none; font-size: 0.73rem; font-weight: 500; font-family: var(--font-firago); cursor: pointer; transition: all 0.2s; background: #eab308; color: white; text-align: center; white-space: nowrap;">
-              <span id="txt-subfilter-offered"><span class="material-symbols-rounded" style="font-size: 15px; color: #eab308; vertical-align: middle;">waving_hand</span> შეთავაზებები</span> (<span id="cnt-subfilter-offered">0</span>)
-            </button>
-            <button id="cabinet-subfilter-active" onclick="setCabinetMissionsSubFilter('active')" style="padding: 7px 10px; border-radius: 8px; border: none; font-size: 0.73rem; font-weight: 500; font-family: var(--font-firago); cursor: pointer; transition: all 0.2s; background: rgba(0,0,0,0.04); color: var(--text); text-align: center; white-space: nowrap;">
-              <span id="txt-subfilter-active"><span class="material-symbols-rounded" style="font-size: 15px; color: #16a34a; vertical-align: middle;">check_circle</span> დადასტურებული</span> (<span id="cnt-subfilter-active">0</span>)
-            </button>
-            <button id="cabinet-subfilter-pending" onclick="setCabinetMissionsSubFilter('pending')" style="padding: 7px 10px; border-radius: 8px; border: none; font-size: 0.73rem; font-weight: 500; font-family: var(--font-firago); cursor: pointer; transition: all 0.2s; background: rgba(0,0,0,0.04); color: var(--text); text-align: center; white-space: nowrap;">
-              <span id="txt-subfilter-pending"><span class="material-symbols-rounded" style="font-size: 15px; color: #f59e0b; vertical-align: middle;">schedule</span> მოლოდინში</span> (<span id="cnt-subfilter-pending">0</span>)
-            </button>
-            <button id="cabinet-subfilter-completed" onclick="setCabinetMissionsSubFilter('completed')" style="padding: 7px 10px; border-radius: 8px; border: none; font-size: 0.73rem; font-weight: 500; font-family: var(--font-firago); cursor: pointer; transition: all 0.2s; background: rgba(0,0,0,0.04); color: var(--text); text-align: center; white-space: nowrap;">
-              <span id="txt-subfilter-completed"><span class="material-symbols-rounded" style="font-size: 15px; color: #64748b; vertical-align: middle;">task_alt</span> შესრულებული</span> (<span id="cnt-subfilter-completed">0</span>)
-            </button>
+            <?php
+            $missionTabs = require __DIR__ . '/views/public/mission-status-icons.php';
+            foreach ($missionTabs as $status => [$english, $georgian, $icon, $svg]): ?>
+              <button type="button" class="drawer-status-tab<?= $status === 'offered' ? ' active' : '' ?>" id="cabinet-subfilter-<?= $status ?>" data-mission-icon="<?= $icon ?>" aria-pressed="<?= $status === 'offered' ? 'true' : 'false' ?>"<?= in_array($status, ['friends', 'tours'], true) ? ' style="display: none"' : '' ?> onclick="setCabinetMissionsSubFilter('<?= $status ?>')">
+                <span class="drawer-status-tab-text">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><?= $svg ?></svg>
+                  <span id="txt-subfilter-<?= $status ?>" class="drawer-status-tab-label"><?= $is_en ? $english : $georgian ?></span>
+                </span>
+                <span class="drawer-tab-badge" id="cnt-subfilter-<?= $status ?>">0</span>
+              </button>
+            <?php endforeach; ?>
           </div>
           <!-- Dynamic Hint Banner -->
-          <div id="cabinet-subfilter-hint" style="padding: 6px 10px; border-radius: 6px; background: rgba(0, 172, 236, 0.06); border: none; font-size: 0.72rem; color: var(--text); font-family: var(--font-firago); margin-bottom: 10px; line-height: 1.35; display: flex; align-items: center; gap: 6px;">
+          <div id="cabinet-subfilter-hint" style="padding: 6px 10px; border-radius: 6px; background: rgba(245,129,71, 0.06); border: none; font-size: 0.72rem; color: var(--text); font-family: var(--font-firago); margin-bottom: 10px; line-height: 1.35; display: flex; align-items: center; gap: 6px;">
             <span class="material-symbols-rounded" style="font-size: 17px; vertical-align: middle; color: var(--primary);">info</span>
             <span id="cabinet-subfilter-hint-text">მისიები, რომლებიც არის ორმხრივად დადასტურებული</span>
           </div>
@@ -335,7 +340,7 @@
       <!-- Chat Header -->
       <div style="padding: 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--card-bg); border-top-left-radius: 20px; border-top-right-radius: 20px;">
         <div style="display: flex; align-items: center; gap: 10px;">
-          <div style="width: 38px; height: 38px; border-radius: 50%; background: rgba(37, 99, 235, 0.1); color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 1.2rem;"><img src="assets/fci/voice_presentation.svg" style="width: 20px; height: 20px; vertical-align: middle; display: inline-block; " alt="" /></div>
+          <div style="width: 38px; height: 38px; border-radius: 50%; background: rgba(190,70,10, 0.1); color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 1.2rem;"><img src="assets/fci/voice_presentation.svg" style="width: 20px; height: 20px; vertical-align: middle; display: inline-block; " alt="" /></div>
           <div>
             <h4 id="chat-title" style="margin:0; font-size:0.95rem; font-weight: 500; color:var(--heading); font-family:var(--font-firago);">ჩატი</h4>
             <span id="chat-subtitle" style="font-size:0.75rem; color:var(--text-light); font-family:var(--font-firago);">ონლაინ საუბარი</span>

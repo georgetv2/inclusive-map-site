@@ -1,5 +1,10 @@
 <?php
+if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
+    http_response_code(404);
+    exit;
+}
 require_once dirname(__DIR__) . '/image-storage.php';
+require_once dirname(__DIR__) . '/chat-image-privacy.php';
 require_once __DIR__.'/../tourism-support.php';
 // Tourism details share the database with the ordinary places catalogue.
 const TOURISM_CATEGORIES = ['Cultural Monuments', 'Natural Wonders', 'Arts & Culture', 'Family Attractions', 'City Breaks', 'Health & Wellness'];
@@ -30,10 +35,37 @@ function tourism_clean_url($value) {
     $url = trim((string)$value);
     if ($url === '') return '';
     if (preg_match('~^/uploads/tourism/[a-f0-9]{32}\.(?:jpg|png|webp)$~', $url)) return $url;
-    if (strlen($url) > 2048 || !filter_var($url, FILTER_VALIDATE_URL) || !in_array(strtolower((string)parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true)) {
+    if (maps_security_external_site_url($url) === null) {
         throw new InvalidArgumentException('შეიყვანეთ სწორი ფოტო ან წყაროს ბმული (http/https).');
     }
     return $url;
+}
+
+function tourism_store_photo(array $upload): string {
+    $path = $upload['tmp_name'] ?? '';
+    if (($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_string($path) || !is_uploaded_file($path)
+        || (int)($upload['size'] ?? 0) < 1 || (int)$upload['size'] > 5 * 1024 * 1024) {
+        throw new InvalidArgumentException('ფოტო უნდა იყოს 5 MB-მდე.');
+    }
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($path);
+    $extension = ['image/jpeg'=>'jpg', 'image/png'=>'png', 'image/webp'=>'webp'][$mime] ?? null;
+    if ($extension === null) throw new InvalidArgumentException('მხოლოდ JPG, PNG ან WebP ფოტო მიიღება.');
+    try { $body = imv_chat_image_without_metadata($path, $mime); }
+    catch (InvalidArgumentException $error) { throw new InvalidArgumentException('ფოტოს ფორმატი ან ზომა არასწორია.'); }
+    $filename = bin2hex(random_bytes(16)) . '.' . $extension;
+    $key = 'uploads/tourism/' . $filename;
+    if (imv_image_storage_config()) return imv_store_public_image($key, $body);
+
+    $directory = dirname(__DIR__) . '/uploads/tourism';
+    if (!is_dir($directory) && !@mkdir($directory, 0755, true) && !is_dir($directory)) {
+        throw new RuntimeException('ფოტოს საქაღალდე ვერ შეიქმნა.');
+    }
+    $target = $directory . '/' . $filename;
+    if (file_put_contents($target, $body, LOCK_EX) !== strlen($body)) {
+        if (is_file($target)) @unlink($target);
+        throw new RuntimeException('ფოტო ვერ აიტვირთა.');
+    }
+    return '/' . $key;
 }
 
 function tourism_save_catalogue($action, $form, $upload) {
@@ -109,20 +141,7 @@ function tourism_save_catalogue($action, $form, $upload) {
                 if ($url !== '') $photos[] = ['url' => $url, 'source' => substr(trim((string)($sources[$key] ?? '')), 0, 100)];
             }
             if (is_array($upload) && ($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
-                if ($upload['error'] !== UPLOAD_ERR_OK || $upload['size'] > 5 * 1024 * 1024 || $upload['size'] < 1) throw new InvalidArgumentException('ფოტო უნდა იყოს 5 MB-მდე.');
-                $mime = (new finfo(FILEINFO_MIME_TYPE))->file($upload['tmp_name']);
-                $extensions = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
-                if (!isset($extensions[$mime]) || !getimagesize($upload['tmp_name'])) throw new InvalidArgumentException('მხოლოდ JPG, PNG ან WebP ფოტო მიიღება.');
-                $directory = __DIR__ . '/../uploads/tourism';
-                if (!is_dir($directory) && !mkdir($directory, 0755, true)) throw new RuntimeException('ფოტოს საქაღალდე ვერ შეიქმნა.');
-                $filename = bin2hex(random_bytes(16)) . '.' . $extensions[$mime];
-                if (imv_image_storage_config()) {
-                    $url=imv_store_public_image('uploads/tourism/'.$filename,(string)file_get_contents($upload['tmp_name']));
-                } else {
-                    if (!move_uploaded_file($upload['tmp_name'], $directory . '/' . $filename)) throw new RuntimeException('ფოტო ვერ აიტვირთა.');
-                    $url='/uploads/tourism/'.$filename;
-                }
-                $photos[] = ['url' => $url, 'source' => 'Inclusive Map'];
+                $photos[] = ['url' => tourism_store_photo($upload), 'source' => 'Inclusive Map'];
             }
             if (!$photos) throw new InvalidArgumentException('ადგილს მინიმუმ ერთი ფოტო სჭირდება.');
             $place = array_merge($old, [
@@ -152,7 +171,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['tourism_action'])) {
         header('Location: ?tab=tourism&saved=1');
         exit;
     } catch (Throwable $error) {
-        $message = $error->getMessage();
+        $message = $error instanceof InvalidArgumentException ? $error->getMessage() : 'ტურიზმის მონაცემები ვერ შეინახა.';
         $msg_type = 'error';
         error_log('Tourism admin: ' . $error->getMessage());
     }

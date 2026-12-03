@@ -402,7 +402,7 @@
     if (!container) return;
     const toast = document.createElement('div');
     toast.className = 'live-notification-toast';
-    toast.style.cssText = 'background:#fff;color:#152536;border:1px solid #dce5e9;border-radius:16px;padding:14px 16px;box-shadow:0 12px 35px #14253630;pointer-events:auto;cursor:pointer;max-width:340px';
+    toast.style.cssText = 'background:#fff;color:#242424;border:1px solid #e3e3e3;border-radius:16px;padding:14px 16px;box-shadow:0 12px 35px #24242430;pointer-events:auto;cursor:pointer;max-width:340px';
     const title = document.createElement('strong');
     const body = document.createElement('div');
     title.textContent = event.title;

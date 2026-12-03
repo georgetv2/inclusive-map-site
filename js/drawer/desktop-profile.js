@@ -196,10 +196,12 @@ function updateRailChatBadges(count) {
   const number = Number(count) || 0;
   for (const element of [badge, menuBadge]) {
     if (!element) continue;
-    element.textContent = number > 99 ? '99+' : String(number);
-    element.style.display = number > 0 ? 'inline-flex' : 'none';
+    const text = number > 99 ? '99+' : String(number), display = number > 0 ? 'inline-flex' : 'none';
+    if (element.textContent !== text) element.textContent = text;
+    if (element.style.display !== display) element.style.display = display;
   }
-  if (dot) dot.style.display = number > 0 ? 'inline-block' : 'none';
+  const display = number > 0 ? 'inline-block' : 'none';
+  if (dot && dot.style.display !== display) dot.style.display = display;
 }
 window.updateRailChatBadges = updateRailChatBadges;
 
@@ -319,12 +321,16 @@ function toggleRailAccountMenu(event) {
     ['saved', en ? 'Favorites' : 'ფავორიტები', '<path d="M6 3h12v18l-6-4-6 4V3z"/>'],
     ['logout', en ? 'Log out' : 'გასვლა', '<path d="M9 4H4v16h5m5-13 5 5-5 5M8 12h11"/>']
   ];
+  if(document.body.classList.contains('desktop-command-shell')){
+    const index=items.findIndex(item=>item[0]==='my-missions');if(index>=0)items.splice(index,1);
+    if(currentUser.role==='volunteer')items.splice(1,0,['training',en?'Learning module':'სასწავლო მოდული','<path d="m2 8 10-5 10 5-10 5L2 8Zm4 3v6c4 3 8 3 12 0v-6M22 8v8"/>']);
+  }
   menu.replaceChildren();
   items.forEach(([view,label,path]) => {
     const button = document.createElement('button'); button.type = 'button'; button.setAttribute('role','menuitem');
     button.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg><span>'+label+'</span>';
     button.dataset.accountView = view;
-    button.onclick = () => { closeRailAccountMenu(); if (view === 'logout') logoutUser(); else switchDrawerView(view, {source:'account-menu'}); };
+    button.onclick = () => { closeRailAccountMenu(); if (view === 'logout') logoutUser(); else if(view === 'training')window.openVolunteerTraining?.(); else switchDrawerView(view, {source:'account-menu'}); };
     menu.append(button);
   });
   const trigger = document.querySelector('#rail-auth-profile-area .apple-rail-user-card'),rect = trigger.getBoundingClientRect();

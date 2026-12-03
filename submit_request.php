@@ -30,12 +30,30 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-$rawInput = file_get_contents("php://input");
+$rawInput = file_get_contents('php://input', false, null, 0, 32769);
+if ($rawInput === false || strlen($rawInput) > 32768) {
+    http_response_code(413);
+    exit(json_encode(['success'=>false,'error'=>'Mission request is too large']));
+}
 $input = json_decode($rawInput, true);
 
-if (!$input) {
+if (!is_array($input) || !$input) {
     echo json_encode(["success" => false, "error" => "Invalid JSON input"]);
     exit;
+}
+
+$textLimits = [
+    'place_title'=>250, 'user_name'=>160, 'user_phone'=>64, 'meeting_point'=>500, 'comment'=>2000,
+    'date_time'=>64, 'start_time'=>64, 'end_time'=>64,
+    'assistance_type'=>64, 'contact_method'=>32, 'communication_language'=>64, 'wheelchair_type'=>64,
+    'adapted_vehicle'=>16, 'assistance_animal'=>16, 'sign_language'=>32, 'time_flexibility'=>32, 'urgency'=>32,
+];
+foreach ($textLimits as $field => $limit) {
+    if (!isset($input[$field])) continue;
+    if (!is_string($input[$field]) || mb_strlen($input[$field], 'UTF-8') > $limit) {
+        http_response_code(422);
+        exit(json_encode(['success'=>false,'error'=>'Invalid or too long mission field','field'=>$field,'limit'=>$limit]));
+    }
 }
 
 $placeId = intval($input['place_id'] ?? 0);
@@ -152,6 +170,6 @@ $save->execute([$newRequest['id'],json_encode($newRequest,JSON_UNESCAPED_UNICODE
 try{require_once __DIR__.'/notification-center-helper.php';imv_notice_schema($codeDb);imv_notice_request($codeDb,[],$newRequest);}catch(Throwable $e){error_log('Request notification failed: '.$e->getMessage());}
 require_once __DIR__ . '/push_helper.php';
 maps_push_notify(['exclude_user_id' => $_SESSION['user_id']], 'ახალი მეგზურის მოთხოვნა',
-    'რუკაზე ახალი მოთხოვნა გამოჩნდა: ' . (string)$placeTitle, 'new_request', (string)$newRequest['id']);
+    'დეტალების სანახავად გახსენით აპი.', 'new_request', (string)$newRequest['id']);
 
 echo json_encode(["success" => true, "id" => $newRequest['id']]);

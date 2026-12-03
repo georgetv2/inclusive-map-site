@@ -4,9 +4,10 @@ window.togglePasswordVisibility = function(inputId, btnEl) {
   if (!input) return;
   const isPass = (input.type === 'password');
   input.type = isPass ? 'text' : 'password';
+  if (btnEl) btnEl.setAttribute('aria-pressed', String(isPass));
   const icon = btnEl ? btnEl.querySelector('.material-symbols-rounded') : null;
   if (icon) {
-    icon.textContent = isPass ? 'visibility_off' : 'visibility';
+    icon.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>' + (isPass ? '<path d="M3 3l18 18"/>' : '') + '</svg>';
   }
 };
 
@@ -72,8 +73,8 @@ function showLiveNotificationToast(title, body, actionLabel = null, onAction = n
   toast.className = 'live-notification-toast';
   toast.style.cssText = `
     background: var(--card-bg, #ffffff);
-    color: var(--heading, #0f172a);
-    border: 1px solid var(--border, #e2e8f0);
+    color: var(--heading, #171717);
+    border: 1px solid var(--border, #e7e7e7);
     border-radius: 18px;
     padding: 14px 18px;
     box-shadow: 0 12px 35px rgba(0,0,0,0.15);
@@ -91,21 +92,24 @@ function showLiveNotificationToast(title, body, actionLabel = null, onAction = n
     <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;">
       <div style="display: flex; align-items: center; gap: 8px;">
         <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 20px; vertical-align: middle;">notifications</span>
-        <strong style="font-size: 0.92rem; color: var(--primary, #0284c7); font-weight: 600;">${title}</strong>
+        <strong style="font-size: 0.92rem; color: var(--primary, #da500b); font-weight: 600;" data-notification-title></strong>
       </div>
-      <button onclick="this.closest('.live-notification-toast').remove()" style="background: none; border: none; font-size: 1.2rem; cursor: pointer; color: var(--text-light, #94a3b8); line-height: 1;">&times;</button>
+      <button onclick="this.closest('.live-notification-toast').remove()" style="background: none; border: none; font-size: 1.2rem; cursor: pointer; color: var(--text-light, #a2a2a2); line-height: 1;">&times;</button>
     </div>
-    <p style="margin: 0; font-size: 0.84rem; color: var(--text, #334155); line-height: 1.4;">${body}</p>
+    <p style="margin: 0; font-size: 0.84rem; color: var(--text, #404040); line-height: 1.4;" data-notification-body></p>
     ${actionLabel ? `
       <div style="margin-top: 4px; display: flex; justify-content: flex-end;">
-        <button class="toast-action-btn" style="background: var(--primary, #0284c7); color: white; border: none; padding: 6px 14px; border-radius: 10px; font-size: 0.8rem; font-weight: 600; cursor: pointer;">${actionLabel}</button>
+        <button class="toast-action-btn" style="background: var(--primary, #da500b); color: white; border: none; padding: 6px 14px; border-radius: 10px; font-size: 0.8rem; font-weight: 600; cursor: pointer;"></button>
       </div>
     ` : ''}
   `;
   
-  if (actionLabel && onAction) {
-    const btn = toast.querySelector('.toast-action-btn');
-    if (btn) {
+  toast.querySelector('[data-notification-title]').textContent = title;
+  toast.querySelector('[data-notification-body]').textContent = body;
+  const btn = toast.querySelector('.toast-action-btn');
+  if (btn) {
+    btn.textContent = actionLabel;
+    if (onAction) {
       btn.addEventListener('click', () => {
         onAction();
         toast.remove();
@@ -217,12 +221,7 @@ function markRequestsAsSeen(requests) {
 }
 
 function getAuthEndpoint(action) {
-  const path = window.location.pathname;
-  if (/^\/(?:en\/)?(?:u|v|projects)(?:\/|$)/.test(path)) {
-    return '/auth.php?action=' + action;
-  }
-  let base = path.endsWith('/') ? path : path.replace(/\/[^\/]*$/, '/');
-  return base + 'auth.php?action=' + action;
+  return '/auth.php?action=' + encodeURIComponent(action);
 }
 
 async function checkAuthStatus() {
@@ -259,7 +258,14 @@ async function checkAuthStatus() {
   }
 }
 
+let previousAiAccountId = '';
+
 function updateAuthProfileUI() {
+  const aiAccountId = String(currentUser?.id ?? '');
+  if (aiAccountId !== previousAiAccountId) {
+    previousAiAccountId = aiAccountId;
+    window.dispatchEvent(new Event('imv:ai-account-changed'));
+  }
   if (typeof window.syncMobileMenuAuth === 'function') window.syncMobileMenuAuth();
   if (typeof updatePublicProfileLanguage === 'function') updatePublicProfileLanguage();
   if (typeof updatePublicPersonFriendNotice === 'function') updatePublicPersonFriendNotice();
@@ -272,12 +278,12 @@ function updateAuthProfileUI() {
     if (currentUser) {
       area.innerHTML = `
         <div style="display: flex; gap: 6px; align-items: center; box-sizing: border-box;">
-          <button onclick="openChatListModal()" class="btn-back" style="cursor: pointer; height: 38px; font-family: var(--font-firago); font-weight: 500; display: inline-flex; align-items: center; gap: 6px; position: relative; color: var(--primary); border-color: rgba(0, 172, 236, 0.2);" title="${currentLanguage === 'ge' ? 'ჩატი' : 'Chat'}">
+          <button onclick="openChatListModal()" class="btn-back" style="cursor: pointer; height: 38px; font-family: var(--font-firago); font-weight: 500; display: inline-flex; align-items: center; gap: 6px; position: relative; color: var(--primary); border-color: var(--palette-line,#e7e7e4);" title="${currentLanguage === 'ge' ? 'ჩატი' : 'Chat'}">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
             <span class="btn-auth-text" style="color: var(--primary);">${currentLanguage === 'ge' ? 'ჩატი' : 'Chat'}</span>
             <span class="apple-rail-badge" id="chat-dot-desktop" style="display: none;">0</span>
           </button>
-          <button onclick="openCabinetModal()" class="btn-back" style="cursor: pointer; height: 38px; font-family: var(--font-firago); font-weight: 600; display: inline-flex; align-items: center; gap: 8px; position: relative; padding: 0 14px; border-radius: 20px; background: rgba(0, 172, 236, 0.08); border: 1.5px solid var(--primary); color: var(--primary);">
+          <button onclick="openCabinetModal()" class="btn-back" style="cursor: pointer; height: 38px; font-family: var(--font-firago); font-weight: 600; display: inline-flex; align-items: center; gap: 8px; position: relative; padding: 0 14px; border-radius: 20px; background: rgba(245,129,71, 0.08); border: 1.5px solid var(--primary); color: var(--primary);">
             <img src="${currentUser.avatar || 'https://www.w3schools.com/howto/img_avatar.png'}" style="width: 20px; height: 20px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--primary); flex-shrink: 0;">
             <span class="btn-auth-text">${currentLanguage === 'ge' ? 'კაბინეტი' : 'Profile'}</span>
             <span class="notification-dot" id="cabinet-dot-desktop" style="top: -2px; right: -2px;"></span>
@@ -306,7 +312,7 @@ function updateAuthProfileUI() {
             <span class="apple-rail-badge" id="dock-chat-dot" style="display: none; top: -2px; right: -2px;">0</span>
           </button>
           <button onclick="openCabinetModal()" class="dock-btn-secondary" title="${currentLanguage === 'ge' ? 'კაბინეტი' : 'Profile'}" style="padding: 3px; border-radius: 9999px; display: flex; align-items: center; justify-content: center;">
-            <img src="${currentUser.avatar || 'https://www.w3schools.com/howto/img_avatar.png'}" class="dock-avatar" referrerpolicy="no-referrer" onerror="this.onerror=null; this.src='/hub_logo.png';" style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 2px solid var(--primary, #0284c7); box-shadow: 0 2px 8px rgba(2, 132, 199, 0.25);">
+            <img src="${currentUser.avatar || 'https://www.w3schools.com/howto/img_avatar.png'}" class="dock-avatar" referrerpolicy="no-referrer" onerror="this.onerror=null; this.src='/hub_logo.png';" style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 2px solid var(--palette-line,#e7e7e4); box-shadow: 0 2px 8px rgba(218,80,11, 0.25);">
             <span class="notification-dot" id="dock-cabinet-dot" style="top: -2px; right: -2px;"></span>
           </button>
           <button onclick="logoutUser()" class="dock-btn-logout" title="${currentLanguage === 'ge' ? 'გასვლა' : 'Logout'}" style="padding: 6px; display: flex; align-items: center; justify-content: center;">
@@ -325,6 +331,11 @@ function updateAuthProfileUI() {
 
   if (mobileArea) {
     const mobileSavedBtn = document.getElementById('mobile-saved-btn');
+    const mobileMissionsBtn = document.getElementById('mobile-missions-btn');
+    const requester = currentUser?.role === 'requester';
+    // Set the full dock layout before the chat button first becomes visible.
+    document.body.classList.toggle('mobile-requester-missions', requester);
+    if (mobileMissionsBtn) mobileMissionsBtn.style.display = requester ? 'flex' : 'none';
     if (currentUser) {
       ensureCabinetChatModals();
       mobileArea.innerHTML = `
@@ -359,6 +370,15 @@ function updateAuthProfileUI() {
 
 function updateAuthModalLanguage(lang) {
   const isEn = lang === 'en';
+  document.querySelectorAll('[data-verification-prefix]').forEach(el => {
+    el.textContent = isEn ? 'I would like to take part in the venue' : 'მსურს მონაწილეობა მივიღო ობიექტების';
+  });
+  document.querySelectorAll('[data-verification-program]').forEach(el => {
+    el.textContent = isEn ? 'accessibility verification programme' : 'ხელმისაწვდომობის გადამოწმების პროგრამაში';
+  });
+  document.querySelectorAll('[data-verification-optional]').forEach(el => {
+    el.textContent = isEn ? '(optional)' : '(არასავალდებულო)';
+  });
   
   const modalTitle = document.getElementById('txt-auth-title');
   if (modalTitle) {
@@ -543,14 +563,14 @@ function switchAuthTab(tab) {
   if (tabLogin) {
     tabLogin.className = isLogin ? 'auth-tab-btn active' : 'auth-tab-btn';
     tabLogin.style.background = isLogin ? '#ffffff' : 'transparent';
-    tabLogin.style.color = isLogin ? '#0284c7' : '#64748b';
+    tabLogin.style.color = isLogin ? '#da500b' : '#737373';
     tabLogin.style.boxShadow = isLogin ? '0 2px 6px rgba(0,0,0,0.08)' : 'none';
   }
 
   if (tabRegister) {
     tabRegister.className = isLogin ? 'auth-tab-btn' : 'auth-tab-btn active';
     tabRegister.style.background = isLogin ? 'transparent' : '#ffffff';
-    tabRegister.style.color = isLogin ? '#64748b' : '#0284c7';
+    tabRegister.style.color = isLogin ? '#737373' : '#da500b';
     tabRegister.style.boxShadow = isLogin ? 'none' : '0 2px 6px rgba(0,0,0,0.08)';
   }
 
@@ -567,7 +587,6 @@ window.closeAuthModal = closeAuthModal;
 window.switchAuthTab = switchAuthTab;
 
 let pendingGooglePayload = null;
-let pendingFacebookRegistration = false;
 
 async function handleGoogleCredentialResponse(response) {
   if (!response || !response.credential) return;
@@ -582,7 +601,6 @@ async function handleGoogleCredentialResponse(response) {
     
     if (data.success) {
       if (data.require_role) {
-        pendingFacebookRegistration = false;
         pendingGooglePayload = data.google_payload;
         closeAuthModal();
         openGoogleRoleModal();
@@ -597,6 +615,7 @@ async function handleGoogleCredentialResponse(response) {
         } else {
           if (isVolunteerMode) toggleVolunteerMode(false);
         }
+        if(window.returnToPlaceAfterAuth?.())return;
         if (typeof switchDrawerView === 'function' && window.innerWidth > 768) {
           switchDrawerView('cabinet');
         }
@@ -635,18 +654,18 @@ function selectGoogleRole(role) {
       volCard.style.background = 'rgba(34, 197, 94, 0.05)';
     }
     if (reqCard) {
-      reqCard.style.borderColor = 'var(--border, #e2e8f0)';
+      reqCard.style.borderColor = 'var(--border, #e7e7e7)';
       reqCard.style.background = '#ffffff';
     }
     if (volCheck) volCheck.style.display = 'block';
     if (reqCheck) reqCheck.style.display = 'none';
   } else {
     if (reqCard) {
-      reqCard.style.borderColor = 'var(--primary, #0284c7)';
+      reqCard.style.borderColor = 'var(--primary, #da500b)';
       reqCard.style.background = 'rgba(2, 132, 199, 0.05)';
     }
     if (volCard) {
-      volCard.style.borderColor = 'var(--border, #e2e8f0)';
+      volCard.style.borderColor = 'var(--border, #e7e7e7)';
       volCard.style.background = '#ffffff';
     }
     if (reqCheck) reqCheck.style.display = 'block';
@@ -662,7 +681,6 @@ function closeGoogleRoleModal() {
     modal.style.display = 'none';
   }
   pendingGooglePayload = null;
-  pendingFacebookRegistration = false;
 }
 
 async function handleGoogleRoleSubmit(e) {
@@ -676,7 +694,7 @@ async function handleGoogleRoleSubmit(e) {
   const phone = document.getElementById('google-reg-phone').value.trim();
   
   try {
-    const res = await fetch(getAuthEndpoint(pendingFacebookRegistration ? 'complete_facebook_register' : 'complete_google_register'), {
+    const res = await fetch(getAuthEndpoint('complete_google_register'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -685,7 +703,8 @@ async function handleGoogleRoleSubmit(e) {
         full_name: pendingGooglePayload.full_name,
         picture: pendingGooglePayload.picture,
         role: role,
-        phone: phone
+        phone: phone,
+        verification_program_interest: !!document.getElementById('google-reg-verification')?.checked
       })
     });
     const data = await res.json();
@@ -701,6 +720,7 @@ async function handleGoogleRoleSubmit(e) {
       } else {
         if (isVolunteerMode) toggleVolunteerMode(false);
       }
+      if(window.returnToPlaceAfterAuth?.())return;
       if (typeof switchDrawerView === 'function' && window.innerWidth > 768) {
         switchDrawerView('cabinet');
       }
@@ -713,14 +733,61 @@ async function handleGoogleRoleSubmit(e) {
   }
 }
 
-window.addEventListener('DOMContentLoaded', async () => {
-  const url=new URL(location.href), result=url.searchParams.get('facebook_auth');if(!result)return;
-  url.searchParams.delete('facebook_auth');history.replaceState(history.state,'',url.pathname+url.search+url.hash);
-  if(result==='register'){
-    try{const response=await fetch(getAuthEndpoint('facebook_registration_status'),{cache:'no-store'}),data=await response.json();if(!data.pending)throw Error('expired');pendingFacebookRegistration=true;pendingGooglePayload={};openGoogleRoleModal();const text=document.querySelector('#google-role-modal .scanner-modal-content > p');if(text)text.textContent=currentLanguage==='ge'?'Facebook-ით რეგისტრაციის დასასრულებლად აირჩიე სტატუსი.':'Choose your role to finish Facebook registration.';}catch{showToast(currentLanguage==='ge'?'თავიდან შედი Facebook-ით.':'Sign in with Facebook again.','error');}
-  }else if(result==='signed_in'){await checkAuthStatus();}
-  else if(result!=='cancelled')showToast(currentLanguage==='ge'?(result==='missing_email'?'Facebook-მა ელფოსტა არ მოგვაწოდა. გადაამოწმე Facebook-ის ელფოსტა და ნებართვა.':'Facebook-ით შესვლა ვერ მოხერხდა. სცადე ხელახლა.'):'Facebook login failed. Check that Facebook can share your email and try again.','error');
-});
+window.configureInitialPassword = function(prefix) {
+  const current = document.getElementById(prefix + 'current-password');
+  const next = document.getElementById(prefix + 'new-password');
+  if (!current || !next || !currentUser) return;
+  const firstPassword = !!currentUser.google_id && currentUser.has_password === false;
+  const title = prefix === 'edit-' ? document.getElementById('txt-edit-sec-title') : null;
+  if (title) title.textContent = firstPassword
+    ? (currentLanguage === 'ge' ? 'პაროლის დაყენება (სურვილისამებრ)' : 'Set password (optional)')
+    : (currentLanguage === 'ge' ? 'პაროლის შეცვლა (სურვილისამებრ)' : 'Change password (optional)');
+  const currentGroup = current.closest('.drawer-form-group, .form-group') || current.parentElement;
+  currentGroup.hidden = firstPassword;
+  let button = document.getElementById(prefix + 'set-password');
+  if (!button) {
+    button = document.createElement('button');
+    button.type = 'button';
+    button.id = prefix + 'set-password';
+    button.className = 'btn-primary';
+    next.parentElement.after(button);
+  }
+  button.hidden = !firstPassword;
+  button.textContent = currentLanguage === 'ge' ? 'პაროლის დაყენება' : 'Set password';
+  button.onclick = async () => {
+    const owner = currentUser.id;
+    const confirm = document.getElementById(prefix + 'confirm-password');
+    if (confirm && next.value !== confirm.value) {
+      showToast(currentLanguage === 'ge' ? 'პაროლები არ ემთხვევა' : 'Passwords do not match', 'error');
+      return;
+    }
+    button.disabled = true;
+    try {
+      const response = await fetch('/update_profile.php', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({action: 'set_initial_password', new_password: next.value})
+      });
+      const data = await response.json();
+      if (!data.success) throw new Error(data.error || 'Could not set password');
+      if (!currentUser || currentUser.id !== owner) return;
+      currentUser.has_password = true;
+      localStorage.setItem('inclusivehub_user', JSON.stringify(currentUser));
+      next.value = '';
+      if (confirm) confirm.value = '';
+      current.value = '';
+      window.configureInitialPassword(prefix);
+      showToast(currentLanguage === 'ge'
+        ? 'პაროლი დაყენებულია. შეგიძლია იმავე ელფოსტით და პაროლით შეხვიდე.'
+        : 'Password set. You can now sign in with the same email and password.', 'success');
+    } catch (error) {
+      showToast(error.message, 'error');
+    } finally {
+      button.disabled = false;
+    }
+  };
+};
+
 window.handleGoogleCredentialResponse = handleGoogleCredentialResponse;
 window.closeGoogleRoleModal = closeGoogleRoleModal;
 window.handleGoogleRoleSubmit = handleGoogleRoleSubmit;
@@ -817,7 +884,8 @@ async function handleRegisterSubmit(e) {
         age: age,
         username: username,
         password: password,
-        role: role
+        role: role,
+        verification_program_interest: !!document.getElementById('reg-verification')?.checked
       })
     });
     const data = await res.json();
@@ -846,6 +914,15 @@ async function handleRegisterSubmit(e) {
   }
 }
 
+window.addEventListener('storage', event => {
+  if (event.key !== 'inclusivehub_user' || !event.oldValue) return;
+  try {
+    if (JSON.parse(event.oldValue)?.id !== JSON.parse(event.newValue || 'null')?.id) {
+      window.dispatchEvent(new Event('imv:account-logout'));
+    }
+  } catch {}
+});
+
 async function logoutUser() {
   if (typeof closeCabinetModal === 'function') closeCabinetModal();
   if (typeof closeChatModal === 'function') closeChatModal();
@@ -855,15 +932,10 @@ async function logoutUser() {
   }
 
   try {
+    window.dispatchEvent(new Event('imv:account-logout'));
     currentUser = null;
     localStorage.removeItem('inclusivehub_user');
     
-    // Clear remember_user_id and session cookies in browser JS
-    document.cookie = "remember_user_id=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=.inclusivehub.ge;";
-    document.cookie = "remember_user_id=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
-    document.cookie = "PHPSESSID=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=.inclusivehub.ge;";
-    document.cookie = "PHPSESSID=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
-
     await fetch(getAuthEndpoint('logout'));
     
     if (notificationPollInterval) {
@@ -880,7 +952,14 @@ async function logoutUser() {
   }
 }
 
+const desktopCabinetViewport = window.matchMedia('(min-width: 769px)');
+
 window.openCabinetModal = async function() {
+  if (desktopCabinetViewport.matches) {
+    window.closeCabinetModal();
+    window.switchDrawerView('cabinet');
+    return;
+  }
   await ensureCabinetChatModals();
   if (window.innerWidth <= 768 && typeof window.ensureCabinetStylesLoaded === 'function') {
     await window.ensureCabinetStylesLoaded().catch(() => {});
@@ -891,6 +970,11 @@ window.openCabinetModal = async function() {
   }
   if (document.getElementById('auth-modal')?.classList.contains('active') && typeof closeAuthModal === 'function') {
     closeAuthModal();
+  }
+  if (desktopCabinetViewport.matches) {
+    window.closeCabinetModal();
+    window.switchDrawerView('cabinet');
+    return;
   }
   const modal = document.getElementById('cabinet-modal');
   if (modal) {
@@ -911,6 +995,10 @@ window.closeCabinetModal = function() {
     panel?.style.removeProperty('pointer-events');
   }
 };
+
+desktopCabinetViewport.addEventListener('change', event => {
+  if (event.matches) window.closeCabinetModal();
+});
 
 window.cabinetMainTab = window.cabinetMainTab || 'missions';
 window.cabinetRequestsData = null;

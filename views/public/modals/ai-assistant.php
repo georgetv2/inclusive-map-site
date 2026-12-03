@@ -1,6 +1,7 @@
 <!-- AI Accessibility Assistant Chatbot -->
   <button type="button" class="ai-chat-bubble" id="ai-chat-bubble" onclick="toggleAiChat()" aria-controls="ai-chat-panel" aria-expanded="false" title="<?php echo $is_en ? 'AI Assistant' : 'AI ასისტენტი'; ?>" aria-label="<?php echo $is_en ? 'Inclusive Assistant Chat' : 'ინკლუზიური მეგზური ჩატი'; ?>">
     <span class="ai-siri-orb" aria-hidden="true"></span>
+    <svg class="ai-chat-mobile-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.8-3.6A8.5 8.5 0 1 1 21 11.5Z"/><path d="M9 11.5h6"/></svg>
   </button>
 
   <div class="ai-chat-panel" id="ai-chat-panel">

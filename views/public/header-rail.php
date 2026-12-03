@@ -1,7 +1,7 @@
 <!-- Header -->
   <header>
     <a href="https://inclusivemap.app" class="logo-container" id="logo-maps-link">
-      <picture><source media="(max-width: 768px)" srcset="/images/logo-mobile-heart-20261014-opt.webp"><img src="/images/logo-desktop-heart-20261014-opt.webp" id="logo-maps-img" alt="Inclusive Map" style="height: 46px; max-height: 46px; object-fit: contain; display: block;" width="195" height="46"></picture>
+      <picture><source media="(max-width: 768px)" srcset="/images/inclusivemap-mark-20261112.webp"><img src="/images/inclusivemap-wordmark-20261112.webp" id="logo-maps-img" alt="Inclusive Map" style="height: 46px; max-height: 46px; object-fit: contain; display: block;" width="195" height="46"></picture>
     </a>
     
     <div id="header-center-target" class="header-center-desktop"></div>
@@ -49,14 +49,14 @@
     <div class="apple-rail-top">
       <div class="apple-rail-brand">
         <a href="https://inclusivemap.app<?php echo $is_en ? '/en' : ''; ?>" class="apple-rail-logo-link" id="rail-logo-link" title="Inclusive Hub Maps">
-          <picture><source media="(max-width: 768px)" srcset="/images/logo-mobile-heart-20261014-opt.webp"><img src="/images/logo-desktop-heart-20261014-opt.webp" id="rail-logo-img" class="apple-rail-logo-img" alt="Inclusive Map"></picture>
+          <picture><source media="(max-width: 768px)" srcset="/images/inclusivemap-mark-20261112.webp"><img src="/images/inclusivemap-wordmark-20261112.webp" id="rail-logo-img" class="apple-rail-logo-img" alt="Inclusive Map"></picture>
         </a>
       </div>
       <button id="apple-rail-collapse-btn" class="apple-rail-toggle-btn" onclick="toggleAppleRailCollapse()" title="<?php echo $is_en ? 'Collapse / Expand Sidebar' : 'მენიუს შეკეცვა / ჩამოშლა'; ?>" aria-label="Toggle Rail">
         <svg aria-hidden="true" class="apple-rail-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="15 18 9 12 15 6"></polyline>
         </svg>
-        <img src="/images/logo-mobile-heart-20261014-opt.webp" class="apple-rail-collapsed-logo" alt="" aria-hidden="true" style="object-fit: contain; object-position: center;">
+        <img src="/images/inclusivemap-mark-20261112.webp" class="apple-rail-collapsed-logo" alt="" aria-hidden="true" style="object-fit: contain; object-position: center;">
       </button>
     </div>
 
@@ -147,10 +147,6 @@
         <div class="apple-rail-item-icon" aria-hidden="true"><span class="material-symbols-rounded">storefront</span></div>
         <span class="apple-rail-item-label" aria-hidden="true"><?php echo $is_en ? 'For businesses' : 'ბიზნესისთვის'; ?></span>
       </a>
-      <button type="button" class="apple-rail-item" id="rail-btn-statistics" onclick="switchDrawerView('statistics')" aria-label="<?= $is_en ? 'City statistics' : 'ქალაქების სტატისტიკა' ?>">
-        <div class="apple-rail-item-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20h16M6 16v-5m6 5V4m6 12V8"/></svg></div>
-        <span class="apple-rail-item-label"><?= $is_en ? 'Statistics' : 'სტატისტიკა' ?></span>
-      </button>
     </nav>
 
     <!-- Bottom Section: Cabinet, Auth & Settings (Lang & Theme) -->
@@ -160,16 +156,14 @@
       <div id="rail-auth-quick-menu" class="apple-rail-auth-menu" style="display: none;">
         <button class="apple-rail-auth-menu-item" id="rail-auth-menu-messages" onclick="switchDrawerView('messages');" aria-label="<?php echo $is_en ? 'Chat' : 'ჩატი'; ?>">
           <div class="auth-menu-icon" aria-hidden="true" style="position: relative;">
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-            </svg>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><g><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><line x1="16" y1="12" x2="16" y2="12"/><line x1="12" y1="12" x2="12" y2="12"/><line x1="8" y1="12" x2="8" y2="12"/></g></svg>
             <span class="apple-rail-badge" id="rail-auth-menu-msg-badge" style="display: none; top: -4px; right: -6px;">0</span>
           </div>
           <span class="auth-menu-label" aria-hidden="true" id="rail-auth-txt-messages"><?php echo $is_en ? 'Chat' : 'ჩატი'; ?></span>
         </button>
         <button class="apple-rail-auth-menu-item" id="rail-auth-menu-missions" onclick="switchCabinetDrawerTab('missions'); switchDrawerView('cabinet');" aria-label="<?php echo $is_en ? 'My Missions' : 'ჩემი მისიები'; ?>">
           <div class="auth-menu-icon" aria-hidden="true">
-            <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 20px; color: #0284c7;">assignment</span>
+            <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 20px; color: #da500b;">assignment</span>
           </div>
           <span class="auth-menu-label" aria-hidden="true" id="rail-auth-txt-missions"><?php echo $is_en ? 'My Missions' : 'ჩემი მისიები'; ?></span>
         </button>
@@ -211,6 +205,7 @@
           <svg aria-hidden="true" class="sun-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="4.22" x2="19.78" y2="5.64"></line></svg>
         </button>
       </div>
+      <a class="apple-rail-business-link" href="<?= $is_en ? '/en/business' : '/business' ?>"><?= $is_en ? 'For business' : 'ბიზნესისთვის' ?></a>
     </div>
   </aside>
 

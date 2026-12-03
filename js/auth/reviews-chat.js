@@ -1,11 +1,29 @@
 window.imvEnsureChatTools=window.imvEnsureChatTools||async function(){if(window.imvChatSend)return;if(!window.imvChatToolsLoading)window.imvChatToolsLoading=new Promise((resolve,reject)=>{if(!document.querySelector('link[href*="interface-refinements.css"]')){const css=document.createElement('link');css.rel='stylesheet';css.href='/assets/css/interface-refinements.css?v=20261018-1';document.head.append(css);}const script=document.createElement('script');script.src='/assets/js/interface-refinements.js?v=20261018-1';script.onload=resolve;script.onerror=()=>{window.imvChatToolsLoading=null;reject(Error('Chat tools could not load. Refresh and retry.'));};document.head.append(script);});await window.imvChatToolsLoading;};
+function imvChatImage(value) {
+  if (typeof value !== 'string' || !value) return '';
+  try {
+    const url = new URL(value, location.origin);
+    if (url.username || url.password) return '';
+    if (url.origin === location.origin && (/^\/uploads\//.test(url.pathname) || url.pathname === '/private-image.php')) return url.href;
+    if (url.protocol === 'https:' && ['images.inclusivemap.app', 'maps2.inclusivehub.ge'].includes(url.hostname)) return url.href;
+  } catch {}
+  return '';
+}
+function imvChatAvatar(value) {
+  if (typeof value !== 'string' || !value) return '';
+  try {
+    const url = new URL(value, location.origin);
+    if (url.protocol === 'https:' && !url.username && !url.password) return url.href;
+  } catch {}
+  return '';
+}
 async function acOpenPhoto(src){if(!document.getElementById('chat-lightbox-modal')&&typeof ensureCabinetChatModals==='function')await ensureCabinetChatModals();document.getElementById('chat-lightbox-modal')?.style.setProperty('z-index','400150','important');openChatImageLightbox(src);}
 const acText=(ge,en)=>currentLanguage==='en'?en:ge;
-function acStyles(){if(document.getElementById('admin-chat-style'))return;const link=document.createElement('link');link.id='admin-chat-style';link.rel='stylesheet';link.href='/assets/css/admin-chat.css?v=20261105-forest-palette-1';document.head.append(link);}
+function acStyles(){if(document.getElementById('admin-chat-style'))return;const link=document.createElement('link');link.id='admin-chat-style';link.rel='stylesheet';link.href='/assets/css/admin-chat.css?v=20261122-neutral-chat-3';document.head.append(link);}
 function acBody(message){return currentLanguage==='en'?(message?.message_en||message?.message_ge||message?.message||''):(message?.message_ge||message?.message_en||message?.message||'');}
 function acCard(chat,drawer=false){acStyles();const unread=isChatUnread(chat),preview=acBody(chat.last_message)||acText('ფოტო','Photo');return `<button type="button" class="ac-pinned-card ${unread?'unread':''}" onclick="${drawer?"openDrawerChatThread('administration','','','','')":"openChatModalFromList('administration','','')"}" aria-label="${acText('ადმინისტრაციის ჩატი','Administration chat')}${unread?' · '+acText('წაუკითხავი','Unread'):''}"><span class="ac-team-icon material-symbols-rounded" aria-hidden="true">verified</span><span class="ac-card-copy"><strong>${acText('ადმინისტრაცია','Administration')} <svg class="ac-pin" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m16 3 5 5-4 1-3 5v4l-4-4-5-3 4-1 3-3 1-4Z"/><path d="m10 14-6 6"/></svg></strong><span>${vrEscape(preview)}</span><small>Inclusive Map · ${acText('ოფიციალური შეტყობინებები','Official announcements')}</small></span>${unread?'<span class="ac-unread-dot" aria-hidden="true"></span>':''}</button>`;}
 function acComposer(formId,isAdmin){acStyles();const form=document.getElementById(formId);if(!form)return;form.classList.toggle('ac-composer-hidden',isAdmin);if(isAdmin)form.style.setProperty('display','none','important');else form.style.removeProperty('display');const id=formId+'-admin-note';document.getElementById(id)?.remove();if(isAdmin){const note=document.createElement('p');note.id=id;note.className='ac-readonly-note';note.textContent=acText('ადმინისტრაციის ოფიციალური შეტყობინებები · ეს ჩატი ყოველთვის შენთან რჩება.','Official announcements from our team · This conversation stays pinned.');form.before(note);}}
-function acAnnouncement(msg){acStyles();const image=/^\/uploads\/admin-chat\/[a-f0-9]{32}\.(jpg|png|webp|gif)$/.test(msg.image_url||'')?`<img src="${vrEscape(msg.image_url)}" alt="${acText('ადმინისტრაციის შეტყობინების ფოტო','Image from the Inclusive Map team')}" loading="lazy" tabindex="0" role="button" onclick="acOpenPhoto(this.src)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();acOpenPhoto(this.src)}">`:'';const action=msg.action_key==='training'?`<button type="button" class="ac-message-action" onclick="closeChatModal();window.openVolunteerTraining?.()">${acText('კურსის დაწყება / გაგრძელება','Start / continue course')} <span aria-hidden="true">↗</span></button>`:msg.action_key==='features'?`<button type="button" class="ac-message-action" onclick="closeChatModal();openDockModal('dock-modal-about')">${acText('გაიცანი Inclusive Map','Explore Inclusive Map')} <span aria-hidden="true">↗</span></button>`:'';return `<article class="ac-announcement"><div class="ac-message-head"><span class="material-symbols-rounded" aria-hidden="true">verified</span> Inclusive Map <small>${acText('ადმინისტრაცია','Team')}</small></div>${image}<p>${vrEscape(acBody(msg))}</p>${action}<time datetime="${new Date(msg.timestamp*1000).toISOString()}">${vrEscape(new Date(msg.timestamp*1000).toLocaleString(currentLanguage==='en'?'en-GB':'ka-GE',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}))}</time></article>`;}
+function acAnnouncement(msg){acStyles();const image=/^\/private-image\.php\?file=admin_[a-f0-9]{32}\.(jpg|png|webp|gif)$/.test(msg.image_url||'')?`<img src="${vrEscape(msg.image_url)}" alt="${acText('ადმინისტრაციის შეტყობინების ფოტო','Image from the Inclusive Map team')}" loading="lazy" tabindex="0" role="button" onclick="acOpenPhoto(this.src)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();acOpenPhoto(this.src)}">`:'';const action=msg.action_key==='training'?`<button type="button" class="ac-message-action" onclick="closeChatModal();window.openVolunteerTraining?.()">${acText('კურსის დაწყება / გაგრძელება','Start / continue course')} <span aria-hidden="true">↗</span></button>`:msg.action_key==='features'?`<button type="button" class="ac-message-action" onclick="closeChatModal();openDockModal('dock-modal-about')">${acText('გაიცანი Inclusive Map','Explore Inclusive Map')} <span aria-hidden="true">↗</span></button>`:'';return `<article class="ac-announcement"><div class="ac-message-head"><span class="material-symbols-rounded" aria-hidden="true">verified</span> Inclusive Map <small>${acText('ადმინისტრაცია','Team')}</small></div>${image}<p>${vrEscape(acBody(msg))}</p>${action}<time datetime="${new Date(msg.timestamp*1000).toISOString()}">${vrEscape(new Date(msg.timestamp*1000).toLocaleString(currentLanguage==='en'?'en-GB':'ka-GE',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}))}</time></article>`;}
 
 // Volunteer reviews: anonymous public data, accessible forms and private cases.
 const vrText=(ge,en)=>currentLanguage==='ge'?ge:en;
@@ -54,8 +72,8 @@ async function openChatModal(requestId, requesterName, volunteerName) {
   if(!modal.querySelector('.chat-return-list')){
     const header=[...modal.querySelector('.scanner-modal-content').children].find(el=>el.querySelector('#chat-title'));
     if(header){
-      const back=document.createElement('button');back.type='button';back.className='chat-return-list';back.setAttribute('aria-label',acText('ჩატების სიაში დაბრუნება','Back to conversations'));back.innerHTML='<span class="material-symbols-rounded" aria-hidden="true">arrow_back</span><span>'+acText('უკან','Back')+'</span>';back.onclick=event=>{event.stopPropagation();closeChatModal();openChatListModal();};header.prepend(back);
-      if(!document.getElementById('chat-return-list-style')){const style=document.createElement('style');style.id='chat-return-list-style';style.textContent='#chat-modal .chat-return-list{display:none}@media(max-width:768px){#chat-modal .chat-return-list{display:inline-flex;align-items:center;gap:3px;flex:none;min-height:36px;padding:5px 7px;border:0;border-radius:9px;background:var(--background,#f1f5f9);color:var(--heading,#172b43);font:600 12px var(--font-firago),sans-serif;cursor:pointer}#chat-modal .chat-return-list .material-symbols-rounded{font-size:19px}#chat-modal .scanner-modal-content>div:first-child>div{min-width:0;flex:1}#chat-modal #chat-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}';document.head.append(style);}
+      const back=document.createElement('button');back.type='button';back.className='chat-return-list';back.setAttribute('aria-label',acText('ჩატების სიაში დაბრუნება','Back to conversations'));back.textContent=acText('უკან','Back');back.onclick=event=>{event.stopPropagation();closeChatModal();openChatListModal();};header.prepend(back);
+      if(!document.getElementById('chat-return-list-style')){const style=document.createElement('style');style.id='chat-return-list-style';style.textContent='#chat-modal .chat-return-list{display:none}@media(max-width:768px){#chat-modal .chat-return-list{display:inline-flex;align-items:center;gap:3px;flex:none;min-height:36px;padding:5px 7px;border:0;border-radius:9px;background:var(--background,#f4f4f4);color:var(--heading,#2a2a2a);font:600 12px var(--font-firago),sans-serif;cursor:pointer}#chat-modal .chat-return-list .material-symbols-rounded{font-size:19px}#chat-modal .scanner-modal-content>div:first-child>div{min-width:0;flex:1}#chat-modal #chat-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}';document.head.append(style);}
     }
   }
 
@@ -75,14 +93,15 @@ async function openChatModal(requestId, requesterName, volunteerName) {
     const isGeLang = typeof currentLanguage !== 'undefined' ? currentLanguage === 'ge' : true;
     const noteStrip = document.createElement('div');
     noteStrip.id = 'chat-mission-note-strip';
-    noteStrip.style.cssText = 'background: rgba(2, 132, 199, 0.08); border-bottom: 1px solid rgba(2, 132, 199, 0.2); padding: 8px 16px; font-size: 0.78rem; display: flex; align-items: flex-start; gap: 8px; color: var(--heading, #0f172a); font-family: var(--font-firago, sans-serif);';
+    noteStrip.style.cssText = 'background: rgba(218,80,11, 0.08); border-bottom: 1px solid rgba(218,80,11, 0.2); padding: 8px 16px; font-size: 0.78rem; display: flex; align-items: flex-start; gap: 8px; color: var(--heading, #171717); font-family: var(--font-firago, sans-serif);';
     noteStrip.innerHTML = `
       <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 18px; vertical-align: middle;">edit_note</span>
       <div style="flex: 1; min-width: 0;">
-        <strong style="color: var(--primary, #0284c7); font-size: 0.72rem; display: block; font-weight: 700;">${isGeLang ? 'შშმ პირის დამატებითი შენიშვნა / კომენტარი:' : 'Requester Note / Special Instructions:'}</strong>
-        <span style="display: block; font-weight: 500; color: var(--text, #334155); line-height: 1.35; margin-top: 2px;">${associatedReq.comment}</span>
+        <strong style="color: var(--primary, #da500b); font-size: 0.72rem; display: block; font-weight: 700;">${isGeLang ? 'შშმ პირის დამატებითი შენიშვნა / კომენტარი:' : 'Requester Note / Special Instructions:'}</strong>
+        <span style="display: block; font-weight: 500; color: var(--text, #404040); line-height: 1.35; margin-top: 2px;" data-mission-note></span>
       </div>
     `;
+    noteStrip.querySelector('[data-mission-note]').textContent = associatedReq.comment;
     const chatModalContent = document.querySelector('#chat-modal .scanner-modal-content');
     if (chatModalContent) {
       const chatMessages = document.getElementById('chat-messages-container');
@@ -101,7 +120,7 @@ async function openChatModal(requestId, requesterName, volunteerName) {
   if (subtitleEl) subtitleEl.textContent = requestId==='administration'?acText('ოფიციალური შეტყობინებები','Official announcements'):isGroup ? (groupChat?.group_participants||[]).join(' · ') : (currentLanguage === 'ge' ? 'აქტიური საუბარი' : 'Active conversation');
   
   const container = document.getElementById('chat-messages-container');
-  if (container) container.innerHTML = `<div style="text-align:center; padding:20px; color:var(--text-light); font-family:var(--font-firago);">${currentLanguage === 'ge' ? 'ჩატვირთვა...' : 'Loading...'}</div>`;
+  if (container) container.innerHTML = imvLoadingSkeleton('messages', acText('შეტყობინებები იტვირთება…', 'Loading messages…'));
   
   // The chat replaces the current account/mission overlay instead of sitting behind it.
   if (typeof window.closeMobileMissions === 'function') window.closeMobileMissions();
@@ -132,17 +151,17 @@ function closeChatModal() {
 async function loadChatMessages(scrollToBottom = false) {
   if (!activeChatRequestId) return;
   const loadedRequestId = activeChatRequestId;
+  const container = document.getElementById('chat-messages-container');
+  if (!container) return;
   try {
     const data=await window.loadIncrementalFeed('/chat.php',{request_id:loadedRequestId,delta:1,lang:currentLanguage},'modal-thread:'+loadedRequestId);
     data.messages=data.rows;
     if(activeChatRequestId===loadedRequestId&&String(loadedRequestId).startsWith('group:')&&data.group_participants)document.getElementById('chat-subtitle').textContent=data.group_participants.join(' · ');
-    if(!data.changed&&!scrollToBottom)return;
     if (activeChatRequestId !== loadedRequestId) return;
+    if (!data.changed && !scrollToBottom && !container.querySelector('.imv-skeleton, .imv-chat-load-error')) return;
     if (data.success) {
-      const container = document.getElementById('chat-messages-container');
-      if (!container) return;
       if (data.messages.length === 0) {
-        container.innerHTML = `<div style="text-align:center; padding:40px 20px; color:var(--text-light); font-family:var(--font-firago); font-size:0.84rem;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 20px; vertical-align: middle; color: #3b82f6; margin-right: 4px;">waving_hand</span> ${currentLanguage === 'ge' ? 'მიესალმეთ ერთმანეთს ჩატში!' : 'Say hello to each other in chat!'}</div>`;
+        container.innerHTML = `<div style="text-align:center; padding:40px 20px; color:var(--text-light); font-family:var(--font-firago); font-size:0.84rem;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 20px; vertical-align: middle; color: #e7550c; margin-right: 4px;">waving_hand</span> ${currentLanguage === 'ge' ? 'მიესალმეთ ერთმანეთს ჩატში!' : 'Say hello to each other in chat!'}</div>`;
         return;
       }
       
@@ -161,24 +180,23 @@ async function loadChatMessages(scrollToBottom = false) {
         const bubbleClass = isMe ? 'sent' : 'received';
         const timeStr = new Date(msg.timestamp * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         
-        let imgHtml = '';
-        if (msg.image_url) {
-          imgHtml = `<img src="${msg.image_url}" class="chat-bubble-image" onclick="openChatImageLightbox('${msg.image_url}')" alt="Chat Image" style="cursor: pointer;">`;
-        }
-        
-        const avatarUrl = msg.sender_avatar || 'https://www.w3schools.com/howto/img_avatar.png';
-        const avatarChar = msg.sender_name ? msg.sender_name.charAt(0).toUpperCase() : 'U';
-        
-        const avatarHtml = msg.sender_avatar
-          ? `<img src="${msg.sender_avatar}" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover; flex-shrink: 0;" title="${msg.sender_name}">`
-          : `<div style="width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--secondary)); display: flex; align-items: center; justify-content: center; color: white; font-size: 0.75rem; font-weight: 700; flex-shrink: 0;" title="${msg.sender_name}">${avatarChar}</div>`;
-        
+        const imageUrl = imvChatImage(msg.image_url);
+        const imgHtml = imageUrl ? `<img src="${vrEscape(imageUrl)}" class="chat-bubble-image" onclick="openChatImageLightbox(this.src)" alt="Chat Image" style="cursor:pointer">` : '';
+        const avatarUrl = imvChatAvatar(msg.sender_avatar);
+        const senderName = vrEscape(msg.sender_name || '');
+        const avatarChar = vrEscape(String(msg.sender_name || 'U').charAt(0).toUpperCase());
+        const guideAvatar = msg.sender_is_mission_guide === true
+          ? ` class="chat-guide-avatar" role="img" aria-label="${senderName} · ${acText('მოხალისე','Volunteer')}"`
+          : '';
+        const avatarHtml = avatarUrl
+          ? `<img src="${vrEscape(avatarUrl)}"${guideAvatar} style="width:28px;height:28px;border-radius:50%;object-fit:cover;flex-shrink:0" title="${senderName}">`
+          : `<div${guideAvatar} style="width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0" title="${senderName}">${avatarChar}</div>`;
         html += `
           <div style="display: flex; align-items: flex-end; gap: 8px; width: 100%; margin-bottom: 6px; justify-content: ${isMe ? 'flex-end' : 'flex-start'};">
             ${!isMe ? avatarHtml : ''}
             <div class="chat-bubble ${bubbleClass}" style="max-width: 70%; margin: 0;">
-              <div style="font-weight: 700; font-size: 0.72rem; margin-bottom: 3px; opacity: 0.95;">${msg.sender_name}</div>
-              ${msg.message ? `<div style="white-space:pre-wrap;overflow-wrap:anywhere">${msg.message}</div>` : ''}
+              <div style="font-weight: 700; font-size: 0.72rem; margin-bottom: 3px; opacity: 0.95;">${senderName}</div>
+              ${msg.message ? `<div style="white-space:pre-wrap;overflow-wrap:anywhere">${vrEscape(msg.message)}</div>` : ''}
               ${imgHtml}
               <span class="chat-message-meta">${timeStr}</span>
             </div>
@@ -188,21 +206,24 @@ async function loadChatMessages(scrollToBottom = false) {
       });
       const oldScroll=container.scrollTop,nearBottom=container.scrollHeight-container.clientHeight-oldScroll<80;
       container.innerHTML = html;
-      
+      if (scrollToBottom || nearBottom) {
+        container.scrollTo({top:container.scrollHeight,behavior:'instant'});
+      }
+      if(!scrollToBottom&&!nearBottom){container.scrollTop=oldScroll;window.imvChatNewMessages?.(container,Math.max(0,data.messages.length-chatMessagesSeenCount));}
+      chatMessagesSeenCount = data.messages.length;
+
       if (data.messages.length > 0) {
         const latestByRequest = new Map();
         data.messages.forEach(msg => latestByRequest.set(msg.request_id, msg));
         await Promise.all([...latestByRequest].map(([requestId,msg])=>markChatRead(requestId,msg)));
       }
-      
-      if (scrollToBottom || nearBottom) {
-        container.scrollTop = container.scrollHeight;
-      }
-      if(!scrollToBottom&&!nearBottom){container.scrollTop=oldScroll;window.imvChatNewMessages?.(container,Math.max(0,data.messages.length-chatMessagesSeenCount));}
-      chatMessagesSeenCount = data.messages.length;
     }
   } catch (err) {
     console.error("Failed to load chat messages:", err);
+    if (activeChatRequestId === loadedRequestId && container.querySelector('.imv-skeleton')) {
+      container.innerHTML = '<p class="imv-chat-load-error" role="status">' +
+        acText('შეტყობინებები ვერ ჩაიტვირთა.', 'Could not load messages.') + '</p>';
+    }
   }
 }
 
@@ -251,6 +272,28 @@ function openChatListModal() {
 function closeChatListModal() {
   const modal = document.getElementById('chat-list-modal');
   if (modal) modal.classList.remove('active');
+}
+
+// A completed touch uses the dock button's normal click action even if the
+// browser drops its synthesized click while the dock is still initializing.
+const mobileChatButton = document.getElementById('mobile-chat-btn');
+if (mobileChatButton) {
+  let start = null;
+  mobileChatButton.addEventListener('touchstart', event => {
+    start = event.touches.length === 1 ? event.changedTouches[0] : null;
+  }, {passive: true});
+  mobileChatButton.addEventListener('touchcancel', () => { start = null; }, {passive: true});
+  mobileChatButton.addEventListener('touchend', event => {
+    const touch = event.changedTouches[0];
+    const began = start;
+    start = null;
+    if (!began || touch.identifier !== began.identifier || event.touches.length ||
+        !event.cancelable || event.defaultPrevented ||
+        Math.hypot(touch.clientX - began.clientX, touch.clientY - began.clientY) > 10 ||
+        !mobileChatButton.contains(document.elementFromPoint(touch.clientX, touch.clientY))) return;
+    event.preventDefault();
+    mobileChatButton.click();
+  }, {passive: false});
 }
 
 function formatUserActivityStatus(lastActiveTimestamp) {
@@ -317,6 +360,16 @@ function imvConversationName(chat) {
   return (String(chat.requester_id) === String(currentUser.id) ? chat.volunteer_name : chat.user_name) || acText('მომხმარებელი', 'User');
 }
 
+function imvChatPlaceTitle(chat) {
+  const title = chat.place_title || '';
+  if (currentLanguage !== 'en' || !title || !Array.isArray(window.places)) return title;
+  const placeId = String(chat.place_id || '');
+  const place = window.places.find(item => placeId
+    ? String(item.id) === placeId
+    : item.titleGE === title);
+  return place?.titleEN || title;
+}
+
 function imvChatConversations(requests) {
   const conversations = new Map();
   for (const chat of requests) {
@@ -354,15 +407,17 @@ function imvRenderChatList(state) {
   const matches = state.chats.filter(chat => {
     if (state.filter === 'unread' && !chat.conversation_unread) return false;
     if (state.filter === 'groups' && !chat.is_group_chat) return false;
-    return !query || [imvConversationName(chat), chat.place_title, acBody(chat.last_message), ...(chat.group_participants || [])].join(' ').toLocaleLowerCase().includes(query);
+    return !query || [imvConversationName(chat), chat.place_title, imvChatPlaceTitle(chat), acBody(chat.last_message), ...(chat.group_participants || [])].join(' ').toLocaleLowerCase().includes(query);
   });
   toolbar.querySelector('.imv-chat-results').textContent = state.loading && !state.chats.length ? acText('ჩატები იტვირთება…', 'Loading chats…') : `${matches.length} ${acText('ჩატი', 'chats')}${state.hasMore ? acText(' · მეტი ჩატიც ხელმისაწვდომია', ' · more chats available') : ''}`;
   container._feedObserver?.disconnect();
   container.replaceChildren();
-  if (!matches.length) {
+  if (!matches.length && state.loading && !state.chats.length) {
+    container.innerHTML = imvLoadingSkeleton('conversations', acText('ჩატები იტვირთება…', 'Loading chats…'));
+  } else if (!matches.length) {
     const empty = document.createElement('p');
     empty.className = 'imv-chat-empty';
-    empty.textContent = state.loading ? acText('ჩატები იტვირთება…', 'Loading chats…') : state.error ? acText('ჩატები ვერ ჩაიტვირთა. სცადე თავიდან.', 'Could not load chats. Please retry.') : query ? acText('ჩატი ვერ მოიძებნა. სცადე სხვა სახელი ან გაასუფთავე ძიება.', 'No chats found. Try another name or clear your search.') : state.filter === 'unread' ? acText('წაუკითხავი ჩატი არ გაქვს.', 'You have no unread chats.') : state.filter === 'groups' ? acText('ჯგუფური ჩატი ჯერ არ გაქვს.', 'You have no group chats yet.') : acText('აქტიური ჩატი ჯერ არ გაქვს.', 'You have no active chats yet.');
+    empty.textContent = state.error ? acText('ჩატები ვერ ჩაიტვირთა. სცადე თავიდან.', 'Could not load chats. Please retry.') : query ? acText('ჩატი ვერ მოიძებნა. სცადე სხვა სახელი ან გაასუფთავე ძიება.', 'No chats found. Try another name or clear your search.') : state.filter === 'unread' ? acText('წაუკითხავი ჩატი არ გაქვს.', 'You have no unread chats.') : state.filter === 'groups' ? acText('ჯგუფური ჩატი ჯერ არ გაქვს.', 'You have no group chats yet.') : acText('აქტიური ჩატი ჯერ არ გაქვს.', 'You have no active chats yet.');
     container.append(empty);
   }
   for (const chat of matches) {
@@ -402,7 +457,7 @@ function imvRenderChatList(state) {
       }
     }
     row.querySelector('.imv-chat-preview').textContent = chat.last_message ? acBody(chat.last_message) || acText('ფოტო', 'Photo') : acText('საუბარი ჯერ არ დაწყებულა', 'No messages yet');
-    row.querySelector('.imv-chat-place').textContent = chat.place_title || (chat.is_group_chat ? `${(chat.group_participants || []).length} ${acText('მონაწილე', 'participants')}` : '');
+    row.querySelector('.imv-chat-place').textContent = imvChatPlaceTitle(chat) || (chat.is_group_chat ? `${(chat.group_participants || []).length} ${acText('მონაწილე', 'participants')}` : '');
     if (chat.conversation_unread) {
       const dot = document.createElement('span');
       dot.className = 'imv-chat-unread';
@@ -411,7 +466,7 @@ function imvRenderChatList(state) {
     }
     row.addEventListener('click', () => {
       if (String(currentUser?.id) !== state.owner) return;
-      if (state.drawer) openDrawerChatThread(chat.id, name, chat.place_title || '', avatar || '', chat.comment || '');
+      if (state.drawer) openDrawerChatThread(chat.id, name, imvChatPlaceTitle(chat), avatar || '', chat.comment || '');
       else openChatModalFromList(chat.id, chat.user_name || '', chat.volunteer_name || '');
     });
     container.append(row);

@@ -5,13 +5,15 @@ require_once __DIR__ . '/db_bridge.php';
  */
 require_once __DIR__ . '/session_helper.php';
 require_once __DIR__ . '/companion-chat-helper.php';
+require_once __DIR__ . '/image-storage.php';
 
 // Verify admin or user authentication
-if (!isset($_SESSION['user_id'])) {
+if (empty($_SESSION['user_id']) && empty($_SESSION['logged_in'])) {
+    http_response_code(403);
     die("წვდომა უარყოფილია (Access Denied. Please login to manager).");
 }
 
-$requestId = isset($_GET['request_id']) ? trim($_GET['request_id']) : '';
+$requestId = is_string($_GET['request_id'] ?? null) ? trim($_GET['request_id']) : '';
 if (empty($requestId)) {
     die("შეცდომა: მისიის ID არ არის მითითებული (Request ID missing).");
 }
@@ -31,10 +33,23 @@ if (MapsStore::supports($requestsFile)) {
     }
 }
 
-if (strpos($requestId,'group:')===0) {
-    $group=$request?companion_outing_chat_group($request):[];
-    if (!$group || !in_array((string)$_SESSION['user_id'],$group['participant_ids'],true)) {http_response_code(403);die('წვდომა უარყოფილია');}
+$viewer = (string)($_SESSION['user_id'] ?? '');
+$admin = !empty($_SESSION['logged_in']) || ($_SESSION['role'] ?? '') === 'admin';
+$allowed = false;
+if ($request && in_array($request['status'] ?? '', ['accepted', 'confirmed', 'in_progress', 'completed'], true)) {
+    if (strpos($requestId, 'group:') === 0) {
+        $group = companion_outing_chat_group($request);
+        $allowed = in_array($viewer, $group['participant_ids'] ?? [], true);
+    } else {
+        $allowed = $viewer !== '' && in_array($viewer, [(string)($request['requester_id'] ?? ''), (string)($request['volunteer_id'] ?? '')], true);
+    }
 }
+if (!$admin && !$allowed) {
+    http_response_code(403);
+    exit('წვდომა უარყოფილია');
+}
+header('Cache-Control: private, no-store');
+header('Referrer-Policy: no-referrer');
 $messages = [];
 if (MapsStore::supports($chatFile)) {
     $allMessages = json_decode(maps_read($chatFile), true) ?? [];
@@ -44,6 +59,8 @@ if (MapsStore::supports($chatFile)) {
         }
     }
 }
+
+if (!$request && !$messages) { http_response_code(404); exit('ჩატი ვერ მოიძებნა.'); }
 
 usort($messages, function($a, $b) {
     return ($a['timestamp'] ?? 0) - ($b['timestamp'] ?? 0);
@@ -76,6 +93,7 @@ $statusLabelStr = $statusLabels[$status] ?? $status;
 <html lang="ka">
 <head>
     <meta charset="UTF-8">
+    <meta name="referrer" content="no-referrer">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ჩატის ოფიციალური ამონაწერი - <?= htmlspecialchars($placeTitle) ?></title>
     <style>
@@ -433,9 +451,10 @@ $statusLabelStr = $statusLabels[$status] ?? $status;
                         <?php if (!empty($m['message'])): ?>
                             <div class="msg-body"><?= htmlspecialchars($m['message']) ?></div>
                         <?php endif; ?>
-                        <?php if (!empty($m['image_url'])): ?>
+                        <?php $attachment = imv_chat_attachment_url($m['image_url'] ?? '', (string)($m['sender_id'] ?? '')); ?>
+                        <?php if ($attachment !== ''): ?>
                             <div>
-                                <img src="<?= htmlspecialchars($m['image_url']) ?>" class="msg-img" alt="Attachment">
+                                <img src="<?= htmlspecialchars($attachment) ?>" class="msg-img" alt="Attachment">
                             </div>
                         <?php endif; ?>
                     </div>

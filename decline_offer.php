@@ -30,12 +30,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-$rawInput = file_get_contents("php://input");
-$input = json_decode($rawInput, true);
+$input = maps_security_read_web_json(4096);
+$requestId = $input['request_id'] ?? null;
 
-$requestId = $input['request_id'] ?? '';
-
-if (empty($requestId)) {
+if (!maps_security_mission_id($requestId)) {
+    http_response_code(422);
     echo json_encode(["success" => false, "error" => "მოთხოვნის ID სავალდებულოა (Request ID is required)"]);
     exit;
 }

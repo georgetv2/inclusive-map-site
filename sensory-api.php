@@ -68,6 +68,7 @@ function sensory_valid(array $input): array {
     $out['signal']=$signal===null?null:round((float)$signal,1);$out['method']=$method;$out['updated']=gmdate('c');return $out;
 }
 if(empty($_SESSION['sensory_csrf']))$_SESSION['sensory_csrf']=bin2hex(random_bytes(24));
+maps_security_enforce_json_budget('web-sensory', 90, 2400, (string)($_SESSION['user_id'] ?? ''));
 $method=$_SERVER['REQUEST_METHOD']??'GET';
 if($method==='POST'){
     if(empty($_SESSION['user_id']))sensory_reply(['error'=>'sign_in'],401);

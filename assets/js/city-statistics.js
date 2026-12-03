@@ -107,7 +107,7 @@
   }
   for(const id of ['region','city','category','metric'])el(id).addEventListener('change',()=>{state[id]=el(id).value;if(id==='region')state.city='';fillFilters();render();});
   el('refresh').onclick=load;
-  function shareUrl() {const url=new URL(english()?'/en':'/',location.origin);url.searchParams.set('view','statistics');for(const key of Object.keys(state))if(state[key])url.searchParams.set('stats_'+key,state[key]);return url.href;}
+  function shareUrl() {const url=new URL(english()?'/en/statistics':'/statistics',location.origin);for(const key of Object.keys(state))if(state[key])url.searchParams.set('stats_'+key,state[key]);return url.href;}
   el('share').onclick=async()=>{try{await navigator.clipboard.writeText(shareUrl());el('share').textContent=t('დაკოპირებულია','Copied');setTimeout(()=>el('share').textContent=t('ბმულის კოპირება','Copy link'),1800);}catch(error){el('error').hidden=false;el('error').textContent=t('ბმული: ','Link: ')+shareUrl();}};
   el('export').onclick=()=>{
     const rows=[['city','region','category_filter','feature','places','recorded_yes','recorded_no','unknown','percent_of_recorded_places','generated_at','method_version'],...cityRows().map(c=>[c.city,c.region,state.category||'all',state.metric,c.count,c.features[state.metric].yes,c.features[state.metric].no,c.features[state.metric].unknown,percent(c.features[state.metric].yes,c.count),data.generatedAt,data.methodVersion])];

@@ -2,6 +2,7 @@
  * No fabricated dB SPL; no audio recording, upload or device-independent signal classification. */
 (() => {
  'use strict';
+ const scripts=document.currentScript;
  const tbilisi=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Tbilisi'})),hour=tbilisi.getHours();
  const S={enabled:false,panel:false,venues:true,roads:true,filter:false,records:{},csrf:'',signed:false,loaded:false,stream:null,context:null,cancel:false,signal:null,quiet:new URLSearchParams(location.search).get('quiet')==='1',day:[0,6].includes(tbilisi.getDay())?'weekend':'weekday',period:hour<6||hour>=23?'night':hour<12?'morning':hour<18?'afternoon':'evening'};
  const t=(ka,en)=>(typeof currentLanguage!=='undefined'?currentLanguage==='en':document.documentElement.lang==='en')?en:ka;
@@ -10,7 +11,7 @@
  const label=k=>names[k]?t(...names[k]):'';
  const dateLabel=value=>new Date(value).toLocaleDateString(t('ka-GE','en-GB'),{timeZone:'Asia/Tbilisi'});
  const level=cls=>['motorway','trunk','primary','motorway_link','trunk_link','primary_link'].includes(cls)?3:['secondary','tertiary','secondary_link','tertiary_link'].includes(cls)?2:['street','street_limited','residential','living_street','pedestrian','path','footway','track','service'].includes(cls)?1:null;
- const color=['#94a3b8','#14845c','#d19a10','#c94342'];
+ const color=['#a2a2a2','#14845c','#d19a10','#c94342'];
  const mapRef=()=>typeof map!=='undefined'?map:null;
  async function load(id){const r=await fetch('/sensory-api.php'+(id?'?place_id='+encodeURIComponent(id):''),{credentials:'same-origin'});if(!r.ok)throw Error('unavailable');const d=await r.json();S.records=d.places||{};S.locations=d.locations||{};S.csrf=d.csrf;S.signed=d.signed_in;S.loaded=true;return d;}
  function groups(id){return S.records[String(id)]||[];}
@@ -46,35 +47,42 @@
  function venueBadge(p){const result=venueEstimate(p);return '<span class="sensory-venue-badge" title="'+esc(result.source==='microphone'?t('მოწყობილობის სიგნალის არაკალიბრირებული შეფასება. პროფესიული გაზომვა არ არის.','Uncalibrated device-signal estimate, not a professional measurement.'):result.source==='estimated'?t('კატეგორიასა და დროზე დაფუძნებული მოდელი; ადგილზე გაზომვა არ არის.','Category/time model, not an on-site measurement.'):t('მომხმარებელთა დაკვირვებები','Community observations'))+'" style="--sensory-tone:'+color[result.level]+'"><i aria-hidden="true"></i>'+esc([t('ხმაურის მონაცემი უცნობია','Noise information unknown'),t('მშვიდი ადგილი','Quiet place'),t('საშუალო ხმაური ადგილზე','Moderate noise at this place'),t('ხმაურიანი ადგილი','Noisy place')][result.level])+(result.source==='observed'?' · '+result.count+' '+t('შეფასება','observations'):result.source==='microphone'?' · '+t('მიკროფონი','Microphone'):'')+'</span>';}
  window.imvSensoryVenueBadge=p=>S.enabled?venueBadge(p):'';
  function placeSummary(id){const p=typeof places!=='undefined'?places.find(p=>String(p.id)===String(id)):null;return p?venueBadge(p):'';}
+ function placeTone(id){const p=typeof places!=='undefined'?places.find(p=>String(p.id)===String(id)):null;return color[p?venueEstimate(p).level:0];}
+ window.imvSensoryPlaceActionHtml=id=>'<button type="button" class="place-details-minor-action place-details-sensor" data-sensory-tone-place="'+Number(id)+'" style="--sensory-tone:'+placeTone(id)+'" aria-expanded="false" aria-controls="place-sensory-'+Number(id)+'" onclick="imvSensoryTogglePlace(this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="2" y1="10" x2="2" y2="13"/><line x1="6" y1="6" x2="6" y2="17"/><line x1="10" y1="3" x2="10" y2="21"/><line x1="14" y1="8" x2="14" y2="15"/><line x1="18" y1="5" x2="18" y2="18"/><line x1="22" y1="10" x2="22" y2="13"/></svg><span>'+t('სენსორი','Sensor')+'</span></button>';
+ window.imvSensoryPlacePanelHtml=id=>'<div class="place-details-sensory-panel sensory-block" id="place-sensory-'+Number(id)+'" data-sensory-place="'+Number(id)+'" hidden><div data-sensory-summary>'+placeSummary(id)+'</div><button type="button" class="sensory-button" onclick="imvSensoryOpen('+Number(id)+')">'+t('გადამოწმება','Check')+'</button></div>';
+ window.imvSensoryTogglePlace=button=>{const panel=document.getElementById(button.getAttribute('aria-controls'));if(!panel)return;panel.hidden=!panel.hidden;button.setAttribute('aria-expanded',String(!panel.hidden));};
  window.imvSensoryPlaceHtml=(id,asTile=false)=>{
   if(asTile)return '<div class="sensory-block sensory-strip sensory-access-tile" data-sensory-place="'+Number(id)+'"><span class="sensory-strip-info"><span class="sensory-strip-title">'+t('სენსორული გარემო','Sensory environment')+'</span><span data-sensory-summary>'+placeSummary(id)+'</span></span><span class="sensory-access-action"><span>'+t('შემოწმება','Check')+'</span><button type="button" class="sensory-access-mic" onclick="imvSensoryOpen('+Number(id)+')" aria-label="'+t('სენსორული გარემოს შემოწმება','Check the sensory environment')+'"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg></button></span></div>';
   return '<section class="sensory-block sensory-strip" data-sensory-place="'+Number(id)+'"><div class="sensory-strip-info"><h3>'+t('სენსორული გარემო','Sensory environment')+'</h3><div data-sensory-summary>'+placeSummary(id)+'</div></div><button type="button" class="sensory-button sensory-strip-check" onclick="imvSensoryOpen('+Number(id)+')" title="'+t('შეამოწმე გარემო','Check surroundings')+'" aria-label="'+t('შეამოწმე გარემო','Check surroundings')+'"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg></button></section>';
  };
- function refreshBlocks(){document.querySelectorAll('[data-sensory-place]').forEach(el=>{const target=el.querySelector('[data-sensory-summary]');if(target)target.innerHTML=placeSummary(el.dataset.sensoryPlace);});}
- function applyLayer(){const m=mapRef();if(!m?.isStyleLoaded())return;const style=m.getStyle();const before=style.layers.find(l=>l.source==='places-src')?.id;
-  const roads=style.layers.find(l=>l['source-layer']==='road'&&l.type==='line');
-  if(roads&&!m.getLayer('imv-sensory-roads'))m.addLayer({id:'imv-sensory-roads',type:'line',source:roads.source,'source-layer':'road',minzoom:9,filter:['in',['get','class'],['literal',['motorway','trunk','primary','secondary','tertiary','street','street_limited','pedestrian','path','service']]],layout:{visibility:S.enabled?'visible':'none','line-cap':'round','line-join':'round'},paint:{'line-color':['match',['get','class'],['motorway','trunk','primary'],color[3],['secondary','tertiary'],color[2],color[1]],'line-width':['interpolate',['linear'],['zoom'],9,3,13,['match',['get','class'],['motorway','trunk','primary'],28,['secondary','tertiary'],19,9],16,['match',['get','class'],['motorway','trunk','primary'],66,['secondary','tertiary'],44,20],19,100],'line-opacity':.65,'line-blur':3}},before);
-  const parks=style.layers.find(l=>l['source-layer']==='landuse'&&l.type==='fill');
-  if(parks&&!m.getLayer('imv-sensory-parks'))m.addLayer({id:'imv-sensory-parks',type:'fill',source:parks.source,'source-layer':'landuse',filter:['in',['get','class'],['literal',['park','wood','grass','national_park']]],layout:{visibility:S.enabled?'visible':'none'},paint:{'fill-color':color[1],'fill-opacity':.23}},before);
-  for(const id of ['imv-sensory-roads','imv-sensory-parks'])if(m.getLayer(id))m.setLayoutProperty(id,'visibility',S.enabled&&S.roads?'visible':'none');
-  const features=[];if(typeof places!=='undefined')for(const p of places){if(p.category==='parking'&&!window.imvParkingPinsEnabled)continue;for(const g of groups(p.id)){if((g.setting!=='outside'&&g.method!=='microphone')||g.day!==S.day||g.period!==S.period)continue;const val=majority(g,'noise');if(!val)continue;features.push({type:'Feature',geometry:{type:'Point',coordinates:[Number(p.lng),Number(p.lat)]},properties:{level:val==='quiet'?1:val==='moderate'?2:3,count:g.count}});break;}}
-  for(const [id,location] of Object.entries(S.locations||{})){const g=groups(id).find(g=>g.day===S.day&&g.period===S.period&&(g.setting==='outside'||g.method==='microphone'));const val=g&&majority(g,'noise');if(val)features.push({type:'Feature',geometry:{type:'Point',coordinates:[location.lng,location.lat]},properties:{level:val==='quiet'?1:val==='moderate'?2:3,count:g.count}});}
-  if(!m.getSource('imv-sensory-observed'))m.addSource('imv-sensory-observed',{type:'geojson',data:{type:'FeatureCollection',features}});else m.getSource('imv-sensory-observed').setData({type:'FeatureCollection',features});
-  if(!m.getLayer('imv-sensory-observed'))m.addLayer({id:'imv-sensory-observed',type:'circle',source:'imv-sensory-observed',layout:{visibility:S.enabled?'visible':'none'},paint:{'circle-radius':7,'circle-color':['match',['get','level'],1,color[1],2,color[2],color[3]],'circle-stroke-width':2,'circle-stroke-color':'#fff'}},before);
-  m.setLayoutProperty('imv-sensory-observed','visibility',S.enabled?'visible':'none');
-  const venues=typeof places!=='undefined'?places.filter(p=>(p.category!=='parking'||window.imvParkingPinsEnabled)&&(!S.filter||matches(p))).map(p=>({type:'Feature',geometry:{type:'Point',coordinates:[Number(p.lng),Number(p.lat)]},properties:{id:p.id,level:venueEstimate(p).level}})).filter(f=>f.properties.level>0&&f.geometry.coordinates.every(Number.isFinite)):[];
-  if(!m.getSource('imv-sensory-venues'))m.addSource('imv-sensory-venues',{type:'geojson',data:{type:'FeatureCollection',features:venues}});else m.getSource('imv-sensory-venues').setData({type:'FeatureCollection',features:venues});
-  if(!m.getLayer('imv-sensory-venues'))m.addLayer({id:'imv-sensory-venues',type:'circle',source:'imv-sensory-venues',layout:{visibility:S.enabled&&S.venues?'visible':'none'},paint:{'circle-radius':['interpolate',['linear'],['zoom'],9,7,13,20,16,38],'circle-color':['match',['get','level'],1,color[1],2,color[2],color[3]],'circle-opacity':.62,'circle-blur':.2,'circle-stroke-width':1,'circle-stroke-color':'#fff','circle-stroke-opacity':.55}},'imv-sensory-observed');
-  m.setLayoutProperty('imv-sensory-venues','visibility',S.enabled&&S.venues?'visible':'none');
+ function refreshBlocks(){document.querySelectorAll('[data-sensory-place]').forEach(el=>{const target=el.querySelector('[data-sensory-summary]');if(target)target.innerHTML=placeSummary(el.dataset.sensoryPlace);});document.querySelectorAll('[data-sensory-tone-place]').forEach(el=>el.style.setProperty('--sensory-tone',placeTone(el.dataset.sensoryTonePlace)));}
+ let applySensoryLayer, mapLoad;
+ function applyLayer(){
+  if(applySensoryLayer){applySensoryLayer();return;}
+  if(!S.enabled||mapLoad)return;
+  mapLoad=import(scripts.dataset.map).then(({installSensoryLayer})=>{
+   applySensoryLayer=installSensoryLayer({S,mapRef,color,level,groups,matches,venueEstimate});
+  }).catch(error=>{
+   console.error('Sensory map could not load:',error);
+   window.showToast?.(t('სენსორული რუკა ვერ ჩაიტვირთა. სცადეთ ხელახლა.','Sensory map could not load. Please retry.'),'error');
+  }).finally(()=>{mapLoad=null;});
  }
  const control=document.createElement('div');control.className='sensory-control';
  function positionMapTools(){
-  const chat=document.getElementById('ai-chat-bubble'),rect=chat?.getBoundingClientRect(),size=innerWidth<=768?40:38;
-  const visible=rect&&rect.width>0&&rect.height>0&&getComputedStyle(chat).visibility!=='hidden'&&getComputedStyle(chat).display!=='none';
-  const bottom=visible?innerHeight-rect.top+12:(innerWidth<=768?170:84),right=visible?innerWidth-rect.left-rect.width/2-size/2:21;
-  document.documentElement.style.setProperty('--map-tools-right',right+'px');
-  document.documentElement.style.setProperty('--sensory-tool-bottom',bottom+'px');
-  document.documentElement.style.setProperty('--pin-tool-bottom',(bottom+size+12)+'px');
+  // Desktop tools and the assistant have fixed CSS positions; only mobile needs measurement.
+  const mobile=innerWidth<=768,size=mobile?40:38;
+  let bottom=84,right=21;
+  if(mobile){
+   const chat=document.getElementById('ai-chat-bubble'),rect=chat?.getBoundingClientRect();
+   const visible=rect&&rect.width>0&&rect.height>0&&getComputedStyle(chat).visibility!=='hidden'&&getComputedStyle(chat).display!=='none';
+   bottom=visible?innerHeight-rect.top+12:170;right=visible?innerWidth-rect.left-rect.width/2-size/2:21;
+  }
+  const values={'--map-tools-right':right+'px','--sensory-tool-bottom':bottom+'px','--pin-tool-bottom':(bottom+size+12)+'px'};
+  // These values belong to three controls, not the root of the entire document.
+  for(const target of [control,document.getElementById('map-pin-hints'),document.getElementById('map-parking-toggle')]){
+   if(!target)continue;const style=target.style;
+   for(const [key,value]of Object.entries(values))if(style.getPropertyValue(key)!==value)style.setProperty(key,value);
+  }
  }
  window.imvPositionMapTools=positionMapTools;
  window.addEventListener('resize',()=>requestAnimationFrame(positionMapTools));
@@ -96,38 +104,24 @@
  }
  document.addEventListener('click',e=>{if(S.panel&&!e.composedPath().includes(control)&&!e.target.closest('.sensory-dialog')){S.panel=false;renderControl();}});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.panel){e.preventDefault();e.stopImmediatePropagation();S.panel=false;renderControl();control.querySelector('[data-sensory-main]').focus();}},true);
- let dialog,previousFocus,opened=0,openRevision=0;
- function status(text){const el=dialog?.querySelector('[data-status]');if(el)el.textContent=text;}
- function stop(){S.cancel=true;S.stream?.getTracks().forEach(x=>x.stop());S.stream=null;if(S.context){S.context.close().catch(()=>{});S.context=null;}}
- function close(){openRevision++;stop();if(dialog)dialog.hidden=true;previousFocus?.focus();}
- function resultButtons(){const save=dialog?.querySelector('[data-save]');if(save)save.disabled=S.signal===null||!S.signed||!!S.stream;}
- async function measure(){if(S.stream)return;S.signal=null;const button=dialog.querySelector('[data-measure]');button.disabled=true;dialog.querySelector('[data-stop]').hidden=false;dialog.querySelector('[data-result]').textContent='';resultButtons();status(t('მიკროფონის ნებართვა…','Waiting for microphone permission…'));S.cancel=false;const rev=openRevision;let stream,ctx;
-  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});if(rev!==openRevision||S.cancel){stream.getTracks().forEach(x=>x.stop());return;}S.stream=stream;ctx=new(window.AudioContext||window.webkitAudioContext)();S.context=ctx;await ctx.resume();const source=ctx.createMediaStreamSource(stream),analyser=ctx.createAnalyser();analyser.fftSize=2048;source.connect(analyser);const samples=new Float32Array(analyser.fftSize);let energy=0,n=0,clipped=0,zeros=0;const start=performance.now();
-   while(performance.now()-start<5000&&!S.cancel){analyser.getFloatTimeDomainData(samples);for(const x of samples){energy+=x*x;n++;if(Math.abs(x)>.99)clipped++;if(x===0)zeros++;}dialog.querySelector('progress').value=(performance.now()-start)/50;status(t('ვამოწმებ გარემოს… ','Checking surroundings… ')+Math.max(1,Math.ceil((5000-performance.now()+start)/1000)));await new Promise(r=>setTimeout(r,80));}
-   if(S.cancel||rev!==openRevision)return;if(!n||zeros/n>.99||clipped/n>.02){status(t('სიგნალი არასანდოა. სცადე ხელახლა.','Signal is unreliable. Please retry.'));return;}
-   const signal=20*Math.log10(Math.sqrt(energy/n));if(!Number.isFinite(signal)||signal< -100||signal>0){status(t('შემოწმება ვერ დასრულდა. სცადე ხელახლა.','Check could not complete. Please retry.'));return;}S.signal=signal;
-   const level=signal< -45?1:signal< -25?2:3,result=dialog.querySelector('[data-result]');result.textContent=[null,t('დაბალი ფონი','Lower background'),t('საშუალო ფონი','Moderate background'),t('მაღალი ფონი','Higher background')][level];result.style.setProperty('--sensory-tone',color[level]);dialog.querySelector('progress').value=100;status(t('მიკროფონის შეფასება · არაკალიბრირებული','Microphone estimate · uncalibrated'));
-  }catch(e){if(rev===openRevision)status(t('მიკროფონი მიუწვდომელია ან ნებართვა არ გაიცა.','Microphone unavailable or permission denied.'));}
-  finally{stream?.getTracks().forEach(x=>x.stop());if(ctx&&ctx.state!=='closed')await ctx.close().catch(()=>{});if(S.context===ctx){S.context=null;S.stream=null;}button.disabled=false;dialog.querySelector('[data-stop]').hidden=true;resultButtons();}
- }
- async function open(id){previousFocus=document.activeElement;stop();opened=Number(id);S.signal=null;const rev=++openRevision;
-  if(!dialog){dialog=document.createElement('div');dialog.className='sensory-dialog';dialog.hidden=true;dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-labelledby','sensory-title');document.body.append(dialog);dialog.addEventListener('click',e=>{if(e.target===dialog)close();});}
-  dialog.innerHTML='<div class="sensory-sheet sensory-direct-sheet"><div class="sensory-heading"><h2 id="sensory-title">'+t('გარემოს შემოწმება','Check surroundings')+'</h2><button type="button" data-close aria-label="'+t('დახურვა','Close')+'">×</button></div><div class="sensory-direct-result" data-result aria-live="polite"></div><progress class="sensory-meter" max="100" value="0"></progress><p class="sensory-status" data-status role="status" aria-live="polite"></p><p class="sensory-direct-privacy">'+t('შეამოწმე ადგილზე. ხმა არ ინახება და არ იგზავნება.','Check on site. Audio is not stored or transmitted.')+'</p><div class="sensory-actions"><button type="button" class="sensory-button" data-measure>'+t('ხელახლა','Retry')+'</button><button type="button" class="sensory-button" data-stop>'+t('შეწყვეტა','Stop')+'</button><button type="button" class="sensory-button sensory-primary" data-save disabled>'+t('შენახვა','Save')+'</button></div><button type="button" class="sensory-button sensory-direct-delete" data-delete hidden>'+t('ჩემი შეფასების წაშლა','Delete my observation')+'</button><p class="sensory-direct-account" data-account></p></div>';
-  dialog.hidden=false;dialog.querySelector('[data-close]').onclick=close;dialog.querySelector('[data-close]').focus();dialog.querySelector('[data-measure]').onclick=measure;dialog.querySelector('[data-stop]').onclick=()=>{S.signal=null;stop();resultButtons();status(t('შეწყვეტილია.','Stopped.'));};
-  const save=async action=>{if(!S.signed){status(t('შესანახად შედი ანგარიშში.','Sign in to save.'));return;}const buttons=dialog.querySelectorAll('button');buttons.forEach(b=>b.disabled=true);try{const body={place_id:id,csrf:S.csrf,method:'microphone',signal:S.signal,action};if(!id){status(t('მდებარეობის დადგენა…','Finding location…'));const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:15000,maximumAge:0}));if(pos.coords.accuracy>150)throw Error('inaccurate_location');body.lat=pos.coords.latitude;body.lng=pos.coords.longitude;}const response=await fetch('/sensory-api.php',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!response.ok)throw Error('save');await load();refreshBlocks();applyLayer();if(typeof renderPlaces==='function')renderPlaces();if(rev===openRevision)close();}catch(error){status(error.message==='inaccurate_location'?t('მდებარეობა არასაკმარისად ზუსტია. სცადე ხელახლა.','Location is not accurate enough. Please retry.'):t('ვერ შეინახა. შედეგი შენარჩუნებულია — სცადე ხელახლა.','Could not save. Result retained — please retry.'));}finally{buttons.forEach(b=>b.disabled=false);resultButtons();}};
-  dialog.querySelector('[data-save]').onclick=()=>save('save');dialog.querySelector('[data-delete]').onclick=()=>save('delete');
-  // Start in the original click gesture; loading account data never delays capture.
-  measure();
-  try{const d=await load(id);if(rev!==openRevision)return;dialog.querySelector('[data-delete]').hidden=!id||!d.mine;dialog.querySelector('[data-account]').textContent=d.signed_in?'':t('შედეგის შესანახად საჭიროა ანგარიშში შესვლა.','Sign in to save the result.');resultButtons();refreshBlocks();}catch{if(rev===openRevision)dialog.querySelector('[data-account]').textContent=t('შენახვა დროებით მიუწვდომელია.','Saving is temporarily unavailable.');}
+ let audioLoad;
+ function open(id){
+  if(window.imvSensoryOpen!==open)return window.imvSensoryOpen(id);
+  if(audioLoad)return;
+  audioLoad=import(scripts.dataset.audio).then(({installSensoryAudio})=>{
+   window.imvSensoryOpen=installSensoryAudio({S,t,load,applyLayer,refreshBlocks,color});
+   return window.imvSensoryOpen(id);
+  }).catch(error=>{
+   console.error('Sensory check could not load:',error);
+   window.showToast?.(t('გარემოს შემოწმება ვერ ჩაიტვირთა. სცადეთ ხელახლა.','The sensory check could not load. Please retry.'),'error');
+  }).finally(()=>{audioLoad=null;});
  }
  window.imvSensoryOpen=open;
- document.addEventListener('keydown',e=>{if(!dialog||dialog.hidden)return;if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();}if(e.key==='Tab'){const nodes=[...dialog.querySelectorAll('button,select,input')].filter(n=>!n.hidden&&!n.disabled&&n.getClientRects().length);const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}},true);
  window.addEventListener('imv:parking-pins-changed',()=>{if(S.enabled)applyLayer();});
- document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});window.addEventListener('pagehide',stop);
- window.imvSensoryRefresh=()=>load().then(()=>{refreshBlocks();if(S.enabled)applyLayer();}).catch(()=>{});
+ let refreshPending=null;
+ window.imvSensoryRefresh=()=>refreshPending||(refreshPending=load().then(()=>{refreshBlocks();if(S.enabled)applyLayer();}).catch(()=>{}).finally(()=>{refreshPending=null;}));
  // The control does not depend on map tiles being ready.
  renderControl();document.body.append(control);positionMapTools();
- let attempts=0;const timer=setInterval(()=>{const m=mapRef();if(!m||!m.loaded()){if(++attempts>120)clearInterval(timer);return;}clearInterval(timer);m.on('style.load',applyLayer);if(S.enabled)applyLayer();},500);
  // Route comparison is a relative road-proximity heuristic, never an acoustic measurement.
  window.imvSensoryRouteScore=(route)=>{const m=mapRef();if(!m?.isStyleLoaded())return null;const road=m.getStyle().layers.find(l=>l['source-layer']==='road'&&l.type==='line');if(!road)return null;let roads;try{roads=m.querySourceFeatures(road.source,{sourceLayer:'road'});}catch{return null;}
   const lines=[];for(const f of roads){const weight=level(f.properties?.class);if(!weight)continue;for(const line of f.geometry.type==='MultiLineString'?f.geometry.coordinates:f.geometry.type==='LineString'?[f.geometry.coordinates]:[])lines.push({line,weight});}

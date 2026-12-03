@@ -179,26 +179,26 @@ if (document.readyState === 'loading') {
               'match',
               ['get', 'category'],
               'cafe', '#ef4444',
-              'museum', '#8b5cf6',
-              'cinema', '#8b5cf6',
-              'entertainment', '#8b5cf6',
-              'library', '#8b5cf6',
-              'school', '#8b5cf6',
-              'kindergarten', '#8b5cf6',
+              'museum', '#d64f0b',
+              'cinema', '#d64f0b',
+              'entertainment', '#d64f0b',
+              'library', '#d64f0b',
+              'school', '#d64f0b',
+              'kindergarten', '#d64f0b',
               'pharmacy', '#10b981',
               'clinic', '#10b981',
               'dentist', '#10b981',
-              'hotel', '#06b6d4',
-              'shop', '#2563eb',
-              'mall', '#2563eb',
-              'beauty', '#2563eb',
+              'hotel', '#f68953',
+              'shop', '#be460a',
+              'mall', '#be460a',
+              'beauty', '#be460a',
               'bank', '#22c55e',
               'exchange', '#22c55e',
               'notary', '#22c55e',
               'metro', '#22c55e',
               'park', '#22c55e',
               'barrier', '#f97316',
-              '#2563eb' // default blue
+              '#be460a' // default blue
             ],
             'circle-radius': [
               'case',
@@ -511,12 +511,12 @@ if (document.readyState === 'loading') {
 
       if (savedIds.length === 0) {
         container.innerHTML = `
-          <div style="text-align: center; padding: 40px 16px; color: var(--text-light, #64748b); font-family: var(--font-firago);">
-            <div style="width: 56px; height: 56px; border-radius: 50%; background: rgba(2, 105, 153, 0.08); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px;">
-              <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 28px; color: var(--primary, #0284c7);">bookmark_border</span>
+          <div style="text-align: center; padding: 40px 16px; color: var(--text-light, #737373); font-family: var(--font-firago);">
+            <div style="width: 56px; height: 56px; border-radius: 50%; background: rgba(172,63,9, 0.08); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px;">
+              <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 28px; color: var(--primary, #da500b);">bookmark_border</span>
             </div>
-            <h4 style="margin: 0 0 6px 0; font-weight: 600; font-size: 0.95rem; color: var(--heading, #0f172a);">${isGe ? 'ჯერ არ გაქვთ შენახული ობიექტები' : 'No Saved Places Yet'}</h4>
-            <p style="font-size: 0.8rem; line-height: 1.5; margin: 0; color: #64748b;">${isGe ? 'დააჭირეთ შენახვის ღილაკს (🔖) ნებისმიერ ობიექტზე მის სწრაფად საპოვნელად.' : 'Click the bookmark icon (🔖) on any place card to save it for quick access.'}</p>
+            <h4 style="margin: 0 0 6px 0; font-weight: 600; font-size: 0.95rem; color: var(--heading, #171717);">${isGe ? 'ჯერ არ გაქვთ შენახული ობიექტები' : 'No Saved Places Yet'}</h4>
+            <p style="font-size: 0.8rem; line-height: 1.5; margin: 0; color: #737373;">${isGe ? 'დააჭირეთ შენახვის ღილაკს (🔖) ნებისმიერ ობიექტზე მის სწრაფად საპოვნელად.' : 'Click the bookmark icon (🔖) on any place card to save it for quick access.'}</p>
           </div>
         `;
         return;
@@ -527,7 +527,7 @@ if (document.readyState === 'loading') {
 
       if (savedPlaces.length === 0) {
         container.innerHTML = `
-          <div style="text-align: center; padding: 30px 16px; color: var(--text-light, #64748b); font-family: var(--font-firago);">
+          <div style="text-align: center; padding: 30px 16px; color: var(--text-light, #737373); font-family: var(--font-firago);">
             <p style="font-size: 0.82rem;">${isGe ? 'ობიექტები იტვირთება...' : 'Loading places...'}</p>
           </div>
         `;
@@ -610,7 +610,7 @@ if (document.readyState === 'loading') {
 
       if (savedIds.length === 0) {
         container.innerHTML = `
-          <div style="text-align: center; padding: 20px 10px; color: var(--text-light, #64748b); font-size: 0.84rem; font-family: var(--font-firago);">
+          <div style="text-align: center; padding: 20px 10px; color: var(--text-light, #737373); font-size: 0.84rem; font-family: var(--font-firago);">
             <div style="font-size: 2rem; margin-bottom: 6px;"><img src="assets/fci/bookmark.svg" style="width: 32px; height: 32px; vertical-align: middle; display: inline-block; filter: grayscale(100%) opacity(0.4);" alt="" /></div>
             ${isGe ? 'ჯერ არ გაქვთ შენახული ობიექტები' : 'No saved places yet'}
           </div>
@@ -636,11 +636,11 @@ if (document.readyState === 'loading') {
         const scoreText = isGe ? `♿ ${scoreNum}% ადაპტირებული` : `♿ ${scoreNum}% Accessible`;
 
         return `
-          <div onclick="focusPlace(${place.id}, ${place.lat}, ${place.lng}, true); toggleFavoritesDockPopover();" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #f8fafc; padding: 8px 10px; border-radius: 12px; border: none; cursor: pointer; transition: background 0.2s;">
+          <div onclick="focusPlace(${place.id}, ${place.lat}, ${place.lng}, true); toggleFavoritesDockPopover();" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #fafafa; padding: 8px 10px; border-radius: 12px; border: none; cursor: pointer; transition: background 0.2s;">
             <div style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
               <span style="font-size: 1.1rem; flex-shrink: 0;"><img src="assets/fci/mind_map.svg" style="width: 16px; height: 16px; vertical-align: middle; display: inline-block;" alt="" aria-hidden="true" /></span>
               <div style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                <div style="font-weight: 400; font-size: 0.8rem; color: var(--heading, #0f172a); font-family: var(--font-firago); text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">${pName}</div>
+                <div style="font-weight: 400; font-size: 0.8rem; color: var(--heading, #171717); font-family: var(--font-firago); text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">${pName}</div>
                 <div style="font-size: 0.7rem; color: #15803d; font-weight: 400;">${scoreText}</div>
               </div>
             </div>
@@ -719,7 +719,7 @@ if (document.readyState === 'loading') {
       currentLanguage = lang;
 
       // Persist language in cookie (1 year) and localStorage
-      document.cookie = "lang=" + lang + ";path=/;max-age=31536000;SameSite=Lax";
+      document.cookie = "lang=" + lang + ";path=/;max-age=31536000;Secure;SameSite=Lax";
       try {
         localStorage.setItem('inclusivehub_lang', lang);
       } catch(e) {}
@@ -1184,7 +1184,7 @@ if (document.readyState === 'loading') {
           dockModalAboutBody.innerHTML = `
             <p><span>ინკლუზიური რუკა (Inclusive Maps)</span> წარმოადგენს ა(ა)იპ <span>„ინკლუზიური საერთაშორისო ჰაბის“</span> მოწინავე ტექნოლოგიურ პროექტს, რომელიც შექმნილია შშმ პირებისთვის დამოუკიდებელი გადაადგილებისა და თანაბარი შესაძლებლობების შესაქმნელად.</p>
             <p style="margin-top: 12px;">ჩვენი მისიაა ქვეყანაში ინკლუზიური და ხელმისაწვდომი გარემოს შექმნის ხელშეწყობა. პროექტის ფარგლებში შშმ პირებს ეძლევათ შესაძლებლობა მარტივად მოიძიონ მათ საჭიროებებზე ადაპტირებული საჯარო თუ კერძო სივრცეები (როგორიცაა პანდუსები, ლიფტები, სველი წერტილები და სხვა) და საჭიროების შემთხვევაში დაუკავშირდნენ მოხალისე მეგზურებს, რომლებიც დაეხმარებიან მათ გადაადგილებაში.</p>
-            <div style="margin-top: 16px; padding: 16px; background: rgba(2, 105, 153, 0.05); border-left: 4px solid var(--primary); border-radius: 8px;">
+            <div style="margin-top: 16px; padding: 16px; background: rgba(172,63,9, 0.05); border-left: 4px solid var(--primary); border-radius: 8px;">
               <h4 style="margin: 0 0 8px 0; font-family: var(--font-firago); font-weight: 400; color: var(--primary);">კერძო სექტორისა და ბიზნესის სოციალური პასუხისმგებლობა</h4>
               <p style="margin: 0; font-size: 0.88rem; color: var(--text);">კომპანიებსა და ბიზნესებს აქვთ უნიკალური შესაძლებლობა განათავსონ თავიანთი ობიექტები ჩვენს პლატფორმაზე. ეს არის საუკეთესო გზა კომპანიებისთვის, რათა <span>გაზარდონ თავიანთი სოციალური პასუხისმგებლობა შშმ პირების მიმართ</span>, აჩვენონ საზოგადოებას, რომ ზრუნავენ თანაბარ ხელმისაწვდომობაზე და გახადონ თავიანთი სერვისები ყველასთვის ხელმისაწვდომი. ხელმისაწვდომი გარემოს პოპულარიზაცია ზრდის ბიზნესის რეპუტაციას და ხელს უწყობს თანასწორ საზოგადოებას.</p>
             </div>
@@ -1193,7 +1193,7 @@ if (document.readyState === 'loading') {
           dockModalAboutBody.innerHTML = `
             <p><span>Inclusive Maps</span> is an innovative technological project by the non-profit organization <span>"Inclusive Hub"</span>, designed to foster independent mobility and equal opportunities for Persons with Disabilities (PWDs).</p>
             <p style="margin-top: 12px;">Our mission is to support the creation of an inclusive and accessible environment across the country. Through the platform, PWDs can easily locate venues adapted to their needs (such as ramps, elevators, accessible restrooms, tactile paving, etc.) and connect with volunteer companions for mobility assistance and socialization.</p>
-            <div style="margin-top: 16px; padding: 16px; background: rgba(2, 105, 153, 0.05); border-left: 4px solid var(--primary); border-radius: 8px;">
+            <div style="margin-top: 16px; padding: 16px; background: rgba(172,63,9, 0.05); border-left: 4px solid var(--primary); border-radius: 8px;">
               <h4 style="margin: 0 0 8px 0; font-family: var(--font-firago); font-weight: 400; color: var(--primary);">Corporate Social Responsibility (CSR)</h4>
               <p style="margin: 0; font-size: 0.88rem; color: var(--text);">Private companies and businesses have a unique opportunity to feature their venues on our platform. This is the best way for organizations to <span>enhance their corporate social responsibility towards PWDs</span>, demonstrate to the public their commitment to equal accessibility, and make their services accessible to everyone. Promoting an accessible environment enhances corporate reputation and fosters an inclusive society.</p>
             </div>
@@ -1592,10 +1592,10 @@ if (document.readyState === 'loading') {
               pulsingEl.innerHTML = `<div style="
                 width: 16px;
                 height: 16px;
-                background: #2563eb;
+                background: #be460a;
                 border: 3px solid white;
                 border-radius: 50%;
-                box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.4);
+                box-shadow: 0 0 0 6px rgba(190,70,10, 0.4);
               "></div>`;
               
               userLocationMarker = new mapboxgl.Marker({ element: pulsingEl })
@@ -1641,7 +1641,7 @@ if (document.readyState === 'loading') {
                 source: 'user-circle',
                 layout: {},
                 paint: {
-                  'fill-color': '#2563eb',
+                  'fill-color': '#be460a',
                   'fill-opacity': 0.08
                 }
               });
@@ -1652,7 +1652,7 @@ if (document.readyState === 'loading') {
                 source: 'user-circle',
                 layout: {},
                 paint: {
-                  'line-color': '#2563eb',
+                  'line-color': '#be460a',
                   'line-width': 1.5
                 }
               });
@@ -1962,7 +1962,7 @@ if (document.readyState === 'loading') {
       ` : '';
       
       const distanceHtml = (place.distance !== undefined) ? `
-        <span class="feature-badge" style="background-color: rgba(37, 99, 235, 0.08); border: none; color: #2563eb; font-weight: 400;">
+        <span class="feature-badge" style="background-color: rgba(190,70,10, 0.08); border: none; color: #be460a; font-weight: 400;">
           <img src="assets/fci/mind_map.svg" style="width: 16px; height: 16px; vertical-align: middle; display: inline-block; " alt="" /> ${place.distance < 1 
             ? Math.round(place.distance * 1000) + (currentLanguage === 'ge' ? ' მეტრი' : ' m')
             : place.distance.toFixed(1) + (currentLanguage === 'ge' ? ' კმ' : ' km')}
@@ -1998,15 +1998,15 @@ if (document.readyState === 'loading') {
       const breakdownHtml = activePlaceId === place.id ? `
         <div class="accessibility-breakdown-card" style="margin-top: 12px; border-top: 1px dashed var(--border); padding-top: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 0.78rem;">
           <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span style="display: inline-flex; align-items: center; gap: 4px;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #0284c7;" aria-hidden="true">accessible</span> ${currentLanguage === 'ge' ? 'პანდუსი / შესასვლელი' : 'Entrance / Ramp'}</span>
+            <span style="display: inline-flex; align-items: center; gap: 4px;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #da500b;" aria-hidden="true">accessible</span> ${currentLanguage === 'ge' ? 'პანდუსი / შესასვლელი' : 'Entrance / Ramp'}</span>
             <strong style="color: ${rampPercent >= 70 ? '#22c55e' : rampPercent >= 40 ? '#eab308' : '#ef4444'}">${rampPercent}%</strong>
           </div>
           <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span style="display: inline-flex; align-items: center; gap: 4px;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #0284c7;" aria-hidden="true">wc</span> ${currentLanguage === 'ge' ? 'საპირფარეშო' : 'Restroom'}</span>
+            <span style="display: inline-flex; align-items: center; gap: 4px;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #da500b;" aria-hidden="true">wc</span> ${currentLanguage === 'ge' ? 'საპირფარეშო' : 'Restroom'}</span>
             <strong style="color: ${toiletPercent >= 70 ? '#22c55e' : toiletPercent >= 40 ? '#eab308' : '#ef4444'}">${toiletPercent}%</strong>
           </div>
           <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span style="display: inline-flex; align-items: center; gap: 4px;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #0284c7;" aria-hidden="true">chair</span> ${currentLanguage === 'ge' ? 'შიდა სივრცე' : 'Interior Space'}</span>
+            <span style="display: inline-flex; align-items: center; gap: 4px;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #da500b;" aria-hidden="true">chair</span> ${currentLanguage === 'ge' ? 'შიდა სივრცე' : 'Interior Space'}</span>
             <strong style="color: ${spacePercent >= 70 ? '#22c55e' : spacePercent >= 40 ? '#eab308' : '#ef4444'}">${spacePercent}%</strong>
           </div>
         </div>
@@ -2046,7 +2046,7 @@ if (document.readyState === 'loading') {
               <span class="place-tag" style="background-color: ${config.color}10; color: ${config.color}; border: none;">
                 ${cleanCatLabel}
               </span>
-              <button class="btn-action btn-action-secondary btn-action-icon-only" data-save-place-id="${place.id}" onclick="event.stopPropagation(); toggleSavePlace(${place.id}, event)" aria-label="${isPlaceSaved(place.id) ? (currentLanguage === 'ge' ? 'შენახულია' : 'Saved') : (currentLanguage === 'ge' ? 'შენახვა' : 'Save')}" style="width: 26px; height: 26px; flex-shrink: 0; padding: 0; border-radius: 8px; color: #475569; border: none; background: ${isPlaceSaved(place.id) ? 'rgba(234, 179, 8, 0.15)' : '#ffffff'}; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; box-sizing: border-box; transition: all 0.2s;">
+              <button class="btn-action btn-action-secondary btn-action-icon-only" data-save-place-id="${place.id}" onclick="event.stopPropagation(); toggleSavePlace(${place.id}, event)" aria-label="${isPlaceSaved(place.id) ? (currentLanguage === 'ge' ? 'შენახულია' : 'Saved') : (currentLanguage === 'ge' ? 'შენახვა' : 'Save')}" style="width: 26px; height: 26px; flex-shrink: 0; padding: 0; border-radius: 8px; color: #545454; border: none; background: ${isPlaceSaved(place.id) ? 'rgba(234, 179, 8, 0.15)' : '#ffffff'}; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; box-sizing: border-box; transition: all 0.2s;">
                 <img src="assets/fci/bookmark.svg" style="width: 15px; height: 15px; vertical-align: middle; display: inline-block; filter: ${isPlaceSaved(place.id) ? 'none' : 'grayscale(100%) opacity(0.45)'};" alt="" alt="" aria-hidden="true" /></button>
             </div>
           </div>
@@ -2061,7 +2061,7 @@ if (document.readyState === 'loading') {
           </div>
 
                     <!-- Features Left, Rating + Rate Button Right (Strict Single Unbroken Row) -->
-          <div class="place-rating-section" onclick="event.stopPropagation();" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; gap: 6px; margin-top: 4px; padding-top: 4px; border-top: 1px dashed rgba(226, 232, 240, 0.7); overflow: hidden; box-sizing: border-box; width: 100%;">
+          <div class="place-rating-section" onclick="event.stopPropagation();" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; gap: 6px; margin-top: 4px; padding-top: 4px; border-top: 1px dashed rgba(231,231,231, 0.7); overflow: hidden; box-sizing: border-box; width: 100%;">
             <div class="place-features-strip" style="display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; min-width: 0; flex: 1;">
               ${distanceHtml}
               ${featuresHtml}
@@ -2076,7 +2076,7 @@ if (document.readyState === 'loading') {
               <button 
                 class="btn-action btn-action-rate" 
                 onclick="openReviewModal(${place.id})"
-                style="padding: 0 7px; font-size: 0.70rem; font-weight: 500; border-radius: 8px; border: none; background: #f1f5f9; color: var(--text, #334155); cursor: pointer; display: inline-flex; align-items: center; gap: 3px; height: 25px; font-family: var(--font-firago); box-sizing: border-box; white-space: nowrap; flex-shrink: 0;"
+                style="padding: 0 7px; font-size: 0.70rem; font-weight: 500; border-radius: 8px; border: none; background: #f4f4f4; color: var(--text, #404040); cursor: pointer; display: inline-flex; align-items: center; gap: 3px; height: 25px; font-family: var(--font-firago); box-sizing: border-box; white-space: nowrap; flex-shrink: 0;"
                 aria-label="${currentLanguage === 'ge' ? 'შეაფასე ობიექტის ხელმისაწვდომობა' : 'Rate Place Accessibility'}"
               >
                 <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 14px; opacity: 0.75;" aria-hidden="true">rate_review</span> <span aria-hidden="true">${currentLanguage === 'ge' ? 'შეაფასე' : 'Rate'}</span>
@@ -2086,8 +2086,8 @@ if (document.readyState === 'loading') {
 
           ${breakdownHtml}
 
-                    <div class="place-actions" style="margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(226, 232, 240, 0.7);">
-            <button class="btn-action btn-action-companion" onclick="event.stopPropagation(); openRequestCompanionModal(${place.id})" style="width: 100%; height: 35px; min-height: 35px; padding: 0 12px; font-size: 0.78rem; font-weight: 700; border-radius: 10px; border: none; background: #0284c7; color: #ffffff; display: flex; align-items: center; justify-content: center; gap: 7px; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.28); cursor: pointer; font-family: var(--font-firago); box-sizing: border-box; transition: background 0.15s ease;" aria-label="${currentLanguage === 'ge' ? 'მოითხოვე მეგზური' : 'Request Companion'}">
+                    <div class="place-actions" style="margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(231,231,231, 0.7);">
+            <button class="btn-action btn-action-companion" onclick="event.stopPropagation(); openRequestCompanionModal(${place.id})" style="width: 100%; height: 35px; min-height: 35px; padding: 0 12px; font-size: 0.78rem; font-weight: 700; border-radius: 10px; border: none; background: #da500b; color: #ffffff; display: flex; align-items: center; justify-content: center; gap: 7px; box-shadow: 0 2px 8px rgba(218,80,11, 0.28); cursor: pointer; font-family: var(--font-firago); box-sizing: border-box; transition: background 0.15s ease;" aria-label="${currentLanguage === 'ge' ? 'მოითხოვე მეგზური' : 'Request Companion'}">
               <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 18px; vertical-align: middle;" aria-hidden="true">volunteer_activism</span>
               <span aria-hidden="true">${currentLanguage === 'ge' ? 'მოითხოვე მეგზური' : 'Request Companion'}</span>
             </button>
@@ -2265,7 +2265,7 @@ if (document.readyState === 'loading') {
       }).join(' ');
 
       const popupDistanceHtml = (place.distance !== undefined) ? `
-        <span class="popup-feature-badge" style="background-color: rgba(37, 99, 235, 0.08); color: #2563eb; font-weight: 400;">
+        <span class="popup-feature-badge" style="background-color: rgba(190,70,10, 0.08); color: #be460a; font-weight: 400;">
           <img src="assets/fci/mind_map.svg" style="width: 16px; height: 16px; vertical-align: middle; display: inline-block; " alt="" /> ${place.distance < 1 
             ? Math.round(place.distance * 1000) + (currentLanguage === 'ge' ? ' მ' : ' m')
             : place.distance.toFixed(1) + (currentLanguage === 'ge' ? ' კმ' : ' km')}
@@ -2334,22 +2334,22 @@ if (document.readyState === 'loading') {
           <!-- Accessibility Breakdown -->
           <div class="accessibility-breakdown" style="margin-top: 8px; border-top: 1px dashed var(--border); padding-top: 8px; font-size: 0.72rem; display: flex; flex-direction: column; gap: 4px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
-              <span style="display: inline-flex; align-items: center; gap: 4px;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 14px; color: #0284c7;">accessible</span> ${currentLanguage === 'ge' ? 'პანდუსი / შესასვლელი' : 'Entrance / Ramp'}</span>
+              <span style="display: inline-flex; align-items: center; gap: 4px;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 14px; color: #da500b;">accessible</span> ${currentLanguage === 'ge' ? 'პანდუსი / შესასვლელი' : 'Entrance / Ramp'}</span>
               <strong style="color: ${rampPercent >= 70 ? '#22c55e' : rampPercent >= 40 ? '#eab308' : '#ef4444'}">${rampPercent}%</strong>
             </div>
             <div style="display: flex; justify-content: space-between; align-items: center;">
-              <span style="display: inline-flex; align-items: center; gap: 4px;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 14px; color: #0284c7;">wc</span> ${currentLanguage === 'ge' ? 'საპირფარეშო' : 'Restroom'}</span>
+              <span style="display: inline-flex; align-items: center; gap: 4px;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 14px; color: #da500b;">wc</span> ${currentLanguage === 'ge' ? 'საპირფარეშო' : 'Restroom'}</span>
               <strong style="color: ${toiletPercent >= 70 ? '#22c55e' : toiletPercent >= 40 ? '#eab308' : '#ef4444'}">${toiletPercent}%</strong>
             </div>
             <div style="display: flex; justify-content: space-between; align-items: center;">
-              <span style="display: inline-flex; align-items: center; gap: 4px;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 14px; color: #0284c7;">chair</span> ${currentLanguage === 'ge' ? 'შიდა სივრცე' : 'Interior Space'}</span>
+              <span style="display: inline-flex; align-items: center; gap: 4px;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 14px; color: #da500b;">chair</span> ${currentLanguage === 'ge' ? 'შიდა სივრცე' : 'Interior Space'}</span>
               <strong style="color: ${spacePercent >= 70 ? '#22c55e' : spacePercent >= 40 ? '#eab308' : '#ef4444'}">${spacePercent}%</strong>
             </div>
           </div>
 
           <div style="margin-top: 10px; display: flex; flex-direction: column; gap: 6px; width: 100%;">
             <div style="display: flex; gap: 6px; width: 100%;">
-              <button onclick="startAccessibleRoute(${place.id})" class="btn-action" style="padding: 7px 10px; font-size: 0.74rem; border: none; background: #0284c7; color: white; display: flex; align-items: center; justify-content: center; gap: 4px; border-radius: 10px; cursor: pointer; font-family: var(--font-firago); height: 34px; font-weight: 400; box-sizing: border-box; flex: 1; margin: 0;">
+              <button onclick="startAccessibleRoute(${place.id})" class="btn-action" style="padding: 7px 10px; font-size: 0.74rem; border: none; background: #da500b; color: white; display: flex; align-items: center; justify-content: center; gap: 4px; border-radius: 10px; cursor: pointer; font-family: var(--font-firago); height: 34px; font-weight: 400; box-sizing: border-box; flex: 1; margin: 0;">
                 <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 16px;">directions</span> <span>${currentLanguage === 'ge' ? 'მარშრუტი' : 'Route'}</span>
               </button>
               <button onclick="openReviewModal(${place.id})" class="btn-action" style="padding: 6px 10px; font-size: 0.72rem; border: 1.5px solid var(--primary); background: transparent; color: var(--primary); display: flex; align-items: center; justify-content: center; gap: 4px; border-radius: 10px; cursor: pointer; font-family: var(--font-firago); height: 34px; box-sizing: border-box; flex: 1; margin: 0;">
@@ -2881,7 +2881,7 @@ if (document.readyState === 'loading') {
             </p>
 
             <div class="form-actions" style="margin-top: 20px; border-top: 1px solid var(--border); padding-top: 16px; justify-content: center; gap: 12px;">
-              <a href="#" id="btn-download-invoice" target="_blank" class="btn-action btn-action-secondary" style="display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-weight: 500; background: #2563eb; color: white; border: none; padding: 10px 20px; border-radius: 8px; font-family: var(--font-firago);">
+              <a href="#" id="btn-download-invoice" target="_blank" class="btn-action btn-action-secondary" style="display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-weight: 500; background: #be460a; color: white; border: none; padding: 10px 20px; border-radius: 8px; font-family: var(--font-firago);">
                 📥 ინვოისის ჩამოტვირთვა / ბეჭდვა
               </a>
               <button type="button" class="btn-action btn-action-primary" onclick="closeAddPlaceModal(event)" style="padding: 10px 30px; margin: 0;">დასრულება</button>
@@ -3077,7 +3077,7 @@ if (document.readyState === 'loading') {
     }
 
     function openAddPlaceModal() {
-      window.location.href = currentLanguage === 'ge' ? '/business#business-form' : '/en/business#business-form';
+      window.location.href = currentLanguage === 'ge' ? '/business?topic=request' : '/en/business?topic=request';
       return;
       const modal = document.getElementById('add-place-modal');
       if (modal) {
@@ -3678,8 +3678,6 @@ Here is the current language of the conversation: ${currentLanguage === 'ge' ? '
 --- INCLUSION HUB (ORGANIZATION INFO) ---
 - Name: Inclusion Hub (ინკლუზიური ჰაბი).
 - Legal Form: Non-commercial (non-profit) legal entity (ააიპ - არასამეწარმეო არაკომერციული იურიდიული პირი).
-- Director: Giorgi Tavadze (გიორგი თავაძე).
-- Address: 9a Shalva Nutsubidze St, Apt 11, Tbilisi (ქ.თბილისი, შალვა ნუცუბიძის ქუჩა 9ა, ბინა 11).
 - Email: info@inclusivehub.ge.
 - Mission: Raising public awareness about PwD (people with disabilities), breaking stereotypes and stigma, and promoting full social integration.
 - Services & Features:
@@ -4117,11 +4115,11 @@ Your response MUST be a valid JSON object with this EXACT structure (do not incl
       const btnP = document.getElementById('btn-route-mode-pedestrian');
       
       if (mode === 'wheelchair') {
-        if (btnW) { btnW.style.background = '#ffffff'; btnW.style.color = '#0284c7'; btnW.style.fontWeight = '700'; }
-        if (btnP) { btnP.style.background = 'transparent'; btnP.style.color = '#64748b'; btnP.style.fontWeight = '600'; }
+        if (btnW) { btnW.style.background = '#ffffff'; btnW.style.color = '#da500b'; btnW.style.fontWeight = '700'; }
+        if (btnP) { btnP.style.background = 'transparent'; btnP.style.color = '#737373'; btnP.style.fontWeight = '600'; }
       } else {
-        if (btnP) { btnP.style.background = '#ffffff'; btnP.style.color = '#0284c7'; btnP.style.fontWeight = '700'; }
-        if (btnW) { btnW.style.background = 'transparent'; btnW.style.color = '#64748b'; btnW.style.fontWeight = '600'; }
+        if (btnP) { btnP.style.background = '#ffffff'; btnP.style.color = '#da500b'; btnP.style.fontWeight = '700'; }
+        if (btnW) { btnW.style.background = 'transparent'; btnW.style.color = '#737373'; btnW.style.fontWeight = '600'; }
       }
 
       if (currentRouteData && currentRouteData.startCoords && currentRouteData.endCoords) {
@@ -4261,11 +4259,11 @@ Your response MUST be a valid JSON object with this EXACT structure (do not incl
             : (step.maneuver.instruction || 'Continue straight');
           
           return `
-            <div style="display: flex; gap: 10px; align-items: flex-start; background: #f8fafc; padding: 8px 12px; border-radius: 12px; font-size: 0.78rem; transition: all 0.3s ease;">
-              <span style="background: #0284c7; color: white; width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 400; flex-shrink: 0; margin-top: 1px;">${idx + 1}</span>
-              <div style="flex: 1; color: var(--text, #334155); font-weight: 400; font-family: var(--font-firago);">
+            <div style="display: flex; gap: 10px; align-items: flex-start; background: #fafafa; padding: 8px 12px; border-radius: 12px; font-size: 0.78rem; transition: all 0.3s ease;">
+              <span style="background: #da500b; color: white; width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 400; flex-shrink: 0; margin-top: 1px;">${idx + 1}</span>
+              <div style="flex: 1; color: var(--text, #404040); font-weight: 400; font-family: var(--font-firago);">
                 ${stepInstruction}
-                <div style="font-size: 0.7rem; color: #64748b !important; font-weight: 400; margin-top: 2px;">${Math.round(step.distance)} ${isGe ? 'მ' : 'm'}</div>
+                <div style="font-size: 0.7rem; color: #737373 !important; font-weight: 400; margin-top: 2px;">${Math.round(step.distance)} ${isGe ? 'მ' : 'm'}</div>
               </div>
             </div>
           `;
@@ -4292,10 +4290,10 @@ Your response MUST be a valid JSON object with this EXACT structure (do not incl
             pulsingEl.innerHTML = `<div style="
               width: 18px;
               height: 18px;
-              background: #0284c7;
+              background: #da500b;
               border: 3px solid white;
               border-radius: 50%;
-              box-shadow: 0 0 0 8px rgba(2, 132, 199, 0.35);
+              box-shadow: 0 0 0 8px rgba(218,80,11, 0.35);
             "></div>`;
             userLocationMarker = new mapboxgl.Marker({ element: pulsingEl })
               .setLngLat([userLng, userLat])
@@ -4375,7 +4373,7 @@ Your response MUST be a valid JSON object with this EXACT structure (do not incl
           'line-cap': 'round'
         },
         paint: {
-          'line-color': '#0284c7',
+          'line-color': '#da500b',
           'line-width': 10,
           'line-opacity': 0.3
         }
@@ -4390,7 +4388,7 @@ Your response MUST be a valid JSON object with this EXACT structure (do not incl
           'line-cap': 'round'
         },
         paint: {
-          'line-color': '#0284c7',
+          'line-color': '#da500b',
           'line-width': 5,
           'line-opacity': 0.95
         }
@@ -4551,8 +4549,8 @@ function startLiveUserTrackingOnMap() {
         el.className = 'smart-nav-live-user-dot';
         el.innerHTML = `
           <div style="position: relative; width: 22px; height: 22px;">
-            <div style="position: absolute; inset: 0; border-radius: 50%; background: #0284c7; border: 3px solid white; box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.4), 0 4px 12px rgba(0,0,0,0.3); z-index: 2;"></div>
-            <div style="position: absolute; inset: -8px; border-radius: 50%; background: rgba(2, 132, 199, 0.3); animation: userGpsPulse 2s infinite ease-out; z-index: 1;"></div>
+            <div style="position: absolute; inset: 0; border-radius: 50%; background: #da500b; border: 3px solid white; box-shadow: 0 0 0 2px rgba(218,80,11, 0.4), 0 4px 12px rgba(0,0,0,0.3); z-index: 2;"></div>
+            <div style="position: absolute; inset: -8px; border-radius: 50%; background: rgba(218,80,11, 0.3); animation: userGpsPulse 2s infinite ease-out; z-index: 1;"></div>
           </div>
         `;
         liveUserGpsMarker = new mapboxgl.Marker({ element: el })
@@ -4624,7 +4622,7 @@ function drawNavigatorRouteOnMap(route, origin, destination, waypoints = []) {
           source: 'smart-nav-route-source',
           layout: { 'line-join': 'round', 'line-cap': 'round' },
           paint: {
-            'line-color': '#0284c7',
+            'line-color': '#da500b',
             'line-width': 5,
             'line-opacity': 0.95
           }
@@ -4645,7 +4643,7 @@ function drawNavigatorRouteOnMap(route, origin, destination, waypoints = []) {
           const char = String.fromCharCode(67 + idx);
           const wpEl = document.createElement('div');
           wpEl.className = 'smart-nav-marker waypoint';
-          wpEl.innerHTML = `<div style="width: 26px; height: 26px; border-radius: 50%; background: #8b5cf6; border: 3px solid white; box-shadow: 0 4px 12px rgba(0,0,0,0.25); display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 11px;">${char}</div>`;
+          wpEl.innerHTML = `<div style="width: 26px; height: 26px; border-radius: 50%; background: #d64f0b; border: 3px solid white; box-shadow: 0 4px 12px rgba(0,0,0,0.25); display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 11px;">${char}</div>`;
           const mWp = new mapboxgl.Marker({ element: wpEl }).setLngLat([wp.lng, wp.lat]).addTo(map);
           navigatorMarkers.push(mWp);
         }
@@ -4654,7 +4652,7 @@ function drawNavigatorRouteOnMap(route, origin, destination, waypoints = []) {
       if (destination && destination.lat && destination.lng) {
         const destEl = document.createElement('div');
         destEl.className = 'smart-nav-marker destination';
-        destEl.innerHTML = '<div style="width: 26px; height: 26px; border-radius: 50%; background: #0284c7; border: 3px solid white; box-shadow: 0 4px 12px rgba(0,0,0,0.25); display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 11px;">B</div>';
+        destEl.innerHTML = '<div style="width: 26px; height: 26px; border-radius: 50%; background: #da500b; border: 3px solid white; box-shadow: 0 4px 12px rgba(0,0,0,0.25); display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 11px;">B</div>';
         const mDest = new mapboxgl.Marker({ element: destEl }).setLngLat([destination.lng, destination.lat]).addTo(map);
         navigatorMarkers.push(mDest);
       }

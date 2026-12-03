@@ -13,6 +13,7 @@ function correction_response(int $status, array $body): void
     exit;
 }
 
+$uploadedPhoto = null;
 try {
     $method = $_SERVER['REQUEST_METHOD'];
     if (!in_array($method, ['GET', 'POST'], true)) correction_response(405, ['success' => false, 'error' => 'method']);
@@ -45,23 +46,43 @@ try {
     $photo = '';
     if (isset($_FILES['photo']) && $_FILES['photo']['error'] !== UPLOAD_ERR_NO_FILE) {
         $file = $_FILES['photo'];
-        if ($file['error'] !== UPLOAD_ERR_OK || $file['size'] < 100 || $file['size'] > 5 * 1024 * 1024) correction_response(422, ['success' => false, 'error' => 'photo']);
+        if ($file['error'] !== UPLOAD_ERR_OK || $file['size'] < 100 || $file['size'] > 5 * 1024 * 1024 || !is_uploaded_file($file['tmp_name'])) correction_response(422, ['success' => false, 'error' => 'photo']);
         $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
         $extension = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'][$mime] ?? null;
         $size = @getimagesize($file['tmp_name']);
         if (!$extension || !$size || $size[0] > 12000 || $size[1] > 12000) correction_response(422, ['success' => false, 'error' => 'photo']);
-        $directory = __DIR__ . '/uploads/place-corrections';
-        if (!is_dir($directory) && !mkdir($directory, 0755, true) && !is_dir($directory)) throw new RuntimeException('Photo storage unavailable');
-        $photo = '/uploads/place-corrections/' . $id . '.' . $extension;
-        if (imv_image_storage_config(true)) {
-            $name = 'correction_' . $id . '.' . $extension;
-            $photo = imv_store_private_image($name, 'uploads/place-corrections/' . $id . '.' . $extension, (string)file_get_contents($file['tmp_name']), 'correction', $user);
-        } elseif (!move_uploaded_file($file['tmp_name'], __DIR__ . $photo)) throw new RuntimeException('Photo upload failed');
+        if (!imv_image_storage_config(true)) correction_response(503, ['success' => false, 'error' => 'photo_storage']);
+        require_once __DIR__ . '/chat-image-privacy.php';
+        try {
+            $content = imv_chat_image_without_metadata($file['tmp_name'], $mime);
+        } catch (InvalidArgumentException $error) {
+            correction_response(422, ['success' => false, 'error' => 'photo']);
+        }
+        $name = 'correction_' . $id . '.' . $extension;
+        $key = 'uploads/place-corrections/' . $id . '.' . $extension;
+        $photo = imv_store_private_image($name, $key, $content, 'correction', $user);
+        $uploadedPhoto = [$name, $key];
     }
+    $db->beginTransaction();
+    $check = $db->prepare('SELECT id FROM users WHERE id=? FOR UPDATE');
+    $check->execute([$user]);
+    if (!$check->fetchColumn()) throw new DomainException('Correction reporter no longer exists');
     $q = $db->prepare('INSERT INTO place_corrections (id,place_id,place_title,reporter_user_id,category,description,photo_path) VALUES (?,?,?,?,?,?,?)');
     $q->execute([$id, $placeId, $title, $user, $category, $description, $photo]);
+    $db->commit();
     correction_response(201, ['success' => true]);
 } catch (Throwable $error) {
+    if (isset($db) && $db->inTransaction()) $db->rollBack();
+    if ($uploadedPhoto !== null) {
+        [$name, $key] = $uploadedPhoto;
+        try {
+            imv_image_storage_request('DELETE', $key, '', true);
+            $registry = dirname(__DIR__) . '/.maps_private_images/' . hash('sha256', $name) . '.json';
+            if (is_file($registry)) unlink($registry);
+        } catch (Throwable $cleanupError) {
+            error_log('Unsubmitted correction photo cleanup incomplete');
+        }
+    }
     error_log('Place correction: ' . $error->getMessage());
     correction_response(500, ['success' => false, 'error' => 'server']);
 }

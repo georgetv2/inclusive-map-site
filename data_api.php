@@ -10,7 +10,7 @@ header('Expires: 0');
 require_once __DIR__ . '/app/Database/Connection.php';
 require_once __DIR__ . '/app/Data/DatasetRepository.php';
 
-$dataset = (string) ($_GET['set'] ?? '');
+$dataset = is_string($_GET['set'] ?? null) ? $_GET['set'] : '';
 $repository = new MapsDatasetRepository();
 
 if (!$repository->has($dataset)) {
@@ -19,10 +19,27 @@ if (!$repository->has($dataset)) {
     exit;
 }
 
+require_once __DIR__ . '/security-controls.php';
+if (($quota = maps_security_public_budget('public-catalog', 120, 2400))) {
+    http_response_code($quota);
+    echo $quota === 429 ? '{"error":"rate_limited"}' : '{"error":"unavailable"}';
+    exit;
+}
+
 try {
     $data = $repository->fetch($dataset);
-    if ($dataset === 'config' && ($_GET['scope'] ?? '') === 'public') {
-        unset($data['legal'], $data['managed_pages'], $data['managed_page_meta']);
+    if ($dataset === 'config') {
+        require_once __DIR__ . '/app/Support/SiteSettings.php';
+        $data = MapsSiteSettings::publicView($data);
+    } elseif ($dataset === 'places') {
+        if (($_GET['scope'] ?? '') === 'map') {
+            $data = array_values(array_filter($data, static fn(array $place): bool =>
+                ($place['category'] ?? '') !== 'tourism'));
+        }
+        require_once __DIR__ . '/app/Support/PublicVenueRecord.php';
+        $categoriesById = array_column($repository->fetch('categories'), null, 'id');
+        $data = array_map(static fn(array $place): array =>
+            MapsPublicVenueRecord::fromStorage($place, $categoriesById), $data);
     }
     $body = json_encode(
         $data,

@@ -2,6 +2,7 @@
     // ==========================================
     let savedPlacesSyncUser = '';
     let savedPlacesSyncPromise = null;
+    let savedPlacesSyncedAt = 0;
     let savedPlacesSaveQueue = Promise.resolve();
     const normalizeSavedPlaceIds = ids => Array.from(new Set((Array.isArray(ids) ? ids : []).map(Number).filter(id => Number.isInteger(id) && id > 0)));
 
@@ -22,7 +23,7 @@
       }
     }
 
-    function savePlaceIds(ids) {
+    function savePlaceIds(ids, change) {
       const key = getSavedPlacesStorageKey();
       const normalized = normalizeSavedPlaceIds(ids);
       try {
@@ -39,10 +40,15 @@
         const response = await fetch('/saved_places.php', {
           method: 'POST', credentials: 'same-origin',
           headers: {'Content-Type':'application/json', 'X-Requested-With':'XMLHttpRequest'},
-          body: JSON.stringify({ids: normalized})
+          body: JSON.stringify(change || {ids: normalized})
         });
         const data = await response.json();
         if (!response.ok || !data.ok) throw new Error(data.error?.message || 'Saved places could not be updated');
+        if (String(currentUser?.id) !== userId) return;
+        localStorage.setItem(key, JSON.stringify(normalizeSavedPlaceIds(data.ids)));
+        savedPlacesSyncedAt = Date.now();
+        updateFavoritesUI();
+        updateAllSavedPlacesUI();
       });
       savedPlacesSaveQueue = request;
       return request.catch(async error => {
@@ -59,6 +65,23 @@
     function isPlaceSaved(placeId) {
       const ids = getSavedPlaceIds();
       return ids.includes(Number(placeId));
+    }
+
+    function placeBookmarkLabel(saved) {
+      const en = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
+      return saved
+        ? (en ? 'Remove from saved' : 'შენახულებიდან ამოღება')
+        : (en ? 'Save place' : 'ობიექტის შენახვა');
+    }
+
+    function placeBookmarkAttributes(placeId) {
+      const saved = isPlaceSaved(placeId);
+      return `data-save-place-id="${placeId}" aria-pressed="${saved}" aria-label="${placeBookmarkLabel(saved)}"`;
+    }
+
+    function placeBookmarkIcon(size = 18) {
+      const path = 'M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z';
+      return `<svg class="place-bookmark-icon" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="place-bookmark-fill" d="${path}" fill="currentColor"/><path d="${path}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`;
     }
 
     async function toggleSavePlace(placeId, event) {
@@ -86,42 +109,21 @@
       }
 
       try {
-        await savePlaceIds(ids);
+        await savePlaceIds(ids, {place_id: idNum, saved: !isCurrentlySaved});
         showToast(isCurrentlySaved ? (isGe ? 'ობიექტი ამოიღო შენახულებიდან' : 'Removed from saved places') : (isGe ? 'ობიექტი შენახულია' : 'Place saved to favorites'), isCurrentlySaved ? 'info' : 'success');
       } catch (error) { return; }
-
-      const isNowSaved = !isCurrentlySaved;
-
-      // INSTANT 0ms DOM update for all star buttons matching this place ID
-      const matchingBtns = document.querySelectorAll(`button[data-save-place-id="${idNum}"]`);
-      matchingBtns.forEach(btn => {
-        if (btn.classList.contains('desktop-pin-save')) {
-          btn.setAttribute('aria-pressed', String(isNowSaved));
-          btn.title = isNowSaved ? (isGe ? 'შენახულია' : 'Saved') : (isGe ? 'შენახვა' : 'Save');
-          return;
-        }
-        btn.innerHTML = `<img src="assets/fci/bookmark.svg" style="width: 20px; height: 20px; vertical-align: middle; display: inline-block; filter: ${isNowSaved ? 'none' : 'grayscale(100%) opacity(0.45)'};" alt="" />`;
-        if (btn.classList.contains('btn-action-secondary')) {
-          btn.style.borderColor = isNowSaved ? '#eab308' : 'rgba(203, 213, 225, 0.6)';
-          btn.style.background = isNowSaved ? 'rgba(234, 179, 8, 0.12)' : 'rgba(241, 245, 249, 0.6)';
-        }
-        btn.title = isNowSaved ? (isGe ? 'შენახულია' : 'Saved') : (isGe ? 'შენახვა' : 'Save');
-        if (btn.classList.contains('btn-action')) {
-          btn.style.borderColor = isNowSaved ? '#eab308' : 'var(--border)';
-        }
-      });
-
-      // Update Favorites popover and badge
-      updateFavoritesUI();
-      updateAllSavedPlacesUI();
     }
 
     function syncGuestSavedPlacesOnLogin() {
       if (typeof currentUser === 'undefined' || !currentUser?.id) return Promise.resolve();
       const userId = String(currentUser.id);
-      if (savedPlacesSyncUser === userId && savedPlacesSyncPromise) return savedPlacesSyncPromise;
+      if (savedPlacesSyncUser === userId && savedPlacesSyncPromise &&
+          (savedPlacesSyncedAt === 0 || Date.now() - savedPlacesSyncedAt < 15000)) return savedPlacesSyncPromise;
       savedPlacesSyncUser = userId;
+      savedPlacesSyncedAt = 0;
       savedPlacesSyncPromise = (async () => {
+        await savedPlacesSaveQueue.catch(() => {});
+        if (String(currentUser?.id) !== userId) return false;
         const response = await fetch('/saved_places.php', {credentials:'same-origin', cache:'no-store'});
         const data = await response.json();
         if (!response.ok || !data.ok) throw new Error('Saved places could not be loaded');
@@ -131,32 +133,42 @@
         let guestIds = [];
         try { guestIds = normalizeSavedPlaceIds(JSON.parse(localStorage.getItem('inclusive_guest_saved_places') || '[]')); } catch (error) {}
         const legacyIds = localStorage.getItem(migrationKey) === '1' ? [] : getSavedPlaceIds();
-        const merged = normalizeSavedPlaceIds([...serverIds, ...legacyIds, ...guestIds]);
+        const additions = normalizeSavedPlaceIds([...legacyIds, ...guestIds]);
+        let merged = serverIds;
         if (String(currentUser?.id) !== userId) return false;
-        if (merged.length !== serverIds.length) {
+        if (additions.some(id => !serverIds.includes(id))) {
           const saveResponse = await fetch('/saved_places.php', {
             method:'POST', credentials:'same-origin',
             headers:{'Content-Type':'application/json', 'X-Requested-With':'XMLHttpRequest'},
-            body:JSON.stringify({ids:merged})
+            body:JSON.stringify({add_ids:additions})
           });
           const saved = await saveResponse.json();
           if (!saveResponse.ok || !saved.ok) throw new Error('Saved places could not be synced');
+          merged = normalizeSavedPlaceIds(saved.ids);
         }
         if (String(currentUser?.id) !== userId) return;
         localStorage.setItem(userKey, JSON.stringify(merged));
         localStorage.setItem(migrationKey, '1');
         if (guestIds.length) localStorage.removeItem('inclusive_guest_saved_places');
         updateFavoritesUI();
+        savedPlacesSyncedAt = Date.now();
         updateAllSavedPlacesUI();
         return true;
       })().catch(error => {
-        savedPlacesSyncPromise = null;
+        if (savedPlacesSyncUser === userId) {
+          savedPlacesSyncPromise = null;
+          updateAllSavedPlacesUI();
+        }
         console.error('Saved places sync failed:', error);
         showToast((typeof currentLanguage !== 'undefined' && currentLanguage === 'ge') ? 'შენახული ადგილები ვერ ჩაიტვირთა. სცადეთ ხელახლა.' : 'Could not load saved places. Please try again.', 'error');
         return false;
       });
       return savedPlacesSyncPromise;
     }
+
+    window.addEventListener('focus', () => {
+      if (!document.hidden) void syncGuestSavedPlacesOnLogin();
+    });
 
     function toggleFavoritesDockPopover(event) {
       if (event) event.stopPropagation();
@@ -172,6 +184,7 @@
       } else {
         popover.classList.add('active');
         updateFavoritesUI();
+        void syncGuestSavedPlacesOnLogin();
       }
     }
 
@@ -195,14 +208,21 @@
         countLabel.textContent = isGe ? `შენახული ობიექტები (${savedIds.length})` : `Saved Places (${savedIds.length})`;
       }
 
+      const waitingForSavedIds = savedPlacesSyncPromise && !savedPlacesSyncedAt &&
+        typeof currentUser !== 'undefined' && String(currentUser?.id) === savedPlacesSyncUser;
+      if ((!savedIds.length && waitingForSavedIds) || (savedIds.length && placeCatalogLoading)) {
+        container.innerHTML = imvLoadingSkeleton('saved', isGe ? 'შენახული ობიექტები იტვირთება…' : 'Loading saved places…');
+        return;
+      }
+
       if (savedIds.length === 0) {
         container.innerHTML = `
-          <div style="text-align: center; padding: 40px 16px; color: var(--text-light, #64748b); font-family: var(--font-firago);">
-            <div style="width: 56px; height: 56px; border-radius: 50%; background: rgba(2, 105, 153, 0.08); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px;">
-              <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 28px; color: var(--primary, #0284c7);">bookmark_border</span>
+          <div style="text-align: center; padding: 40px 16px; color: var(--text-light, #737373); font-family: var(--font-firago);">
+            <div style="width: 56px; height: 56px; border-radius: 50%; background: rgba(172,63,9, 0.08); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px;">
+              <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 28px; color: var(--primary, #da500b);">bookmark_border</span>
             </div>
-            <h4 style="margin: 0 0 6px 0; font-weight: 600; font-size: 0.95rem; color: var(--heading, #0f172a);">${isGe ? 'ჯერ არ გაქვთ შენახული ობიექტები' : 'No Saved Places Yet'}</h4>
-            <p style="font-size: 0.8rem; line-height: 1.5; margin: 0; color: #64748b;">${isGe ? 'დააჭირეთ შენახვის ღილაკს (🔖) ნებისმიერ ობიექტზე მის სწრაფად საპოვნელად.' : 'Click the bookmark icon (🔖) on any place card to save it for quick access.'}</p>
+            <h4 style="margin: 0 0 6px 0; font-weight: 600; font-size: 0.95rem; color: var(--heading, #171717);">${isGe ? 'ჯერ არ გაქვთ შენახული ობიექტები' : 'No Saved Places Yet'}</h4>
+            <p style="font-size: 0.8rem; line-height: 1.5; margin: 0; color: #737373;">${isGe ? 'დააჭირეთ შენახვის ღილაკს (🔖) ნებისმიერ ობიექტზე მის სწრაფად საპოვნელად.' : 'Click the bookmark icon (🔖) on any place card to save it for quick access.'}</p>
           </div>
         `;
         return;
@@ -212,15 +232,21 @@
       const savedPlaces = allPlaces.filter(p => savedIds.includes(Number(p.id)));
 
       if (savedPlaces.length === 0) {
-        container.innerHTML = `
-          <div style="text-align: center; padding: 30px 16px; color: var(--text-light, #64748b); font-family: var(--font-firago);">
-            <p style="font-size: 0.82rem;">${isGe ? 'ობიექტები იტვირთება...' : 'Loading places...'}</p>
-          </div>
-        `;
+        container.textContent = placeCatalogFailed
+          ? (isGe ? 'ობიექტები ვერ ჩაიტვირთა.' : 'Could not load places.')
+          : (isGe ? 'შენახული ობიექტები ვერ მოიძებნა.' : 'Saved places were not found.');
         return;
       }
 
-      container.innerHTML = savedPlaces.map(p => renderPlaceCardHtml(p)).join('');
+      container.classList.add('saved-place-cards');
+      if (!container.dataset.placeCardsBound) {
+        container.addEventListener('click', event => {
+          const button = event.target.closest('.place-category-open');
+          if (button && container.contains(button)) openPlaceDetails(Number(button.closest('[data-place-id]').dataset.placeId));
+        });
+        container.dataset.placeCardsBound = '1';
+      }
+      container.innerHTML = savedPlaces.map(p => renderPlaceCategoryTile(p, true, false).replace(/ id="place-card-\d+"/, '')).join('');
     }
     window.renderSavedPlacesList = renderSavedPlacesList;
 
@@ -264,19 +290,10 @@
         renderSavedPlacesList('cabinet-saved-places-list');
       }
 
-      // 4. Update bookmark buttons on cards
-      document.querySelectorAll('button[data-save-place-id]').forEach(btn => {
-        const id = Number(btn.getAttribute('data-save-place-id'));
-        const isSaved = savedIds.includes(id);
-        if (btn.classList.contains('desktop-pin-save')) {
-          btn.setAttribute('aria-pressed', String(isSaved));
-          return;
-        }
-        const img = btn.querySelector('img');
-        if (img) {
-          img.style.filter = isSaved ? 'none' : 'grayscale(100%) opacity(0.45)';
-        }
-        btn.style.background = isSaved ? 'rgba(234, 179, 8, 0.15)' : '#ffffff';
+      document.querySelectorAll('button[data-save-place-id]').forEach(button => {
+        const saved = savedIds.includes(Number(button.dataset.savePlaceId));
+        button.setAttribute('aria-pressed', String(saved));
+        button.setAttribute('aria-label', placeBookmarkLabel(saved));
       });
     }
     window.updateAllSavedPlacesUI = updateAllSavedPlacesUI;
@@ -311,7 +328,7 @@
 
       if (savedIds.length === 0) {
         container.innerHTML = `
-          <div style="text-align: center; padding: 20px 10px; color: var(--text-light, #64748b); font-size: 0.84rem; font-family: var(--font-firago);">
+          <div style="text-align: center; padding: 20px 10px; color: var(--text-light, #737373); font-size: 0.84rem; font-family: var(--font-firago);">
             <div style="font-size: 2rem; margin-bottom: 6px;"><img src="assets/fci/bookmark.svg" style="width: 32px; height: 32px; vertical-align: middle; display: inline-block; filter: grayscale(100%) opacity(0.4);" alt="" /></div>
             ${isGe ? 'ჯერ არ გაქვთ შენახული ობიექტები' : 'No saved places yet'}
           </div>
@@ -337,11 +354,11 @@
         const scoreText = isGe ? `${accessibilityIcon('wheelchair', 13)} ${scoreNum}% ადაპტირებული` : `♿ ${scoreNum}% Accessible`;
 
         return `
-          <div onclick="focusPlace(${place.id}, ${place.lat}, ${place.lng}, true); toggleFavoritesDockPopover();" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #f8fafc; padding: 8px 10px; border-radius: 12px; border: none; cursor: pointer; transition: background 0.2s;">
+          <div onclick="focusPlace(${place.id}, ${place.lat}, ${place.lng}, true); toggleFavoritesDockPopover();" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--palette-surface, #f8f8f8); padding: 8px 10px; border-radius: 12px; border: none; cursor: pointer; transition: background 0.2s;">
             <div style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
               <span style="font-size: 1.1rem; flex-shrink: 0;"><img src="assets/fci/mind_map.svg" style="width: 16px; height: 16px; vertical-align: middle; display: inline-block;" alt="" aria-hidden="true" /></span>
               <div style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                <div style="font-weight: 400; font-size: 0.8rem; color: var(--heading, #0f172a); font-family: var(--font-firago); text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">${pName}</div>
+                <div style="font-weight: 400; font-size: 0.8rem; color: var(--heading, #171717); font-family: var(--font-firago); text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">${pName}</div>
                 <div style="font-size: 0.7rem; color: #15803d; font-weight: 400;">${scoreText}</div>
               </div>
             </div>
@@ -396,8 +413,8 @@
     function updateLogo(isDark) {
       const logoImg = document.getElementById('logo-maps-img');
       const railLogo = document.getElementById('rail-logo-img');
-      if (logoImg) logoImg.src = '/images/logo-desktop-heart-20261014-opt.webp';
-      if (railLogo) railLogo.src = '/images/logo-desktop-heart-20261014-opt.webp';
+      if (logoImg) logoImg.src = '/images/inclusivemap-wordmark-20261112.webp';
+      if (railLogo) railLogo.src = '/images/inclusivemap-wordmark-20261112.webp';
     }
 
     // Swapping languages with clean page refresh / redirection
@@ -407,13 +424,18 @@
       currentLanguage = lang;
 
       // Persist language in cookie (1 year) and localStorage
-      document.cookie = "lang=" + lang + ";path=/;max-age=31536000;SameSite=Lax";
+      document.cookie = "lang=" + lang + ";path=/;max-age=31536000;Secure;SameSite=Lax";
       try {
         localStorage.setItem('inclusivehub_lang', lang);
       } catch(e) {}
 
       // Hard redirect if switching to the other language
       if (targetIsEn !== isCurrentlyEn) {
+        const placeAlternate = window.imvPlaceRoute?.alternates?.[targetIsEn ? 'en' : 'ka'];
+        if (placeAlternate) {
+          window.location.href = placeAlternate + window.location.search + window.location.hash;
+          return;
+        }
         if (/^\/(?:en\/)?tourism\/?$/.test(window.location.pathname)) {
           window.location.href = targetIsEn ? '/en/tourism' : '/tourism';
           return;
@@ -879,7 +901,7 @@
           dockModalAboutBody.innerHTML = `
             <p><span>ინკლუზიური რუკა (Inclusive Maps)</span> წარმოადგენს ა(ა)იპ <span>„ინკლუზიური საერთაშორისო ჰაბის“</span> მოწინავე ტექნოლოგიურ პროექტს, რომელიც შექმნილია შშმ პირებისთვის დამოუკიდებელი გადაადგილებისა და თანაბარი შესაძლებლობების შესაქმნელად.</p>
             <p style="margin-top: 12px;">ჩვენი მისიაა ქვეყანაში ინკლუზიური და ხელმისაწვდომი გარემოს შექმნის ხელშეწყობა. პროექტის ფარგლებში შშმ პირებს ეძლევათ შესაძლებლობა მარტივად მოიძიონ მათ საჭიროებებზე ადაპტირებული საჯარო თუ კერძო სივრცეები (როგორიცაა პანდუსები, ლიფტები, სველი წერტილები და სხვა) და საჭიროების შემთხვევაში დაუკავშირდნენ მოხალისე მეგზურებს, რომლებიც დაეხმარებიან მათ გადაადგილებაში.</p>
-            <div style="margin-top: 16px; padding: 16px; background: rgba(2, 105, 153, 0.05); border-left: 4px solid var(--primary); border-radius: 8px;">
+            <div style="margin-top: 16px; padding: 16px; background: rgba(172,63,9, 0.05); border-left: 4px solid var(--primary); border-radius: 8px;">
               <h4 style="margin: 0 0 8px 0; font-family: var(--font-firago); font-weight: 400; color: var(--primary);">კერძო სექტორისა და ბიზნესის სოციალური პასუხისმგებლობა</h4>
               <p style="margin: 0; font-size: 0.88rem; color: var(--text);">კომპანიებსა და ბიზნესებს აქვთ უნიკალური შესაძლებლობა განათავსონ თავიანთი ობიექტები ჩვენს პლატფორმაზე. ეს არის საუკეთესო გზა კომპანიებისთვის, რათა <span>გაზარდონ თავიანთი სოციალური პასუხისმგებლობა შშმ პირების მიმართ</span>, აჩვენონ საზოგადოებას, რომ ზრუნავენ თანაბარ ხელმისაწვდომობაზე და გახადონ თავიანთი სერვისები ყველასთვის ხელმისაწვდომი. ხელმისაწვდომი გარემოს პოპულარიზაცია ზრდის ბიზნესის რეპუტაციას და ხელს უწყობს თანასწორ საზოგადოებას.</p>
             </div>
@@ -888,7 +910,7 @@
           dockModalAboutBody.innerHTML = `
             <p><span>Inclusive Maps</span> is an innovative technological project by the non-profit organization <span>"Inclusive Hub"</span>, designed to foster independent mobility and equal opportunities for Persons with Disabilities (PWDs).</p>
             <p style="margin-top: 12px;">Our mission is to support the creation of an inclusive and accessible environment across the country. Through the platform, PWDs can easily locate venues adapted to their needs (such as ramps, elevators, accessible restrooms, tactile paving, etc.) and connect with volunteer companions for mobility assistance and socialization.</p>
-            <div style="margin-top: 16px; padding: 16px; background: rgba(2, 105, 153, 0.05); border-left: 4px solid var(--primary); border-radius: 8px;">
+            <div style="margin-top: 16px; padding: 16px; background: rgba(172,63,9, 0.05); border-left: 4px solid var(--primary); border-radius: 8px;">
               <h4 style="margin: 0 0 8px 0; font-family: var(--font-firago); font-weight: 400; color: var(--primary);">Corporate Social Responsibility (CSR)</h4>
               <p style="margin: 0; font-size: 0.88rem; color: var(--text);">Private companies and businesses have a unique opportunity to feature their venues on our platform. This is the best way for organizations to <span>enhance their corporate social responsibility towards PWDs</span>, demonstrate to the public their commitment to equal accessibility, and make their services accessible to everyone. Promoting an accessible environment enhances corporate reputation and fosters an inclusive society.</p>
             </div>
@@ -1070,10 +1092,9 @@
       if (chatSubtitle) {
         chatSubtitle.textContent = lang === 'ge' ? 'ონლაინ საუბარი' : 'Online Conversation';
       }
-      const chatMessageInput = document.getElementById('chat-message-input');
-      if (chatMessageInput) {
-        chatMessageInput.placeholder = lang === 'ge' ? 'ჩაწერეთ შეტყობინება...' : 'Type a message...';
-      }
+      document.querySelectorAll('#chat-message-input, #drawer-chat-input').forEach(input => {
+        input.setAttribute('aria-label', lang === 'ge' ? 'შეტყობინება' : 'Message');
+      });
 
       // 6. Review Modals Translation
       const volunteerReviewModalTitle = document.getElementById('volunteer-review-modal-title');

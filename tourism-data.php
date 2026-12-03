@@ -13,6 +13,8 @@ function imv_tourism_barriers() {
 }
 try {
     if ($_SERVER['REQUEST_METHOD'] !== 'GET') { http_response_code(405); echo '{"error":"method"}'; exit; }
+    require_once __DIR__.'/security-controls.php';
+    maps_security_enforce_json_budget('public-tourism', 60, 1800);
     if (($_GET['mode'] ?? '') === 'sync') { echo json_encode(imv_tourism_sync_open_data()); exit; }
     if (($_GET['mode'] ?? '') === 'barriers') { echo json_encode(array_merge(['ok'=>true],imv_tourism_barriers()),JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES); exit; }
     if (($_GET['mode'] ?? '') === 'open_data') { echo json_encode(imv_tourism_meta('open_data'),JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES); exit; }

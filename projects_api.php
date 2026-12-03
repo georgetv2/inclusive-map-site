@@ -18,6 +18,33 @@ function projects_reply(array $data, int $code = 200): void {
     exit;
 }
 
+function projects_is_public_photo(mixed $url): bool {
+    return is_string($url) && preg_match(
+        '#\A(?:/|https://images\.inclusivemap\.app/)uploads/project-photos/[a-f0-9]{24}(?:-(?:result-)?[a-f0-9]{12})?\.(?:webp|jpg)\z#', $url
+    ) === 1;
+}
+
+function projects_public_cover(mixed $url): string {
+    return projects_is_public_photo($url) ? $url : '/images/default-project.svg';
+}
+
+function projects_filter_result_photos(array &$project): void {
+    $photos = $project['workspace']['result_photos'] ?? [];
+    if (isset($project['workspace']['result_photos'])) {
+        $project['workspace']['result_photos'] = is_array($photos)
+            ? array_values(array_filter($photos, 'projects_is_public_photo')) : [];
+    }
+}
+
+function projects_public_avatar(mixed $url): string {
+    if (!is_string($url)) return '/images/default-avatar.svg';
+    $avatar = imv_owned_avatar_object($url);
+    if ($avatar !== null) return $avatar['remote'] ? $url : '/' . $avatar['key'];
+    if (strlen($url) <= 2048 && preg_match('#\Ahttps://lh3\.googleusercontent\.com/[A-Za-z0-9_/=.-]+\z#', $url)) return $url;
+    return '/images/default-avatar.svg';
+}
+
+maps_security_enforce_json_budget('web-projects', 150, 4800, (string)($_SESSION['user_id'] ?? ''));
 require_once __DIR__ . '/app/Support/SiteSettings.php';
 if (!MapsSiteSettings::get('features.projects', true)) {
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') projects_reply(['success'=>false,'disabled'=>true,'error'=>'პროექტების ფუნქცია გამორთულია.'], 403);
@@ -25,8 +52,9 @@ if (!MapsSiteSettings::get('features.projects', true)) {
     projects_reply(['success'=>true,'disabled'=>true,'projects'=>[],'items'=>[],'order'=>[],'removed'=>[],'reset'=>true,'token'=>'projects-disabled','has_more'=>false,'my_ids'=>[],'events'=>[],'unread_count'=>0]);
 }
 
-function projects_text($value, int $limit): string {
-    $text = trim((string)$value);
+function projects_text($value, ?int $limit = null): string {
+    if (!is_string($value)) projects_reply(['success'=>false,'error'=>'ტექსტის ფორმატი არასწორია.'],422);
+    $text = trim($value);
     $text = preg_replace('/[\x00-\x1F\x7F]/u', ' ', $text) ?? '';
     return mb_substr($text, 0, $limit, 'UTF-8');
 }
@@ -172,9 +200,15 @@ function projects_notify(PDO $db, string $id, array $recipients, string $kind, s
         $title = projects_text($title, 180);
         $body = projects_text($body, 255);
         foreach (array_unique($recipients) as $recipient) {
-            if ($recipient !== '') $statement->execute([$id, $recipient, $kind, $title, $body]);
+            if ($recipient === '') continue;
+            $statement->execute([$id, $recipient, $kind, $title, $body]);
+            if ($kind === 'join_approved') {
+                $eventId = $db->lastInsertId();
+                imv_notice_add($db, $recipient, 'project_join_approved', $title, $body, 'project', $id, 'project:event:'.$eventId);
+            }
         }
     } catch (Throwable $error) {
+        if ($kind === 'join_approved') throw $error;
         error_log('Community project notification: ' . $error->getMessage());
     }
 }
@@ -211,16 +245,18 @@ try {
             if(mb_strlen($term)>=2){$q=$db->prepare("SELECT id,payload FROM places WHERE active=1 AND payload LIKE ? ESCAPE '!' LIMIT 10");$q->execute(['%'.str_replace(['!','%','_'],['!!','!%','!_'],$term).'%']);foreach($q as $row){$v=json_decode($row['payload'],true)?:[];$items[]=['id'=>(int)$row['id'],'title'=>$v['titleGE']??$v['titleEN']??('ობიექტი #'.$row['id']),'lat'=>$v['lat']??null,'lng'=>$v['lng']??null,'address'=>$v['addressGE']??''];}}
             projects_reply(['success'=>true,'places'=>$items]);
         }
-        $id = projects_text($_GET['id'] ?? '', 32);
+        $id = projects_text($_GET['id'] ?? '');
+        if (strlen($id) > 32) projects_reply(['success'=>false,'error'=>'პროექტი ვერ მოიძებნა.'],404);
         if ($id !== '') {
             $query = $db->prepare('SELECT p.*, u.payload AS owner_profile FROM community_projects p LEFT JOIN users u ON u.id = p.owner_id WHERE p.id = ?');
             $query->execute([$id]);
             $project = $query->fetch();
             if (!$project) projects_reply(['success' => false, 'error' => 'პროექტი ვერ მოიძებნა.'], 404);
             $ownerProfile = json_decode($project['owner_profile'] ?? '', true) ?: [];
-            $project['owner_avatar'] = ($ownerProfile['avatar'] ?? '') ?: '/images/default-avatar.svg';
+            $project['owner_avatar'] = projects_public_avatar($ownerProfile['avatar'] ?? null);
+            $project['owner_profile_code'] = (($ownerProfile['role'] ?? '') === 'volunteer' ? 'v/' : 'u/') . (($ownerProfile['user_code'] ?? '') ?: $project['owner_id']);
             unset($project['owner_profile']);
-            $project['photo_path'] = $project['photo_path'] ?: '/images/default-project.svg';
+            $project['photo_path'] = projects_public_cover($project['photo_path'] ?? null);
             $project['roles'] = json_decode($project['roles_json'] ?? '[]', true) ?: [];
             unset($project['roles_json']);
             $members = $db->prepare("SELECT m.user_id, m.display_name, m.role_label, m.status, m.created_at, u.payload AS member_profile FROM community_project_members m LEFT JOIN users u ON u.id = m.user_id WHERE m.project_id = ? AND m.status = 'approved' AND m.user_id <> ? ORDER BY m.created_at, m.user_id");
@@ -228,7 +264,7 @@ try {
             $project['members'] = $members->fetchAll();
             foreach ($project['members'] as &$member) {
                 $memberProfile = json_decode($member['member_profile'] ?? '', true) ?: [];
-                $member['avatar'] = ($memberProfile['avatar'] ?? '') ?: '/images/default-avatar.svg';
+                $member['avatar'] = projects_public_avatar($memberProfile['avatar'] ?? null);
                 unset($member['member_profile']);
             }
             unset($member);
@@ -245,6 +281,7 @@ try {
             else foreach($project['members'] as &$publicMember)unset($publicMember['user_id']);
             unset($publicMember);
             pw_attach($db,$project,$team);
+            projects_filter_result_photos($project);
             unset($project['owner_id']);
             if ($isOwner) {
                 $pending = $db->prepare("SELECT user_id, display_name, role_label, created_at FROM community_project_members WHERE project_id = ? AND status = 'pending' ORDER BY created_at");
@@ -277,17 +314,24 @@ try {
         $limit=$paged?incremental_limit()+1:($mapFeed?10000:2000);
         $fields=$mapFeed?'p.id,p.title,LEFT(p.summary,180) AS summary,p.city,p.venue,p.lat,p.lng,p.status,p.photo_path,p.owner_id':"p.id, p.owner_id, p.owner_name, p.title, p.summary, p.city, p.venue, p.lat, p.lng, p.starts_on, p.roles_json, p.status, p.result_text, p.photo_path, p.created_at,
             (SELECT COUNT(*) FROM community_project_members m WHERE m.project_id=p.id AND m.status='approved') AS member_count";
-        $query=$db->prepare('SELECT '.$fields.' FROM community_projects p'.$filter." ORDER BY CASE WHEN p.status='open' THEN 0 ELSE 1 END,p.created_at DESC,p.id LIMIT ".$limit);$query->execute($params);
+        $query=$db->prepare('SELECT '.$fields.' FROM community_projects p'.$filter." ORDER BY CASE WHEN p.status='open' THEN 0 ELSE 1 END,p.created_at DESC,p.id LIMIT ?");
+        foreach ($params as $index => $value) $query->bindValue($index + 1, $value);
+        $query->bindValue(count($params) + 1, $limit, PDO::PARAM_INT);
+        $query->execute();
         $projects = $query->fetchAll();
         foreach ($projects as &$project) {
-            $project['photo_path'] = $project['photo_path'] ?: '/images/default-project.svg';
+            $project['photo_path'] = projects_public_cover($project['photo_path'] ?? null);
             $project['roles'] = json_decode($project['roles_json'] ?? '[]', true) ?: [];
             $project['is_owner'] = $userId !== '' && $project['owner_id'] === $userId;
             unset($project['owner_id']);
             unset($project['roles_json']);
         }
         unset($project);
-        if(!$mapFeed)pw_attach_list($db,$projects);
+        if (!$mapFeed) {
+            pw_attach_list($db,$projects);
+            foreach ($projects as &$project) projects_filter_result_photos($project);
+            unset($project);
+        }
         $myIds = [];
         if ($userId !== '' && !$mapFeed) {
             $memberParams=[$userId];$memberFilter='';if($paged){$ids=array_column($projects,'id');$memberFilter=$ids?' AND project_id IN ('.implode(',',array_fill(0,count($ids),'?')).')':' AND 1=0';$memberParams=array_merge($memberParams,$ids);}
@@ -306,13 +350,16 @@ try {
         projects_reply(['success' => false, 'error' => 'მოთხოვნა უარყოფილია.'], 403);
     }
     $multipart = strpos(strtolower((string)($_SERVER['CONTENT_TYPE'] ?? '')), 'multipart/form-data') === 0;
-    $input = $multipart ? $_POST : json_decode((string)file_get_contents('php://input'), true);
+    $input = $multipart ? $_POST : maps_security_read_web_json(65536);
     if (empty($_SESSION['projects_csrf'])) $_SESSION['projects_csrf'] = bin2hex(random_bytes(24));
-    if (!is_array($input) || !hash_equals((string)$_SESSION['projects_csrf'], (string)($input['csrf'] ?? ''))) {
+    if (!is_string($input['csrf'] ?? null) || !hash_equals((string)$_SESSION['projects_csrf'], $input['csrf'])) {
         projects_reply(['success' => false, 'code' => 'csrf_expired', 'csrf' => $_SESSION['projects_csrf'], 'error' => 'გვერდი განაახლეთ და სცადეთ ხელახლა.'], 403);
     }
-    $action = projects_text($input['action'] ?? '', 30);
-    $id = projects_text($input['id'] ?? '', 32);
+    $action = projects_text($input['action'] ?? '');
+    $id = projects_text($input['id'] ?? '');
+    if ($action !== 'create' && ($id === '' || strlen($id) > 32)) {
+        projects_reply(['success'=>false,'error'=>'პროექტის კოდი არასწორია.'],422);
+    }
     if ($action === 'events_read') {
         $section = projects_text($input['section'] ?? '', 20);
         $kinds = $section === 'chat' ? ['message'] : ($section === 'updates' ? ['update'] : ['join_request', 'join_approved', 'join_declined', 'finished', 'update']);
@@ -338,9 +385,9 @@ try {
         if ($lat !== null && ($lat < -90 || $lat > 90)) $lat = null;
         if ($lng !== null && ($lng < -180 || $lng > 180)) $lng = null;
         if (($lat === null) !== ($lng === null)) { $lat = null; $lng = null; }
-        $date = projects_text($input['starts_on'] ?? '', 10);
+        $date = projects_text($input['starts_on'] ?? '');
         $rawRoles = $input['roles'] ?? [];
-        if (is_string($rawRoles)) $rawRoles = json_decode($rawRoles, true);
+        if (is_string($rawRoles) && strlen($rawRoles) <= 8192) $rawRoles = json_decode($rawRoles, true, 8);
         $roles = [];
         if (is_array($rawRoles)) {
             foreach (array_slice($rawRoles, 0, 8) as $role) {
@@ -385,6 +432,12 @@ try {
         }
         projects_reply(['success' => true, 'id' => $id]);
     }
+    if ($action === 'decide' && ($input['decision'] ?? null) === 'approve') {
+        // Schema setup can implicitly commit a MySQL transaction.
+        projects_events_schema($db);
+        require_once __DIR__.'/notification-center-helper.php';
+        imv_notice_schema($db);
+    }
     $db->beginTransaction();
     $find = $db->prepare('SELECT * FROM community_projects WHERE id = ? FOR UPDATE');
     $find->execute([$id]);
@@ -410,8 +463,12 @@ try {
     }
     if ($action === 'decide') {
         if (!$owner || !in_array($project['status'],['open','active'],true)) projects_reply(['success' => false, 'error' => 'წვდომა უარყოფილია.'], 403);
-        $target = projects_text($input['user_id'] ?? '', 128);
-        $decision = ($input['decision'] ?? '') === 'approve' ? 'approved' : 'declined';
+        $target = $input['user_id'] ?? null;
+        $choice = $input['decision'] ?? null;
+        if (!maps_security_mission_id($target) || !in_array($choice, ['approve','decline'], true)) {
+            projects_reply(['success'=>false,'error'=>'მონაწილე ან გადაწყვეტილება არასწორია.'],422);
+        }
+        $decision = $choice === 'approve' ? 'approved' : 'declined';
         if($decision==='approved'){
             $q=$db->prepare("SELECT role_label FROM community_project_members WHERE project_id=? AND user_id=? AND status='pending'");$q->execute([$id,$target]);$role=$q->fetchColumn();$capacity=$role===false?null:pw_capacity($workspace,$role);$counts=pw_counts($db,$id);
             if($capacity!==null&&(int)($counts[$role]??0)>=$capacity)projects_reply(['success'=>false,'error'=>'ამ როლზე ადგილები შევსებულია.'],409);

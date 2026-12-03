@@ -3,13 +3,21 @@ declare(strict_types=1);
 require_once __DIR__ . '/companion-chat-helper.php';
 
 function imv_private_image_allowed(PDO $db, array $metadata, string $name, string $viewer, bool $admin): bool {
+    if (($metadata['kind'] ?? '') === 'scan') return $admin;
+    if (($metadata['kind'] ?? '') === 'barrier') return false;
+    if (in_array($metadata['kind'] ?? '', ['chat', 'correction'], true) && ($metadata['owner'] ?? '') !== '') {
+        $q=$db->prepare('SELECT 1 FROM users WHERE id=?');
+        $q->execute([$metadata['owner']]);
+        if (!$q->fetchColumn()) return false;
+    }
     if ($admin) return true;
     if ($viewer === '') return false;
     if (($metadata['owner'] ?? '') === $viewer) return true;
     if (($metadata['kind'] ?? '') === 'admin-chat') {
         $url='/private-image.php?file='.rawurlencode($name);
-        $q=$db->prepare('SELECT 1 FROM admin_chat_deliveries d JOIN admin_chat_messages m ON m.id=d.message_id WHERE d.user_id=? AND m.image_url=? LIMIT 1');
-        $q->execute([$viewer,$url]);return (bool)$q->fetchColumn();
+        $legacy = '/uploads/admin-chat/' . substr($name, 6);
+        $q=$db->prepare('SELECT 1 FROM admin_chat_deliveries d JOIN admin_chat_messages m ON m.id=d.message_id WHERE d.user_id=? AND m.image_url IN (?,?) LIMIT 1');
+        $q->execute([$viewer,$url,$legacy]);return (bool)$q->fetchColumn();
     }
     if (($metadata['kind'] ?? '') !== 'chat') return false;
     $url = '/private-image.php?file=' . rawurlencode($name);
@@ -24,7 +32,7 @@ function imv_private_image_allowed(PDO $db, array $metadata, string $name, strin
             continue;
         }
         $group=strpos($chatId,'group:')===0;$id=$group?substr($chatId,6):$chatId;
-        $q=$db->prepare('SELECT payload FROM volunteer_requests WHERE id=? AND active=1');$q->execute([$id]);$value=$q->fetchColumn();if(!$value)continue;
+        $q=$db->prepare('SELECT payload FROM volunteer_requests WHERE id=?');$q->execute([$id]);$value=$q->fetchColumn();if(!$value)continue;
         $mission=json_decode($value,true);if(!is_array($mission)||!in_array($mission['status']??'',['accepted','confirmed','completed'],true))continue;
         if($group){$members=companion_outing_chat_group($mission);if(in_array($viewer,$members['participant_ids']??[],true))return true;}
         elseif(in_array($viewer,[(string)($mission['requester_id']??''),(string)($mission['volunteer_id']??'')],true))return true;

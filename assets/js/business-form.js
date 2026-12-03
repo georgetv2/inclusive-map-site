@@ -144,7 +144,6 @@
     filename.textContent = [...input.files].map(file => file.name).join(', ');
   }
 
-  document.querySelectorAll('[data-kind]').forEach(link => link.addEventListener('click', () => { kind.value = link.dataset.kind; updateKind(); }));
   kind.addEventListener('change', updateKind);
   search.addEventListener('focus', loadPlaces);
   search.addEventListener('input', () => { selected = null; placeId.value = ''; renderResults(); });
@@ -195,12 +194,17 @@
     } catch (error) { status.textContent = error.message; }
     finally { button.disabled = false; }
   });
-  const requestedPlaceId = Number(new URLSearchParams(location.search).get('place'));
+  const params = new URLSearchParams(location.search);
+  const requestedPlaceId = Number(params.get('place'));
+  const requestedKind = params.get('kind');
   if (Number.isSafeInteger(requestedPlaceId) && requestedPlaceId > 0) {
-    kind.value = 'edit';
+    kind.value = requestedKind === 'review' ? 'review' : 'edit';
     Promise.resolve(updateKind()).then(() => {
       const requestedPlace = places.find(place => Number(place.id) === requestedPlaceId);
       if (requestedPlace) selectPlace(requestedPlace);
     });
-  } else updateKind();
+  } else {
+    if (requestedKind === 'edit' || requestedKind === 'review') kind.value = requestedKind;
+    updateKind();
+  }
 })();

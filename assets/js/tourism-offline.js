@@ -15,7 +15,7 @@ export function tourOfflineModel({state,plan,places,name,city,region,en=false,cl
 export function renderTourPages(model,assets,{createCanvas=()=>document.createElement('canvas'),font='Arial, sans-serif'}={}){
   const t=(ka,en)=>model.en?en:ka,pages=[];let canvas,c,y,pageNumber=0;
   const setFont=(size,weight=400)=>{c.font=weight+' '+size+'px '+font;};
-  function text(value,x,top,width,size=23,weight=400,maxLines=3,color='#284353'){
+  function text(value,x,top,width,size=23,weight=400,maxLines=3,color='#702906'){
     setFont(size,weight);c.fillStyle=color;c.textBaseline='top';
     const words=safeText(value).split(/\s+/),lines=[];let line='';
     for(const word of words){
@@ -31,14 +31,14 @@ export function renderTourPages(model,assets,{createCanvas=()=>document.createEl
   function newPage(first=false){
     canvas=createCanvas();canvas.width=W;canvas.height=H;c=canvas.getContext('2d');if(!c)throw Error(t('ბარათის შექმნა ვერ მოხერხდა.','Could not create the card.'));pages.push(canvas);pageNumber++;
     c.fillStyle='#ffffff';c.fillRect(0,0,W,H);imageContain(assets.logo,64,42,270,68);
-    text(t('ინკლუზიური ტურიზმი','INCLUSIVE TOURISM'),650,64,366,20,600,1,'#087ca9');
-    c.fillStyle='#e3ecf0';c.fillRect(64,128,952,2);
-    text(t('შენახულია','Saved')+' '+model.generated,64,H-56,700,17,400,1,'#627886');text(String(pageNumber),956,H-56,60,17,600,1);
+    text(t('ინკლუზიური ტურიზმი','INCLUSIVE TOURISM'),650,64,366,20,600,1,'#c94a0b');
+    c.fillStyle='#eaeaea';c.fillRect(64,128,952,2);
+    text(t('შენახულია','Saved')+' '+model.generated,64,H-56,700,17,400,1,'#757575');text(String(pageNumber),956,H-56,60,17,600,1);
     y=158;
     if(first){
       y+=text(model.title,64,y,952,39,600,2)+15;
       text((model.code?model.code+' · ':'')+model.date+' · '+model.start+' · '+t('გაჩერებები: ','Stops: ')+model.stops.length,64,y,952,23,400,1);y+=45;
-      c.fillStyle='#edf7fb';c.fillRect(64,y,952,132);c.fillStyle='#029dd4';c.fillRect(64,y,6,132);
+      c.fillStyle='#f5f5f5';c.fillRect(64,y,952,132);c.fillStyle='#f36721';c.fillRect(64,y,6,132);
       text(Math.round(model.total)+' '+t('წთ','min')+'   /   '+(model.distance/1000).toFixed(1)+' km',86,y+17,900,31,600,1);
       text(t('ვიზიტი','Visits')+' '+model.visits+' · '+t('გზა','Travel')+' '+model.travel+' · '+t('შესვენება','Breaks')+' '+model.breaks+' · '+t('მარაგი','Buffer')+' '+model.buffer,86,y+66,900,21,400,1);
       text(model.estimated?t('მანძილი და მგზავრობის დრო წინასწარი შეფასებაა.','Distance and travel time are preliminary estimates.'):t('გზის მონაცემები დათვლილია შენახვის მომენტისთვის.','Route data was calculated at the time of saving.'),86,y+100,900,18,400,1);y+=151;
@@ -51,15 +51,15 @@ export function renderTourPages(model,assets,{createCanvas=()=>document.createEl
   for(const stop of model.stops){
     const dayChanged=model.days>1&&stop.day!==currentDay;
     if(y+382+(dayChanged?36:0)>H-90)newPage();
-    if(dayChanged){text(t('დღე ','Day ')+stop.day,64,y,952,23,600,1,'#087ca9');y+=36;currentDay=stop.day;}
-    c.fillStyle='#f4f8fa';c.fillRect(64,y,952,358);const image=assets.photos.get(stop.id);
+    if(dayChanged){text(t('დღე ','Day ')+stop.day,64,y,952,23,600,1,'#c94a0b');y+=36;currentDay=stop.day;}
+    c.fillStyle='#f7f7f7';c.fillRect(64,y,952,358);const image=assets.photos.get(stop.id);
     if(image){c.save();c.beginPath();c.rect(80,y+16,300,224);c.clip();const scale=Math.max(300/image.width,224/image.height);c.drawImage(image,80+(300-image.width*scale)/2,y+16+(224-image.height*scale)/2,image.width*scale,image.height*scale);c.restore();}
     else{text(t('ფოტო ვერ ჩაიტვირთა','Photo unavailable'),96,y+96,270,22,400,2);}
-    text(image?.offlineSource||stop.photoSource,80,y+249,300,16,400,2,'#627886');
-    text(String(stop.number).padStart(2,'0')+'  /  '+stop.arrival+' – '+stop.departure,408,y+18,584,21,600,1,'#087ca9');
+    text(image?.offlineSource||stop.photoSource,80,y+249,300,16,400,2,'#757575');
+    text(String(stop.number).padStart(2,'0')+'  /  '+stop.arrival+' – '+stop.departure,408,y+18,584,21,600,1,'#c94a0b');
     let top=y+56;top+=text(stop.name,408,top,584,29,600,2)+9;top+=text(stop.location,408,top,584,21,400,1)+7;
     top+=text(stop.address||t('ქუჩის მისამართი მითითებული არ არის.','Street address not recorded.'),408,top,584,19,400,2)+6;
-    text(stop.coordinates,408,top,584,20,400,1,'#627886');
+    text(stop.coordinates,408,top,584,20,400,1,'#757575');
     const visit=t('ვიზიტი: ','Visit: ')+stop.minutes+' '+t('წთ','min');
     let rest=stop.breakMinutes?' · '+(stop.breakKind==='food'?t('კვება','Food'):t('დასვენება','Rest'))+': '+stop.breakMinutes+' '+t('წთ','min'):'';
     text(visit+rest,80,y+286,912,21,600,1);
@@ -72,9 +72,9 @@ export function renderTourPages(model,assets,{createCanvas=()=>document.createEl
   if(model.transfers)notes.push(t('ქალაქებს შორის ადაპტირებული ტრანსპორტი ცალკე შეთანხმებას საჭიროებს.','Accessible intercity transport must be arranged separately.'));
   if(assets.missing)notes.push(assets.missing+' '+t('ადგილის ფოტო ვერ ჩამოიტვირთა; ადგილზე ინფორმაცია შენარჩუნებულია.','place photos could not be downloaded; their stop details are included.'));
   if(y+370>H-90)newPage();
-  text(t('მოგზაურობის ჩანაწერები','TRAVEL NOTES'),64,y,952,23,600,1,'#087ca9');y+=41;
+  text(t('მოგზაურობის ჩანაწერები','TRAVEL NOTES'),64,y,952,23,600,1,'#c94a0b');y+=41;
   for(const note of notes)y+=text(note,64,y,952,20,400,3)+13;
-  text('inclusivemap.app',64,H-83,900,18,600,1,'#087ca9');
+  text('inclusivemap.app',64,H-83,900,18,600,1,'#c94a0b');
   return pages;
 }
 
@@ -82,7 +82,7 @@ export function renderTourPages(model,assets,{createCanvas=()=>document.createEl
 export function renderTourJpg(model,assets,{createCanvas=()=>document.createElement('canvas'),font='Arial, sans-serif'}={}){
   const canvas=createCanvas();canvas.width=1080;canvas.height=1920;const c=canvas.getContext('2d'),t=(ka,en)=>model.en?en:ka;
   if(!c)throw Error('export_unavailable');c.fillStyle='#fff';c.fillRect(0,0,1080,1920);
-  function text(value,x,y,width,height,size=22,bold=false,color='#284353'){
+  function text(value,x,y,width,height,size=22,bold=false,color='#702906'){
     const words=safeText(value).split(/\s+/);let lines=[];
     // Fit the complete value, including long names, rather than removing stops or text.
     for(;;){c.font=(bold?'600 ':'400 ')+size+'px '+font;lines=[];let line='';
@@ -92,25 +92,25 @@ export function renderTourJpg(model,assets,{createCanvas=()=>document.createElem
     c.fillStyle=color;c.textBaseline='top';lines.forEach((line,i)=>c.fillText(line,x,y+i*size*1.28));
   }
   const logo=assets.logo,scale=Math.min(280/logo.width,68/logo.height);c.drawImage(logo,48,36,logo.width*scale,logo.height*scale);
-  text(t('ინკლუზიური ტურიზმი','INCLUSIVE TOURISM'),610,55,422,36,23,true,'#087ca9');
+  text(t('ინკლუზიური ტურიზმი','INCLUSIVE TOURISM'),610,55,422,36,23,true,'#c94a0b');
   text(model.title,48,128,984,62,42,true);
   text((model.code?model.code+' · ':'')+model.date+' · '+model.start+' · '+t('გაჩერებები: ','Stops: ')+(model.totalStops||model.stops.length),48,204,984,38,25);
-  c.fillStyle='#edf7fb';c.fillRect(48,259,984,125);
+  c.fillStyle='#f5f5f5';c.fillRect(48,259,984,125);
   text(Math.round(model.total)+' '+t('წთ','min')+' / '+(model.distance/1000).toFixed(1)+' km',68,274,944,40,32,true);
   text(t('ვიზიტი','Visits')+' '+model.visits+' · '+t('გზა','Travel')+' '+model.travel+' · '+t('შესვენება','Breaks')+' '+model.breaks+' · '+t('მარაგი','Buffer')+' '+model.buffer,68,321,944,28,23);
   text(model.estimated?t('მანძილი და დრო წინასწარი შეფასებაა.','Distance and time are preliminary estimates.'):t('გზა დათვლილია შენახვის მომენტისთვის.','Route calculated at the time of saving.'),68,353,944,25,18);
   const cols=1,rows=Math.ceil(model.stops.length/cols),gap=16,top=412,bottom=1680,cw=(984-gap*(cols-1))/cols,ch=Math.min(220,(bottom-top-gap*(rows-1))/rows);
   model.stops.forEach((s,i)=>{
     const x=48+(i%cols)*(cw+gap),y=top+Math.floor(i/cols)*(ch+gap),pad=12,pw=Math.min(240,Math.max(72,(ch-59)*4/3)),ph=ch-24,tx=x+pw+24,tw=cw-pw-36;
-    c.fillStyle='#f2f7f9';c.fillRect(x,y,cw,ch);const img=assets.photos.get(s.id);
+    c.fillStyle='#f6f6f6';c.fillRect(x,y,cw,ch);const img=assets.photos.get(s.id);
     if(img){const ih=Math.max(55,ph-35),k=Math.max(pw/img.width,ih/img.height);c.save();c.beginPath();c.rect(x+pad,y+pad,pw,ih);c.clip();c.drawImage(img,x+pad+(pw-img.width*k)/2,y+pad+(ih-img.height*k)/2,img.width*k,img.height*k);c.restore();}
     else text(t('ფოტო მიუწვდომელია','Photo unavailable'),x+pad,y+pad,pw,ph-35,18);
-    text(img?.offlineSource||s.photoSource,x+pad,y+ch-36,pw,28,13,false,'#627886');
+    text(img?.offlineSource||s.photoSource,x+pad,y+ch-36,pw,28,13,false,'#757575');
     const unit=(ch-24)/8;
-    text(s.number+'. '+s.arrival+' – '+s.departure,tx,y+12,tw,unit,21,true,'#087ca9');
+    text(s.number+'. '+s.arrival+' – '+s.departure,tx,y+12,tw,unit,21,true,'#c94a0b');
     text(s.name,tx,y+12+unit,tw,unit*2,cols===2?25:32,true);
     text(s.location+(s.address?' · '+s.address:''),tx,y+12+unit*3,tw,unit*1.5,21);
-    text(s.coordinates,tx,y+12+unit*4.5,tw,unit,18,false,'#627886');
+    text(s.coordinates,tx,y+12+unit*4.5,tw,unit,18,false,'#757575');
     text(t('ვიზიტი: ','Visit: ')+s.minutes+' '+t('წთ','min')+(s.breakMinutes?' · '+(s.breakKind==='food'?t('კვება: ','Food: '):t('დასვენება: ','Rest: '))+s.breakMinutes+' '+t('წთ','min'):''),tx,y+12+unit*5.5,tw,unit,19,true);
     const status=({yes:t('კი','yes'),no:t('არა','no'),partial:t('ნაწილობრივ','partial')})[s.entrance]||'?';
     text(s.food?s.food+' · WC '+(s.toilet?'✓':'?'):t('უსაფეხურო შესასვლელი: ','Step-free entrance: ')+status,tx,y+12+unit*6.5,tw,unit*1.5,18);
@@ -120,7 +120,7 @@ export function renderTourJpg(model,assets,{createCanvas=()=>document.createElem
   if(model.remaining<0)notes.push(t('დროის ბიუჯეტის გადაჭარბება: ','Time budget exceeded by: ')+Math.abs(Math.round(model.remaining))+' '+t('წთ','min'));
   if(assets.missing)notes.push(assets.missing+' '+t('ფოტო ვერ ჩაიტვირთა.','photos could not load.'));
   text(notes.join(' '),48,Math.min(1710,top+rows*(ch+gap)+14),984,112,21);
-  text('inclusivemap.app',48,1850,650,32,25,true,'#087ca9');text(model.generated,790,1853,242,30,21);
+  text('inclusivemap.app',48,1850,650,32,25,true,'#c94a0b');text(model.generated,790,1853,242,30,21);
   return canvas;
 }
 

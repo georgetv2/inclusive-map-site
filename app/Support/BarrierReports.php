@@ -46,3 +46,24 @@ function barrier_report_statuses(): array
 {
     return ['pending', 'verified', 'in_progress', 'resolved', 'rejected'];
 }
+
+const BARRIER_PUBLIC_STATUSES = ['verified', 'in_progress', 'resolved'];
+
+function barrier_guest_hash(): string
+{
+    $key = $_COOKIE['barrier_receipt'] ?? '';
+    return is_string($key) && preg_match('/\A[a-f0-9]{64}\z/', $key)
+        ? hash('sha256', 'barrier-receipt:' . $key) : '';
+}
+
+function barrier_photo_url(array $report): string
+{
+    return empty($report['photo_path']) ? '' : '/barrier-photo.php?id=' . rawurlencode($report['id']);
+}
+
+function barrier_report_photo_name(string $path, string $id): ?string
+{
+    if (!preg_match('/\A[a-f0-9]{32}\z/', $id)) return null;
+    return preg_match('#\A/private-image\.php\?file=(barrier_' . $id . '\.(?:jpg|png|webp))\z#', $path, $match)
+        ? $match[1] : null;
+}

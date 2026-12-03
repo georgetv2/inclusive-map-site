@@ -47,7 +47,7 @@
 
         <div class="form-actions" style="margin-top: 20px; border-top: 1px solid var(--border); padding-top: 16px;">
           <button type="button" class="btn-action btn-action-secondary" onclick="closeAddPlaceModal(event)"><?php echo $is_en ? 'Cancel' : 'გაუქმება'; ?></button>
-          <button type="button" class="btn-action btn-action-primary" id="btn-wizard-next-1" onclick="goToWizardStep(2)" disabled style="opacity: 0.5;"><?php echo $is_en ? 'Next &rarr;' : 'შემდეგი &rarr;'; ?></button>
+          <button type="button" class="btn-action btn-action-primary" id="btn-wizard-next-1" onclick="goToWizardStep(2)" disabled style="opacity: 0.5;"><?php echo $is_en ? 'Next' : 'შემდეგი'; ?></button>
         </div>
       </div>
 
@@ -87,8 +87,8 @@
           </button>
 
           <div class="form-actions" style="margin-top: 20px; border-top: 1px solid var(--border); padding-top: 16px;">
-            <button type="button" class="btn-action btn-action-secondary" onclick="goToWizardStep(1)"><?php echo $is_en ? '&larr; Back' : '&larr; უკან'; ?></button>
-            <button type="submit" class="btn-action btn-action-primary" id="btn-wizard-submit"><?php echo $is_en ? 'Submit & Generate Invoice &rarr;' : 'გაგზავნა და ინვოისი &rarr;'; ?></button>
+            <button type="button" class="btn-action btn-action-secondary" onclick="goToWizardStep(1)"><?php echo $is_en ? 'Back' : 'უკან'; ?></button>
+            <button type="submit" class="btn-action btn-action-primary" id="btn-wizard-submit"><?php echo $is_en ? 'Submit & Generate Invoice' : 'გაგზავნა და ინვოისი'; ?></button>
           </div>
         </form>
       </div>

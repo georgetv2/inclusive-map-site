@@ -14,7 +14,16 @@ $en=$is_en;
 ob_start();include __DIR__.'/views/v2/header.php';$v2Header=ob_get_clean();
 $v2Assets='<link rel="stylesheet" href="/assets/css/v2-navigation.css?v='.filemtime(__DIR__.'/assets/css/v2-navigation.css').'"><link rel="stylesheet" href="/assets/css/v2-portal.css?v='.filemtime(__DIR__.'/assets/css/v2-portal.css').'"><script src="/assets/js/v2-navigation.js?v='.filemtime(__DIR__.'/assets/js/v2-navigation.js').'" defer></script><script src="/assets/js/v2-portal.js?v='.filemtime(__DIR__.'/assets/js/v2-portal.js').'" defer></script>';
 $v2Html=str_replace('</head>',$v2Assets.'</head>',$v2Html);
-$v2Html=preg_replace('/<body>/','<body class="v2-portal" data-v2-view="'.htmlspecialchars($v2View,ENT_QUOTES).'">'.$v2Header.'<div id="v2-loading" role="status">'.($en?'Loading…':'იტვირთება…').'</div>',$v2Html,1);
+$v2Html = preg_replace_callback('~<body\b([^>]*)>~i', static function (array $match) use ($v2View, $v2Header, $en): string {
+    $attributes = $match[1];
+    if (preg_match('~\sclass="([^"]*)"~i', $attributes)) {
+        $attributes = preg_replace('~\sclass="([^"]*)"~i', ' class="v2-portal $1"', $attributes, 1);
+    } else {
+        $attributes .= ' class="v2-portal"';
+    }
+    return '<body' . $attributes . ' data-v2-view="' . htmlspecialchars($v2View, ENT_QUOTES, 'UTF-8') . '">' . $v2Header
+        . '<div id="v2-loading" role="status">' . ($en ? 'Loading…' : 'იტვირთება…') . '</div>';
+}, $v2Html, 1);
 $v2Html=preg_replace('~js/map/community-projects\.js\?v=[^"\s]+~','js/map/community-projects-v2.js?v='.filemtime(__DIR__.'/js/map/community-projects-v2.js'),$v2Html);
 $v2Html=preg_replace('~<link rel="canonical"[^>]+>~','',$v2Html);
 echo $v2Html;

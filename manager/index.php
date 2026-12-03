@@ -28,14 +28,20 @@ if (in_array($active_tab, ['profile_details','profile_social'], true)) {
 <link rel="stylesheet" href="../assets/css/photo-drop.css?v=1"><script src="../assets/js/photo-drop.js?v=1" defer></script><link rel="stylesheet" href="assets/controls.css?v=<?= filemtime(__DIR__.'/assets/controls.css') ?>"><script src="assets/controls-ui.js?v=<?= filemtime(__DIR__.'/assets/controls-ui.js') ?>" defer></script><link rel="stylesheet" href="assets/easy-edit.css?v=<?= filemtime(__DIR__.'/assets/easy-edit.css') ?>"><script src="assets/easy-edit.js?v=<?= filemtime(__DIR__.'/assets/easy-edit.js') ?>" defer></script><link rel="stylesheet" href="assets/record-editor.css?v=<?= filemtime(__DIR__.'/assets/record-editor.css') ?>"></head>
 <body>
 
+    <header class="manager-mobile-header">
+        <button type="button" class="btn btn-secondary" id="manager-menu-toggle" aria-controls="manager-sidebar" aria-expanded="false">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+            მენიუ
+        </button>
+    </header>
     <!-- Sidebar Menu -->
-    <div class="sidebar">
+    <nav class="sidebar" id="manager-sidebar" aria-label="ადმინისტრაციის მენიუ">
         <div class="brand-wrapper">
-            <img src="../images/logoweb.svg" alt="Inclusive Map">
+            <img src="../images/inclusivemap-wordmark-20261112.webp" alt="Inclusive Map" width="220" height="34" style="width:100%;max-width:220px;height:auto;object-fit:contain">
         </div>
         
         <ul class="nav-menu">
-            <li class="nav-group"><details <?= in_array($active_tab, ['photo_manager','places','place_requests','categories','tourism'], true) ? 'open' : '' ?>><summary>რუკა და ობიექტები</summary><ul class="nav-submenu">
+            <li class="nav-group"><details <?= in_array($active_tab, ['photo_manager','places','place_requests','categories','tourism','verifications'], true) ? 'open' : '' ?>><summary>რუკა და ობიექტები</summary><ul class="nav-submenu">
             <li class="nav-item <?= $active_tab === 'places' ? 'active' : '' ?>">
                 <a href="?tab=places">
                     <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px; height:16px;"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
@@ -48,6 +54,7 @@ if (in_array($active_tab, ['profile_details','profile_social'], true)) {
                     ბიზნესის განაცხადები
                 </a>
             </li>
+            <li class="nav-item <?= $active_tab === 'verifications' ? 'active' : '' ?>"><a href="?tab=verifications">ხელმისაწვდომობის შემოწმებები</a></li>
             <li class="nav-item <?= $active_tab === 'categories' ? 'active' : '' ?>">
                 <a href="?tab=categories">
                     <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px; height:16px;"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
@@ -144,10 +151,10 @@ if (in_array($active_tab, ['profile_details','profile_social'], true)) {
                 </a>
             </li>
         </ul>
-    </div>
+    </nav>
 
     <!-- Main Workspace -->
-    <div class="main-content">
+    <main class="main-content">
         <?php if ($message): ?>
             <div class="alert-banner alert-<?= $msg_type ?>">
                 <span><?= htmlspecialchars($message) ?></span>
@@ -158,6 +165,7 @@ if (in_array($active_tab, ['profile_details','profile_social'], true)) {
         <!-- TAB: PLACES -->
         <?php include __DIR__ . '/views/record-editor.php'; ?>
 <?php include __DIR__ . '/views/places.php'; ?>
+<?php include __DIR__ . '/views/verifications.php'; ?>
 <?php include __DIR__ . '/views/tourism.php'; ?>
 <?php include __DIR__ . '/views/place_requests.php'; ?>
 <?php include __DIR__ . '/views/categories.php'; ?>
@@ -328,6 +336,15 @@ if (in_array($active_tab, ['profile_details','profile_social'], true)) {
                     <label>ემოჯი სიმბოლო (Emoji)</label>
                     <input type="text" name="cat_emoji" id="form-cat-emoji" required placeholder="☕">
                 </div>
+
+                <fieldset class="form-group-full">
+                    <legend>საჯაროდ ნაჩვენები ადაპტაციები</legend>
+                    <p>მონიშნული ადაპტაციები გამოჩნდება ამ კატეგორიის ყველა ობიექტზე.</p>
+                    <input type="hidden" name="cat_access_submitted" value="1">
+                    <?php foreach (MapsVenueAccessVisibility::LABELS as $key => $label): ?>
+                        <label class="checkbox-group"><input type="checkbox" name="cat_access[]" value="<?= mc_escape($key) ?>" checked> <?= mc_escape($label) ?></label>
+                    <?php endforeach; ?>
+                </fieldset>
 
                 <div style="display:flex; justify-content:flex-end; gap:12px;">
                     <button type="button" class="btn btn-secondary" onclick="closeCatModal()">გაუქმება</button>
@@ -501,6 +518,7 @@ if (in_array($active_tab, ['profile_details','profile_social'], true)) {
     </div>
 
     
+    </main>
 <script data-ih-csrf>
 document.addEventListener('DOMContentLoaded', function () {
   var token = <?= json_encode($_SESSION['csrf_token']) ?>;

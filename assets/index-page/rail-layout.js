@@ -124,10 +124,10 @@ function toggleAppleRailCollapse() {
             let height = container.offsetHeight;
             
             // Handle collapsed accordion or hidden state
-            if (width === 0 || height === 0) {
-              width = 380;
-              height = 300;
-            }
+            if (width === 0 || height === 0) return;
+            const sizeKey=width+':'+height;
+            if(grid.dataset.sizeKey===sizeKey)return;
+            grid.dataset.sizeKey=sizeKey;
             
             grid.innerHTML = '';
             
@@ -139,11 +139,13 @@ function toggleAppleRailCollapse() {
             grid.style.gridTemplateRows = `repeat(${rows}, ${tileSize}px)`;
             
             const totalTiles = cols * rows;
+            const fragment=document.createDocumentFragment();
             for (let i = 0; i < totalTiles; i++) {
               const tile = document.createElement('div');
               tile.className = 'tile-cell';
-              grid.appendChild(tile);
+              fragment.appendChild(tile);
             }
+            grid.appendChild(fragment);
           }
 
           document.addEventListener('DOMContentLoaded', () => {

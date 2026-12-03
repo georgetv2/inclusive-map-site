@@ -2,10 +2,11 @@
 require dirname(__DIR__,2).'/_bootstrap.php';
 api_require_method('POST');
 $user=api_require_user(['volunteer']);
-$body=api_read_json();
-$requestId=trim((string)($body['request_id']??''));
-if($requestId==='')api_problem('request_id_required','Request ID is required.',422);
+$body=api_read_json(maxBytes: 4096);
+$requestId=is_string($body['request_id']??null)?trim($body['request_id']):'';
+if(!maps_security_mission_id($requestId))api_problem('request_id_required','A valid request ID is required.',422);
 require_once dirname(__DIR__,4).'/app/Support/VolunteerTraining.php';
+require_once dirname(__DIR__,4).'/mission-expiry.php';
 try {$trainingPassed=MapsVolunteerTraining::passed((string)$user['id']);}
 catch(Throwable $e){api_problem('training_unavailable','Course status could not be checked. Please try again.',503);}
 if(!$trainingPassed)api_problem('training_required','Complete the volunteer course before offering help.',403,['training_url'=>'/volunteer-training.php']);
@@ -17,7 +18,8 @@ try {
  else {
   $previous=json_decode($raw,true)?:[];$item=$previous;
   $status=(string)($item['status']??'pending');$owner=(string)($item['volunteer_id']??'');
-  if($status==='offered'&&$owner===(string)$user['id'])$out=['status'=>'ok','item'=>$item,'changed'=>false];
+  if(imv_unassigned_mission_expired($item, new DateTimeImmutable()))$out=['status'=>'unavailable'];
+  elseif($status==='offered'&&$owner===(string)$user['id'])$out=['status'=>'ok','item'=>$item,'changed'=>false];
   elseif($status!=='pending')$out=['status'=>'unavailable'];
   else {
    $waiting=$db->prepare("SELECT 1 FROM outing_guides og JOIN outing_members om ON om.plan_id=og.plan_id AND om.status='pending' WHERE og.request_id COLLATE utf8mb4_unicode_ci=? LIMIT 1");$waiting->execute([$requestId]);

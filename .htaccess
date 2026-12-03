@@ -4,13 +4,10 @@ AddType image/x-icon .ico
 
 Options -Indexes
 
-# Keep the database connection file inaccessible from the web root.
-<Files ".maps_db.php">
+# Keep private configuration inaccessible even if copied into the web root.
+<FilesMatch "(?i)^\.(maps_|inclusive_map_|env(?:[._-]|$))">
   Require all denied
-</Files>
-<Files ".maps_manager_password_hash">
-  Require all denied
-</Files>
+</FilesMatch>
 
 # Protect private database JSON files from direct browser access
 <Files "users.json">
@@ -41,16 +38,34 @@ Options -Indexes
 <FilesMatch "\.(xlsx|csv|sql|bak|config|ini|log|sh|inc|env|git)$">
   Require all denied
 </FilesMatch>
+<FilesMatch "(?i)^error_log(?:[._-].*)?$">
+  Require all denied
+</FilesMatch>
 
 RewriteEngine On
 RewriteBase /
+
+# Migration tooling is not a public web handler.
+RewriteRule ^migrations(?:/|$) - [R=404,L,NC]
+
+# Manager views and service modules may only run as PHP includes.
+RewriteRule ^manager/views(?:/|$) - [R=404,L,NC]
+RewriteRule ^manager/(?!(?:index|business-request-file|correction-photo|photo-preview|scan-photo|verification-photo)\.php$).+\.php(?:/|$) - [R=404,L,NC]
+RewriteRule ^api/(?:internal(?:/|$)|v1/_bootstrap\.php(?:/|$)) - [R=404,L,NC]
+
+# Chat attachments are served through the participant-checked private endpoint.
+RewriteRule ^uploads/chat(?:/|$) - [F,L,NC]
+RewriteRule ^uploads/admin-chat(?:/|$) - [F,L,NC]
+RewriteRule ^uploads/place-corrections(?:/|$) - [F,L,NC]
+RewriteRule ^uploads/barriers(?:/|$) - [F,L,NC]
+RewriteRule ^uploads/(?:scan_[0-9]{10,11}_[0-9]{4}\.jpg(?:/|$)|scans(?:/|$)) - [F,L,NC]
 
 # Redirect obsolete duplicate entry point to canonical homepage
 RewriteRule ^index\.html$ / [L,R=301,NE]
 
 # Force HTTPS 301
 RewriteCond %{HTTPS} off
-RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+RewriteRule ^(.*)$ https://inclusivemap.app%{REQUEST_URI} [L,R=301]
 
 # Preserve legacy catalog URLs while serving their current database records.
 RewriteRule ^(?:en/)?categories\.json$ data_api.php?set=categories [L,QSA]
@@ -78,15 +93,32 @@ RewriteRule ^(?:en/)?site_config\.json$ data_api.php?set=config&scope=public [L,
     Header unset Pragma
     Header unset Expires
   </FilesMatch>
+
+  <FilesMatch "^avatar_[a-zA-Z0-9_-]+\.(jpe?g|png|webp)$">
+    Header set Cache-Control "no-store"
+  </FilesMatch>
   
   # Security Headers
   Header always set X-Frame-Options "SAMEORIGIN"
   Header always set X-Content-Type-Options "nosniff"
   Header always set X-XSS-Protection "1; mode=block"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  <FilesMatch "^(password-reset|confirm-email-change|print_invoice|print_agreement|accessibility-contribution-photo|verification-photo)\.php$">
+    Header onsuccess unset Referrer-Policy
+    Header always set Referrer-Policy "no-referrer"
+  </FilesMatch>
   Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
   Header always set Permissions-Policy "geolocation=(self), camera=(self), microphone=(self)"
-  Header always set Content-Security-Policy "default-src 'self' https: data: blob: 'unsafe-inline' 'unsafe-eval'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https:; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' 'unsafe-inline' https:; img-src 'self' https: data: blob:; font-src 'self' https: data:; connect-src 'self' https: wss: blob: data:; frame-src 'self' https://accounts.google.com https://challenges.cloudflare.com;"
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://api.mapbox.com https://accounts.google.com https://challenges.cloudflare.com https://cdn.jsdelivr.net https://www.googletagmanager.com https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' 'unsafe-inline' https:; img-src 'self' https: data: blob:; font-src 'self' https: data:; connect-src 'self' https: wss: blob:; frame-src 'self' https://accounts.google.com https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests;"
+</IfModule>
+
+# Handle well-known security.txt & manifest
+<IfModule mod_headers.c>
+  # This one first-party bridge may be framed only by the verification workspace.
+  <Files "verify-auth.php">
+    Header always unset X-Frame-Options
+    Header always set Content-Security-Policy "default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'unsafe-inline'; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; img-src 'self' data:; frame-ancestors https://verify.inclusivemap.app; base-uri 'none'; form-action 'none'"
+  </Files>
 </IfModule>
 
 # Handle well-known security.txt & manifest
@@ -94,6 +126,10 @@ RewriteRule ^\.well-known/security\.txt$ .well-known/security.txt [L]
 RewriteRule ^manifest\.json$ site.webmanifest [L]
 
 # Direct dedicated routes
+ErrorDocument 404 /404.php
+RewriteRule ^(?:en/)?tourism/?$ index.php [L,QSA]
+RewriteRule ^(?:en/)?places/[^/]+(?:/[^/]+)?/?$ index.php [L,QSA]
+RewriteRule ^places-sitemap\.xml$ places-sitemap.php [L]
 RewriteRule ^projects/?$ index.php?projects_page=1 [L,QSA]
 RewriteRule ^en/projects/?$ index.php?projects_page=1&lang=en [L,QSA]
 RewriteRule ^projects/(?:.+-)?([a-f0-9]{24})/?$ index.php?community_project=$1 [L,QSA]
@@ -112,6 +148,8 @@ RewriteRule ^en/equal-opportunities-policy/?$ equal-opportunities-policy.php?lan
 RewriteRule ^contact/?$ contact.php [L,QSA]
 RewriteRule ^en/contact/?$ contact.php?lang=en [L,QSA]
 RewriteRule ^business/?$ business.php [L,QSA]
+RewriteRule ^statistics/?$ statistics.php [L,QSA]
+RewriteRule ^en/statistics/?$ statistics.php?lang=en [L,QSA]
 RewriteRule ^en/business/?$ business.php?lang=en [L,QSA]
 RewriteRule ^en/?$ index.php?lang=en [L,QSA]
 
@@ -127,14 +165,13 @@ RewriteRule ^en/site\.webmanifest$ site.webmanifest [L]
 RewriteRule ^en/manifest\.json$ site.webmanifest [L]
 RewriteRule ^en/style\.css$ style.css [L]
 
-# Route public profile URLs /v/XXXXXX and /u/XXXXXX to index.php
-RewriteRule ^v/(.*)$ index.php [L,QSA]
-RewriteRule ^u/(.*)$ index.php [L,QSA]
+# Keep the current and legacy public profile link formats.
+RewriteRule ^(?:(?:en/)?[uv]/[^/]+|[uv][a-z0-9]{5,})/?$ index.php [L,QSA,NC]
 
-# SPA Fallback for unknown routes
+# Send unknown paths to the error page with its explicit HTTP status.
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
-RewriteRule ^ index.php [L,QSA]
+RewriteRule ^ 404.php [L]
 
 # Gzip Compression
 <IfModule mod_deflate.c>

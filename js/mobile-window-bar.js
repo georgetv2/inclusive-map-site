@@ -37,6 +37,10 @@
       Array.from(root.querySelectorAll('button[onclick^="close"]')).find(button => !button.closest('.mobile-window-bar'));
   }
   function backAction(root) {
+    if (root.id === 'chat-modal') {
+      const back = root.querySelector('.chat-return-list');
+      if (back && usable(back, root)) return () => back.click();
+    }
     if (root.id === 'drawer-view-public-profile') return () => window.closePublicProfileModal?.();
     if (root.id === 'drawer-view-messages') {
       const thread = root.querySelector('#drawer-chat-thread-subview');
@@ -213,6 +217,9 @@
       const fromDock = button?.closest('.mobile-nav-bar');
       const isClose = button?.matches('.mobile-window-bar-close, .scanner-close, .modal-close-btn, .mobile-missions-close, .place-details-close, .ai-chat-close, .community-projects-close, .tm-integrated-close, [data-mobile-window-close]');
       if (!fromDock && !isClose) return;
+      // Let the dock close the previous surface and open chat on the same tap.
+      if (button?.id === 'mobile-chat-btn' &&
+          !document.querySelector('#chat-list-modal.active, #chat-modal.active')) return;
       let panels = visibleMotionPanels();
       if (isClose) panels = panels.filter(panel => panel.contains(button));
       if (!panels.length) return;

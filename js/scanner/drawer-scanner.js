@@ -75,7 +75,7 @@ function triggerDrawerScannerScan() {
 window.triggerDrawerScannerScan = triggerDrawerScannerScan;
 
 async function runDrawerScannerAnalysis() {
-  if (!window.drawerScannerBase64) return;
+  if (!window.drawerScannerBase64 || !window.imvConfirmAIProvider?.()) return;
 
   const loading = document.getElementById('drawer-scanner-loading');
   const resultCard = document.getElementById('drawer-scanner-result');
@@ -116,10 +116,11 @@ Return ONLY a valid JSON object matching this structure (no markdown, no backtic
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        task: 'scanner',
         contents: [
           {
             parts: [
-              { text: prompt + (window.siteConfig?.managed_ai?.scanner_instructions ? '\nAdditional administrator instructions: ' + window.siteConfig.managed_ai.scanner_instructions : '') },
+              { text: prompt },
               {
                 inlineData: {
                   mimeType: "image/jpeg",

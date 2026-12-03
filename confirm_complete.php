@@ -30,13 +30,12 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-$rawInput = file_get_contents("php://input");
-$input = json_decode($rawInput, true);
-
-$requestId = $input['request_id'] ?? '';
+$input = maps_security_read_web_json(4096);
+$requestId = $input['request_id'] ?? null;
 $action = $input['action'] ?? 'complete';
 
-if (empty($requestId) || !in_array($action, ['start_meeting', 'complete'], true)) {
+if (!maps_security_mission_id($requestId) || !in_array($action, ['start_meeting', 'complete'], true)) {
+    http_response_code(422);
     echo json_encode(["success" => false, "error" => "მოთხოვნის ID სავალდებულოა (Request ID is required)"]);
     exit;
 }
@@ -52,8 +51,9 @@ try {
  $db=maps_db();$out=vr_transaction($db,function()use($db,$requestId,$action){
   $request=vr_request($db,(string)$requestId);$old=$request;$role=(string)($_SESSION['role']??'');$user=(string)$_SESSION['user_id'];
   if(!$request||!in_array($role,['requester','volunteer'],true)||(string)($request[$role==='volunteer'?'volunteer_id':'requester_id']??'')!==$user)throw new DomainException('წვდომა უარყოფილია');
+  if($action==='complete'&&$role!=='requester')throw new DomainException('მისიის დასრულება მხოლოდ განმცხადებელს შეუძლია');
   if(($request['status']??'')==='completed')return ['request'=>$request,'old'=>$old,'completed'=>true,'meeting_started'=>true];
-  if(($request['status']??'')!=='accepted')throw new DomainException('ქმედება მხოლოდ მიღებული მოთხოვნისთვის არის შესაძლებელი');
+  if(!in_array($request['status']??'',['accepted','confirmed'],true))throw new DomainException('ქმედება მხოლოდ მიღებული მოთხოვნისთვის არის შესაძლებელი');
   $result=(function()use(&$request,$old,$role,$action){
         $dateText = (string)($request['date_time'] ?? '');
         $startTime = (string)($request['start_time'] ?? '');
@@ -66,8 +66,11 @@ try {
         $zone = new DateTimeZone('Asia/Tbilisi');
         $scheduledStart = DateTimeImmutable::createFromFormat('!Y-m-d H:i', $dateMatch[1] . ' ' . $startTime, $zone);
         $scheduledEnd = DateTimeImmutable::createFromFormat('!Y-m-d H:i', $dateMatch[1] . ' ' . $endTime, $zone);
-        if (!$scheduledStart || !$scheduledEnd || $scheduledEnd <= $scheduledStart) {
+        if (!$scheduledStart || !$scheduledEnd) {
             throw new DomainException('მოთხოვნის დრო არასწორად არის მითითებული');
+        }
+        if ($scheduledEnd <= $scheduledStart) {
+            $scheduledEnd = $scheduledEnd->modify('+1 day');
         }
         $now = new DateTimeImmutable('now', $zone);
         if ($action === 'start_meeting') {
@@ -83,14 +86,10 @@ try {
         if ($now < $scheduledEnd) {
             throw new DomainException('დასრულება შესაძლებელი იქნება დანიშნული დროის შემდეგ');
         }
-        $request[$role === 'volunteer' ? 'volunteer_confirmed_complete' : 'requester_confirmed_complete'] = true;
-
-        $wasAlreadyCompleted = ($request['status'] === 'completed');
-        $completed = $wasAlreadyCompleted || (!empty($request['volunteer_confirmed_complete']) && !empty($request['requester_confirmed_complete']));
-        if ($completed) { $request['status'] = 'completed'; $request['completed_at'] = $request['completed_at'] ?? gmdate('c'); }
-        
-
-   return ['request'=>$request,'old'=>$old,'completed'=>$completed,'meeting_started'=>true];
+        $request['requester_confirmed_complete'] = true;
+        $request['status'] = 'completed';
+        $request['completed_at'] = $request['completed_at'] ?? gmdate('c');
+        return ['request'=>$request,'old'=>$old,'completed'=>true,'meeting_started'=>true];
   })();
   $request=$result['request'];
   if($result['completed']&&($old['status']??'')!=='completed'){
@@ -113,11 +112,9 @@ if ($recipientId !== '' && ($out['old']['status']??'')!=='completed') {
         $body = $meetingStarted ? 'ორივე მხარემ შეხვედრის დაწყება დაადასტურა.' : 'მეორე მხარე ელოდება თქვენს დადასტურებას.';
         $event = 'meeting_started';
     } else {
-        $title = $completed ? 'მეგზურობა დასრულდა' : 'მეგზურობის დასრულების დადასტურება';
-        $body = $completed
-            ? ($role === 'volunteer' ? 'ორივე მხარემ დასრულება დაადასტურა. შეაფასეთ მეგზური და ობიექტი.' : 'ორივე მხარემ დასრულება დაადასტურა.')
-            : 'მეორე მხარე ელოდება თქვენს დადასტურებას.';
-        $event = $completed ? 'completed' : 'complete_pending';
+        $title = 'მეგზურობა დასრულდა';
+        $body = 'განმცხადებელმა მისია დასრულებულად მონიშნა.';
+        $event = 'completed';
     }
     maps_push_notify(['user_id' => $recipientId], $title, $body, $event, (string)$requestId);
 }

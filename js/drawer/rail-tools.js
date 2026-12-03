@@ -64,68 +64,11 @@ else initPaletteRailHints();
 
 // Desktop settings use the same compact callout layout as the account menu.
 function initRailSettingsMenu() {
-  const strip = document.querySelector('#apple-desktop-rail .apple-rail-settings-bar');
-  if (!strip || document.getElementById('rail-settings-toggle')) return;
-  const trigger = document.createElement('button');
-  trigger.id = 'rail-settings-toggle'; trigger.type = 'button';
-  trigger.className = 'apple-rail-theme-btn';
-  trigger.setAttribute('aria-haspopup', 'dialog');
-  trigger.setAttribute('aria-expanded', 'false');
-  trigger.setAttribute('aria-controls', 'rail-settings-menu');
-  trigger.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 3-.5 2a8 8 0 0 0-2 1.2L4.5 6 3 8.6 4.4 10a8 8 0 0 0 0 2L3 13.4 4.5 16l2-.2a8 8 0 0 0 2 1.2l.5 2h3l.5-2a8 8 0 0 0 2-1.2l2 .2 1.5-2.6-1.4-1.4a8 8 0 0 0 0-2L18 8.6 16.5 6l-2 .2a8 8 0 0 0-2-1.2L12 3Z"/><circle cx="10.5" cy="11" r="3"/></svg>';
-  const triggerLabel = document.createElement('span'); triggerLabel.className = 'apple-rail-item-label'; trigger.append(triggerLabel);
-  strip.append(trigger);
-  const menu = document.createElement('div'); menu.id = 'rail-settings-menu';
-  menu.hidden = true; menu.setAttribute('role', 'dialog'); document.body.append(menu);
-  const svg = path => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
-  function close(focus = false) { menu.hidden = true; trigger.setAttribute('aria-expanded','false'); if (focus) trigger.focus(); }
-  function labels() {
-    const en = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
-    triggerLabel.textContent = en ? 'Settings' : 'პარამეტრები';
-    trigger.setAttribute('aria-label', triggerLabel.textContent);
-    menu.setAttribute('aria-label', en ? 'Settings' : 'პარამეტრები');
-    return en;
-  }
-  function render() {
-    const en = labels(), dark = document.body.classList.contains('dark-theme');
-    menu.innerHTML = '<button type="button" data-setting="statistics">'+svg('<path d="M4 21h16M6 17v-6m6 6V4m6 13V8"/>')+'<span>'+(en?'Statistics':'სტატისტიკა')+'</span></button>'+
-      '<a data-setting="business" href="'+(en?'/en/business':'/business')+'" target="_blank" rel="noopener noreferrer">'+svg('<path d="M4 10v11h16V10M3 10l2-7h14l2 7M8 21v-7h8v7M3 10q3 4 6 0 3 4 6 0 3 4 6 0"/>')+'<span>'+(en?'For businesses':'ბიზნესისთვის')+'</span></a>'+
-      '<div class="rail-settings-divider"></div><button type="button" data-setting="theme" role="switch" aria-checked="'+dark+'">'+svg('<path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/>')+'<span>'+(en?'Dark mode':'მუქი რეჟიმი')+'</span><span class="rail-settings-switch" aria-hidden="true"></span></button>'+
-      '<div class="rail-settings-language">'+svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a18 18 0 0 1 0 18 18 18 0 0 1 0-18Z"/>')+'<span>'+(en?'Language':'ენა')+'</span><div role="group" aria-label="'+(en?'Language':'ენა')+'"><button type="button" data-language="ge" aria-pressed="'+!en+'">GE</button><button type="button" data-language="en" aria-pressed="'+en+'">EN</button></div></div>';
-  }
-  function position() {
-    const r = trigger.getBoundingClientRect();
-    const top = Math.max(16, Math.min(r.top, innerHeight-menu.offsetHeight-16));
-    const railRight = document.getElementById('apple-desktop-rail').getBoundingClientRect().right;
-    menu.style.left = Math.min(railRight+10, innerWidth-menu.offsetWidth-16)+'px';
-    menu.style.top = top+'px';
-    menu.style.setProperty('--account-arrow-y',Math.max(18,Math.min(r.top+r.height/2-top,menu.offsetHeight-18))+'px');
-  }
-  trigger.addEventListener('click', event => {
-    event.stopPropagation(); if (!menu.hidden) { close(); return; }
-    window.closeRailAccountMenu?.(); window.closeNotificationCenter?.();
-    window.closeChatListModal?.(); window.closeChatModal?.();
-    render(); menu.hidden = false; trigger.setAttribute('aria-expanded','true'); position(); menu.querySelector('button').focus();
-  });
-  menu.addEventListener('click', event => {
-    const item = event.target.closest('[data-setting],[data-language]'); if (!item) return;
-    if (item.dataset.language) {
-      switchLanguage(item.dataset.language); render(); position(); menu.querySelector('[data-language="'+item.dataset.language+'"]').focus();
-    } else if (item.dataset.setting === 'theme') {
-      toggleTheme(); render(); position(); menu.querySelector('[data-setting="theme"]').focus();
-    } else { close(); if (item.dataset.setting === 'statistics') switchDrawerView('statistics'); }
-  });
-  document.addEventListener('click', event => { if (!menu.contains(event.target) && !trigger.contains(event.target)) close(); }, true);
-  document.addEventListener('keydown', event => {
-    if (menu.hidden) return;
-    if (event.key === 'Escape') { event.preventDefault(); close(true); }
-    if (['ArrowDown','ArrowUp','Home','End'].includes(event.key) && menu.contains(event.target)) {
-      event.preventDefault(); const items = [...menu.querySelectorAll('button,a')], i = items.indexOf(document.activeElement);
-      items[event.key==='Home'?0:event.key==='End'?items.length-1:(i+(event.key==='ArrowDown'?1:-1)+items.length)%items.length].focus();
-    }
-  });
-  menu.addEventListener('focusout', () => { setTimeout(() => { if (!menu.contains(document.activeElement) && document.activeElement !== trigger) close(); },0); });
-  addEventListener('resize', () => { close(); labels(); }); labels();
+  const strip=document.querySelector('#apple-desktop-rail .apple-rail-settings-bar');
+  if(!strip||document.getElementById('rail-hub-link'))return;
+  const link=document.createElement('a');link.id='rail-hub-link';link.className='apple-rail-hub-link';
+  link.href='https://inclusivehub.ge';link.target='_blank';link.rel='noopener noreferrer';link.setAttribute('aria-label','Inclusive Hub');link.title='Inclusive Hub';
+  const logo=document.createElement('img');logo.src='/images/inclusive-hub-logo-transparent.png';logo.alt='Inclusive Hub';logo.width=29;logo.height=40;link.append(logo);strip.replaceChildren(link);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initRailSettingsMenu);
 else initRailSettingsMenu();
@@ -232,7 +175,7 @@ function updateCompanionPickupMarker(lat, lng) {
   pin.title = typeof currentLanguage !== 'undefined' && currentLanguage === 'en' ? 'Pickup address' : 'წამოყვანის მისამართი';
   pin.setAttribute('role', 'img');
   pin.setAttribute('aria-label', pin.title);
-  pin.style.cssText = 'width:38px;height:38px;display:flex;align-items:center;justify-content:center;border:3px solid #fff;border-radius:50%;background:#0284c7;color:#fff;box-shadow:0 3px 10px rgba(15,23,42,.3);box-sizing:border-box;';
+  pin.style.cssText = 'width:38px;height:38px;display:flex;align-items:center;justify-content:center;border:3px solid #fff;border-radius:50%;background:#da500b;color:#fff;box-shadow:0 3px 10px rgba(23,23,23,.3);box-sizing:border-box;';
   pin.innerHTML = '<svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 12 3l9 7M5 9v12h14V9M9 21v-8h6v8"/></svg>';
   companionPickupMarker = new mapboxgl.Marker({element:pin}).setLngLat(companionPickupCoordinates).addTo(map);
   map.flyTo({center:companionPickupCoordinates,zoom:Math.max(map.getZoom(),14)});
@@ -476,6 +419,7 @@ function toggleDesktopMapLocationMenu() {
   const bar = document.getElementById('map-floating-filter-bar');
   if (!bar) return;
   const opening = !bar.classList.contains('location-menu-open');
+  if (!opening && userLocation) { disableDesktopMapLocation(); return; }
   bar.classList.remove('filter-menu-features', 'filter-menu-categories');
   bar.querySelectorAll('.desktop-map-accessibility-tab, .desktop-map-category-tab').forEach(button => button.setAttribute('aria-expanded', 'false'));
   bar.classList.toggle('location-menu-open', opening);

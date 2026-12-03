@@ -90,7 +90,10 @@ final class MapsStore
                     $record = json_decode($stored['payload'], true) ?: [];
                     $resetCredentials[(string)$stored['id']] = [
                         'password_hash' => $record['password_hash'] ?? '',
-                        'password_changed_at' => $record['password_changed_at'] ?? 0
+                        'password_changed_at' => $record['password_changed_at'] ?? 0,
+                        'email' => $record['email'] ?? '',
+                        'username' => $record['username'] ?? '',
+                        'email_verified_at' => $record['email_verified_at'] ?? null
                     ];
                 }
             }
@@ -109,6 +112,10 @@ final class MapsStore
                 if (isset($resetCredentials[$id]) && (float)$resetCredentials[$id]['password_changed_at'] > (float)($value['password_changed_at'] ?? 0)) {
                     $value['password_hash'] = $resetCredentials[$id]['password_hash'];
                     $value['password_changed_at'] = $resetCredentials[$id]['password_changed_at'];
+                    $value['email'] = $resetCredentials[$id]['email'];
+                    $value['username'] = $resetCredentials[$id]['username'];
+                    $value['email_verified_at'] = $resetCredentials[$id]['email_verified_at'];
+                    unset($value['pending_email_change']);
                 }
                 $ids[] = $id;
                 $params = [$id, json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)];
@@ -185,6 +192,9 @@ final class MapsStore
 
     private static function extraValue($row, string $field)
     {
-        return is_array($row) ? ($row[$field] ?? null) : null;
+        $value = is_array($row) ? ($row[$field] ?? null) : null;
+        // PDO binds false as an empty string when execute() receives an array.
+        // Persist boolean SQL columns as integers in strict database mode.
+        return is_bool($value) ? (int)$value : $value;
     }
 }

@@ -22,6 +22,15 @@ async function toggleVolunteerMode(active) {
   if(active&&window.siteConfig?.features?.companion===false)return;
   if(active&&window.tourismMapMode)window.setTourismMode?.(false);
   closeMobileVolunteerPreview();
+  if (isVolunteerMode !== active) {
+    const list = document.getElementById('places-list');
+    if (list) {
+      list.onscroll = null;
+      list._feedObserver?.disconnect();
+      list.classList.remove('category-grid-view', 'category-selected-view');
+      list.scrollTop = 0;
+    }
+  }
   isVolunteerMode = active;
   window.syncMapPinHints?.(active);
   window.volunteerRenderFingerprint = null;
@@ -181,15 +190,7 @@ async function fetchVolunteerRequests() {
   volunteerFeedBusy=true;
   try {
     let [pins,list]=await Promise.all([
-      window.loadIncrementalFeed('/get_requests.php',{feed:'map',bbox},'volunteer-map:'+bbox).then(pins=>{
-        if (isVolunteerMode) {
-          const visible = new Map((window.volunteerListRows || []).map(row=>[String(row.id),row]));
-          for (const row of pins.rows) if (!visible.has(String(row.id))) visible.set(String(row.id),row);
-          volunteerRequests = [...visible.values()].sort((a,b)=>String(a.id).localeCompare(String(b.id)));
-          renderVolunteerRequests();
-        }
-        return pins;
-      }),
+      window.loadIncrementalFeed('/get_requests.php',{feed:'map',bbox},'volunteer-map:'+bbox),
       window.loadIncrementalFeed('/get_requests.php',{feed:'list',limit:window.volunteerListLimit},'volunteer-list')
     ]);
     if(!isVolunteerMode)return;
@@ -228,6 +229,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleVo
 // Render volunteer requests list & map markers
 function volunteerMissionIcon(name) {
   const paths = {
+    route: '<circle cx="6" cy="5" r="2"/><circle cx="18" cy="19" r="2"/><path d="M8 5h8a4 4 0 0 1 0 8H8a3 3 0 0 0 0 6h8"/>',
     location: '<path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
     calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 11h18"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -270,68 +272,35 @@ window.addEventListener('resize', () => {
   if (window.innerWidth > 768) closeMobileVolunteerPreview();
 }, { passive: true });
 
-function volunteerRequestTitle(req){
-  if(req.is_tour||(req.outing_stops||[]).some(stop=>stop.tourism_id)){
-    const count=Number(req.outing_stop_count)||(req.outing_stops||[]).length;
-    return (currentLanguage==='ge'?'ტური':'Tour')+(count>0?' · '+count+' '+(currentLanguage==='ge'?'ადგილი':(count===1?'place':'places')):'');
+function missionCompanionLabel(req, names = req.companion_names || []) {
+  const companions = names.map(name => String(name || '').trim()).filter(Boolean);
+  if (currentLanguage !== 'ge') return companions.length ? 'With ' + companions.join(', ') : 'With a friend';
+  if (companions.length === 1) {
+    const name = companions[0];
+    if (/^[ა-ჰ]+$/u.test(name)) return name + (/[აეიოუ]$/u.test(name) ? 'სთან ერთად' : 'თან ერთად');
   }
-  if(req.is_outing||req.outing_id){const count=Number(req.outing_stop_count)||0;return currentLanguage==='ge'?(count>0?'თანხლება '+count+' ადგილზე':'თანხლების მოთხოვნა'):(count>0?'Assistance at '+count+' '+(count===1?'place':'places'):'Assistance request');}
-  return req.place_title || (currentLanguage==='ge'?'ობიექტი':'Destination');
+  if (!companions.length) return 'მეგობართან ერთად';
+  return (companions.length > 1 ? 'მეგობრებთან ერთად · ' : 'მეგობართან ერთად · ') + companions.join(', ');
+}
+function volunteerRequestTitle(req){
+  const stops=req.outing_plan?.stops||req.outing_stops||[];
+  const count=Number(req.outing_stop_count)||stops.length;
+  const isTour=req.is_tour||stops.some(stop=>stop.tourism_id);
+  if(isTour||req.is_outing||req.outing_id){
+    if(count===1){
+      const stop=stops[0],place=stop?.place||(typeof places!=='undefined'&&Array.isArray(places)?places.find(p=>String(p.id)===String(stop?.place_id||req.place_id)):null);
+      const title=(currentLanguage==='ge'?place?.titleGE:place?.titleEN)||place?.titleGE||place?.titleEN||stop?.title||
+        String(req.place_title||'').replace(/^(ტური|Tour) · /u,'')||(currentLanguage==='ge'?'ობიექტი':'Destination');
+      return isTour ? (currentLanguage==='ge'?'ტური · ':'Tour · ')+title : title;
+    }
+    if(isTour) return currentLanguage==='ge'?(count>1?'ტური '+count+' ობიექტზე':'ტური'):(count>1?'Tour at '+count+' places':'Tour');
+    return currentLanguage==='ge'?(count>1?'თანხლება '+count+' ადგილზე':'თანხლების მოთხოვნა'):(count>1?'Assistance at '+count+' places':'Assistance request');
+  }
+  const localized = currentLanguage === 'en' ? req.place_title_en : req.place_title;
+  return localized || req.place_title || (currentLanguage==='ge'?'ობიექტი':'Destination');
 }
 function showMobileVolunteerPreview(req) {
-  const previousCard = document.getElementById('mobile-volunteer-preview');
-  const sameRequest = previousCard?.dataset.requestId === String(req.id);
-  const detailsOpen = sameRequest && previousCard.querySelector('details')?.open;
-  const previousScroll = sameRequest ? (previousCard.querySelector('.mobile-volunteer-preview-scroll')?.scrollTop || 0) : 0;
-  closeMobileVolunteerPreview();
-  window.selectedVolunteerRequestId=String(req.id);
-  document.getElementById('mobile-place-preview')?.remove();
-  document.querySelector('.community-project-mobile-preview')?.remove();
-  const ge = currentLanguage === 'ge';
-  const escape = value => String(value || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const type = ({wheelchair:ge?'ეტლით თანხლება':'Wheelchair assistance',sight:ge?'მხედველობის ასისტენცია':'Vision assistance',vision:ge?'მხედველობის ასისტენცია':'Vision assistance',physical:ge?'ფიზიკური დახმარება':'Physical assistance',social:ge?'კომუნიკაცია და სოციალიზაცია':'Communication and company'})[req.assistance_type] || (ge?'თანხლება':'Assistance');
-  const iconKey = ({wheelchair:'wheelchair',sight:'blind',vision:'blind',physical:'physical',social:'other'})[req.assistance_type] || 'other';
-  const time = typeof formatMissionDateTime === 'function' ? formatMissionDateTime(String(req.date_time || '').slice(0,10)+' '+(req.start_time || String(req.date_time || '').match(/\d{2}:\d{2}/)?.[0] || ''), currentLanguage) : req.date_time;
-  const ownMission = req.status === 'accepted' && [req.requester_id,req.volunteer_id].map(String).includes(String(currentUser.id));
-  const canOpenProfile = req.requester_profile_public === true && !!req.requester_id;
-  const profileLabel = escape(ge?'მომხმარებლის პროფილის ნახვა':'View requester profile');
-  const avatar = `<img src="${escape(req.user_avatar || '/images/default-avatar.svg')}" alt="">`;
-  const requesterPhoto = canOpenProfile
-    ? `<button type="button" class="mobile-volunteer-preview-avatar mobile-volunteer-preview-profile-action" data-request-profile aria-label="${profileLabel}">${avatar}</button>`
-    : `<span class="mobile-volunteer-preview-avatar">${avatar}</span>`;
-  const requesterName = canOpenProfile
-    ? `<button type="button" class="mobile-volunteer-preview-name mobile-volunteer-preview-profile-action" data-request-profile>${escape(req.user_name)}</button>`
-    : `<span>${escape(req.user_name)}</span>`;
-  const phone = number => `<a href="tel:${escape(String(number).replace(/[^+\d]/g,''))}">${escape(number)}</a>`;
-  const detailRow = (label, value) => `<div class="mobile-volunteer-preview-detail"><small>${label}</small><div>${value}</div></div>`;
-  const extraInfo = detailRow(ge?'შეხვედრის ადგილი':'Meeting point',escape(req.meeting_point || (ge?'არ არის მითითებული':'Not specified')))
-    + (req.end_time ? detailRow(ge?'დასრულების დრო':'End time',escape(req.end_time)+(ge?' სთ.':'')) : '')
-    + (req.user_phone ? detailRow(ge?'მომხმარებლის ტელეფონი':'Requester phone',phone(req.user_phone)) : '')
-    + (req.volunteer_name ? detailRow(ge?'მოხალისე':'Volunteer',escape(req.volunteer_name)+(req.volunteer_phone?`<br>${phone(req.volunteer_phone)}`:'')) : '')
-    + (req.comment ? detailRow(ge?'შეტყობინება მეგზურს':'Message to the guide',escape(req.comment).replace(/\n/g,'<br>')) : '')
-    + renderVolunteerMissionNeeds(req);
-  const card = document.createElement('article');
-  card.id = 'mobile-volunteer-preview';
-  card.className = 'mobile-volunteer-preview';
-  card.dataset.requestId = req.id;
-  card.setAttribute('aria-label',ge?'მეგზურის მოთხოვნა':'Guide request');
-  card.innerHTML = `<button type="button" class="mobile-place-preview-close" data-request-close aria-label="${ge?'დახურვა':'Close'}">×</button>
-    <div class="mobile-volunteer-preview-scroll">
-    <div class="mobile-volunteer-preview-heading">${requesterPhoto}<div><h3>${escape(volunteerRequestTitle(req))}</h3>${requesterName}</div></div>
-    <div class="mobile-volunteer-preview-info"><span>${accessibilityIcon(iconKey,18)}${escape(type)}</span><span>${volunteerMissionIcon('calendar')}${escape(time)}${req.hours_calculated?` · ${Math.round(Number(req.hours_calculated)*60)} ${ge?'წთ':'min'}`:''}</span><span class="mobile-volunteer-preview-origin">${volunteerMissionIcon('location')}<span>${ge?'საიდან:':'From:'} ${escape(req.meeting_point || (ge?'არ არის მითითებული':'Not specified'))}</span></span></div>
-    <details class="mobile-volunteer-preview-extra"><summary>${ge?'დამატებითი ინფორმაცია':'Additional information'}</summary><div class="mobile-volunteer-preview-extra-content">${extraInfo}</div></details>
-    <div class="mobile-volunteer-preview-footer">${req.status==='pending'?`<button type="button" data-request-help>${ge?'დავეხმარები':'I will help'}</button>`:`<span class="mobile-volunteer-preview-status ${req.status==='accepted'?'confirmed':''}">${req.status==='accepted'?(ge?'დადასტურებულია':'Confirmed'):(ge?'ელოდება დასტურს':'Awaiting confirmation')}</span>${ownMission?`<button type="button" data-request-mission>${ge?'მისიის ნახვა':'View mission'}</button>`:''}`}</div></div>`;
-  card.querySelector('details').open = !!detailsOpen;
-  card.querySelector('[data-request-close]').onclick = closeMobileVolunteerPreview;
-  card.querySelector('img').onerror = function(){this.onerror=null;this.src='/images/default-avatar.svg';};
-  card.querySelectorAll('[data-request-profile]').forEach(button => button.addEventListener('click', () => {
-    closeMobileVolunteerPreview();
-    openPublicProfile(req.requester_id);
-  }));
-  card.querySelector('[data-request-help]')?.addEventListener('click',()=>{closeMobileVolunteerPreview();openAcceptRequestModal(req.id);});
-  card.querySelector('[data-request-mission]')?.addEventListener('click',()=>{closeMobileVolunteerPreview();if(typeof window.openMobileMissions==='function')window.openMobileMissions();});
-  document.body.appendChild(card);
-  card.querySelector('.mobile-volunteer-preview-scroll').scrollTop = previousScroll;
+  return window.openMissionDetail?.(String(req.id),{source:'discovery',request:req});
 }
 
 function clearVisibleVolunteerPins() {
@@ -352,15 +321,22 @@ function updateVisibleVolunteerPins() {
     window.visibleVolunteerPins = [...volunteerMarkers];
     return;
   }
-  clearVisibleVolunteerPins();
+  const previousPins = new Set(window.visibleVolunteerPins || []);
+  const previousGroups = new Map([...previousPins].filter(marker => marker._volunteerGroupKey).map(marker => [marker._volunteerGroupKey, marker]));
+  window.visibleVolunteerPins = [];
+  const showPin = marker => {
+    if (!marker.getElement().isConnected) marker.addTo(targetMap);
+    window.visibleVolunteerPins.push(marker);
+    previousPins.delete(marker);
+  };
+  const markerIds = new Map(Object.entries(volunteerMarkersMap).map(([id, marker]) => [marker, id]));
   const cells = new Map(), groups = [];
   volunteerMarkers.forEach(marker => {
     const element = marker.getElement();
     const point = targetMap.project(marker.getLngLat());
     if (point.x < -40 || point.y < -40 || point.x > canvas.clientWidth + 40 || point.y > canvas.clientHeight + 40) return;
     if (!shouldCluster || element.querySelector('.my-mission') || marker.getPopup()?.isOpen()) {
-      marker.addTo(targetMap);
-      window.visibleVolunteerPins.push(marker);
+      showPin(marker);
       return;
     }
     const cx = Math.floor(point.x / radius), cy = Math.floor(point.y / radius);
@@ -379,8 +355,7 @@ function updateVisibleVolunteerPins() {
   });
   groups.forEach(group => {
     if (group.markers.length === 1) {
-      group.markers[0].addTo(targetMap);
-      window.visibleVolunteerPins.push(group.markers[0]);
+      showPin(group.markers[0]);
       return;
     }
     const button = document.createElement('button');
@@ -389,6 +364,9 @@ function updateVisibleVolunteerPins() {
     const status = pins.some(pin => !pin.matches('.accepted,.offered,.completed')) ? ''
       : pins.some(pin => pin.classList.contains('offered')) ? 'offered'
       : pins.some(pin => pin.classList.contains('accepted')) ? 'accepted' : 'completed';
+    const groupKey = JSON.stringify([currentLanguage, status, group.markers.map(marker => [markerIds.get(marker), marker.getLngLat()]).sort((a,b) => String(a[0]).localeCompare(String(b[0])))]);
+    const previous = previousGroups.get(groupKey);
+    if (previous) { showPin(previous); return; }
     button.className = 'volunteer-request-cluster ' + status;
     button.textContent = String(group.markers.length);
     button.setAttribute('aria-label', group.markers.length + (currentLanguage === 'ge' ? ' მოთხოვნა — მოახლოება' : ' requests — zoom in'));
@@ -399,12 +377,32 @@ function updateVisibleVolunteerPins() {
       event.stopPropagation();
       targetMap.fitBounds(bounds, { padding: 70, maxZoom: Math.min(20, targetMap.getZoom() + 3), duration: 400 });
     };
-    const marker = new mapboxgl.Marker({ element: button }).setLngLat([lng / group.markers.length, lat / group.markers.length]).addTo(targetMap);
-    window.visibleVolunteerPins.push(marker);
+    const marker = new mapboxgl.Marker({ element: button }).setLngLat([lng / group.markers.length, lat / group.markers.length]);
+    marker._volunteerGroupKey = groupKey;
+    showPin(marker);
   });
+  previousPins.forEach(marker => marker.remove());
+}
+
+function reconcileVolunteerList(container,html){
+  const template=document.createElement('template');template.innerHTML=html;
+  const existing=new Map([...container.querySelectorAll('[data-volunteer-request-id]')].map(card=>[card.dataset.volunteerRequestId,card]));
+  const headings=[...container.querySelectorAll(':scope > .volunteer-section-header')];
+  const keep=new Set();let cursor=container.firstChild;
+  for(const desired of [...template.content.children]){
+    const key=desired.dataset.volunteerRequestId,markup=desired.outerHTML;
+    const old=key?existing.get(key):headings.find(item=>item.outerHTML===markup);
+    const node=old&&(key?old._missionCardMarkup===markup:true)?old:desired;
+    if(key)node._missionCardMarkup=markup;
+    keep.add(node);
+    if(node!==cursor){if(container.moveBefore&&node.isConnected)container.moveBefore(node,cursor);else container.insertBefore(node,cursor);}
+    cursor=node.nextSibling;
+  }
+  for(const child of [...container.childNodes])if(!keep.has(child))child.remove();
 }
 
 function renderVolunteerRequests() {
+  if(document.body.classList.contains('mission-detail-open'))return;
   if (isVolunteerMode) {
     const fingerprint = JSON.stringify([volunteerRequests, currentLanguage, typeof currentUser !== 'undefined' && currentUser ? [currentUser.id,currentUser.role] : null], (key,value) => key === 'user_last_active' || key === 'volunteer_last_active' ? undefined : value);
     if (window.volunteerRenderFingerprint === fingerprint) {
@@ -412,9 +410,9 @@ function renderVolunteerRequests() {
     }
     window.volunteerRenderFingerprint = fingerprint;
   } else window.volunteerRenderFingerprint = null;
-  const reopenId=window.selectedVolunteerRequestId;
-  const reopenDesktop=window.innerWidth>768&&activePopup?.isOpen();
-  clearVisibleVolunteerPins();
+  const previousPinOrder=volunteerMarkers;
+  const previousMarkers=volunteerMarkersMap;
+  const nextMarkerIds=new Set();
   const selectedRequestId = document.getElementById('mobile-volunteer-preview')?.dataset.requestId;
   if (selectedRequestId) {
     const selectedRequest = volunteerRequests.find(req => String(req.id) === selectedRequestId && req.status !== 'completed');
@@ -422,7 +420,6 @@ function renderVolunteerRequests() {
     else closeMobileVolunteerPreview();
   }
   // Clear old request markers
-  volunteerMarkers.forEach(m => m.remove());
   volunteerMarkers = [];
   volunteerMarkersMap = {};
   
@@ -434,6 +431,7 @@ function renderVolunteerRequests() {
   if (!listContainer) return;
   
   if (volunteerRequests.length === 0) {
+    clearVisibleVolunteerPins();Object.values(previousMarkers).forEach(marker=>marker.remove());
     listContainer.innerHTML = `
       <div style="padding: 24px; text-align: center; color: var(--text-light); font-family: var(--font-firago);">
         ${currentLanguage === 'ge' 
@@ -540,7 +538,7 @@ function renderVolunteerRequests() {
         markerClass = 'request-marker completed';
       }
 
-      const el = document.createElement('div');
+      let el = document.createElement('div');
       el.className = 'request-pulse-container';
       const pin = document.createElement('div');
       pin.className = markerClass;
@@ -554,6 +552,7 @@ function renderVolunteerRequests() {
         pin.title+=(currentLanguage==='ge'?' · ტურისტული ტურის მეგზური':' · Tourist tour companion');
         pin.insertAdjacentHTML('beforeend','<span class="request-marker-outing-badge request-marker-tour-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5Z"/></svg></span>');
       }else if(req.is_outing||req.outing_id){pin.classList.add('outing-mission');pin.title+=(currentLanguage==='ge'?' · ერთად გასვლის მეგზური':' · Outing companion');pin.insertAdjacentHTML('beforeend','<span class="request-marker-outing-badge" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><circle cx="8" cy="7" r="3"/><circle cx="17" cy="8" r="2.5"/><path d="M2 20v-3a6 6 0 0 1 12 0v3Zm13-8a5 5 0 0 1 7 5v3h-6v-3a8 8 0 0 0-1-5Z"/></svg></span>');}
+      if(req.with_friends)pin.title+=' · '+missionCompanionLabel(req);
       el.appendChild(pin);
       el.setAttribute('aria-label',pin.title);
 
@@ -597,9 +596,11 @@ function renderVolunteerRequests() {
 
       let marker = null;
       if (markerLat && markerLng && targetMapInstance) {
-        marker = new mapboxgl.Marker({ element: el, anchor: 'bottom' })
-          .setLngLat([markerLng, markerLat]);
-
+        const signature=JSON.stringify([markerLng,markerLat,el.outerHTML]);
+        const existing=previousMarkers[req.id];
+        if(existing?._missionPinSignature===signature){marker=existing;el=marker.getElement();}
+        else {existing?.remove();marker = new mapboxgl.Marker({ element: el, anchor: 'bottom' }).setLngLat([markerLng, markerLat]);marker._missionPinSignature=signature;}
+        nextMarkerIds.add(String(req.id));
         volunteerMarkersMap[req.id] = marker;
         if (marker) volunteerMarkers.push(marker);
       }
@@ -616,134 +617,12 @@ function renderVolunteerRequests() {
         ? req.place_title
         : (typeof places !== 'undefined' && Array.isArray(places) && places.find(p => String(p.id) === String(req.place_id))?.titleGE) || (currentLanguage === 'ge' ? 'ობიექტი' : 'Destination');
 
-      if (!req._compact && !isCompleted && isUserAuthorized) {
-        const liveUserAvatar = (currentUser && (currentUser.id === req.requester_id || currentUser.username === req.requester_id) && currentUser.avatar) ? currentUser.avatar : (req.user_avatar || '/hub_logo.png');
-        const liveVolAvatar = (currentUser && (currentUser.id === req.volunteer_id || currentUser.username === req.volunteer_id) && currentUser.avatar) ? currentUser.avatar : (req.volunteer_avatar || '/hub_logo.png');
-        const canOpenRequesterProfile = req.requester_profile_public === true && !!req.requester_id;
-        const requesterProfileAction = canOpenRequesterProfile ? 'data-request-profile role="button" tabindex="0"' : '';
-
-        const popupHtml = `
-          <div class="volunteer-popup-card" style="font-family: var(--font-firago); padding: 6px; max-width: 250px;">
-            <h4 style="margin: 0 0 8px; font-size: 0.95rem; color: var(--secondary); font-weight: 700;"><span style="display: inline-flex; vertical-align: middle; color: #0284c7;">${volunteerMissionIcon('location')}</span> ${displayTitle}</h4>
-            
-            <!-- Requester Avatar & Name -->
-            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; background: rgba(2, 132, 199, 0.05); padding: 6px 8px; border-radius: 10px; border: 1px solid rgba(2, 132, 199, 0.15);">
-              <img src="${liveUserAvatar}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1.5px solid #0284c7; cursor: ${canOpenRequesterProfile?'pointer':'default'}; background: white;" ${requesterProfileAction} onerror="this.onerror=null; this.src='/hub_logo.png';" />
-              <div style="flex: 1; min-width: 0;">
-                <div style="font-size: 0.68rem; color: #64748b; font-weight: 600;">${currentLanguage === 'ge' ? 'შშმ პირი / მომხმარებელი:' : 'Requester:'}</div>
-                <div style="font-size: 0.82rem; font-weight: 800; color: #0f172a; cursor: ${canOpenRequesterProfile?'pointer':'default'}; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;" ${requesterProfileAction}>${req.user_name}</div>
-              </div>
-            </div>
-
-            ${req.volunteer_name ? `
-            <!-- Volunteer Avatar & Name -->
-            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; background: rgba(34, 197, 94, 0.05); padding: 6px 8px; border-radius: 10px; border: 1px solid rgba(34, 197, 94, 0.15);">
-              <img src="${liveVolAvatar}" referrerpolicy="no-referrer" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 1.5px solid #22c55e; cursor: pointer; background: white;" onclick="openPublicProfile('${req.volunteer_id || req.volunteer_name}')" onerror="this.onerror=null; this.src='/hub_logo.png';" />
-              <div style="flex: 1; min-width: 0;">
-                <div style="font-size: 0.68rem; color: #166534; font-weight: 600;">${currentLanguage === 'ge' ? 'მოხალისე:' : 'Volunteer:'}</div>
-                <div style="font-size: 0.80rem; font-weight: 800; color: #0f172a; cursor: pointer; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;" onclick="openPublicProfile('${req.volunteer_id || req.volunteer_name}')">${req.volunteer_name}</div>
-              </div>
-            </div>
-            ` : ''}
-
-            <div style="font-size: 0.78rem; margin-bottom: 4px;"><strong>${currentLanguage === 'ge' ? 'დახმარება:' : 'Type:'}</strong> ${typeLabel}</div>
-            <div style="font-size: 0.78rem; margin-bottom: 4px;"><strong>${currentLanguage === 'ge' ? 'დრო:' : 'Time:'}</strong> ${typeof formatMissionDateTime === 'function' ? formatMissionDateTime(req.date_time, currentLanguage) : req.date_time}</div>
-            ${req.hours_calculated ? `
-            <div style="font-size: 0.78rem; color: #16a34a; font-weight: 700; margin-bottom: 4px;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 14px; vertical-align: middle;">schedule</span> <strong>${currentLanguage === 'ge' ? 'ხანგრძლივობა:' : 'Duration:'}</strong> ${Math.round(Number(req.hours_calculated)*60)} ${currentLanguage === 'ge' ? 'წთ' : 'min'}</div>
-            ` : ''}
-            <div style="font-size: 0.78rem; margin-bottom: 8px;"><strong>${currentLanguage === 'ge' ? 'საიდან:' : 'From:'}</strong> ${req.meeting_point || (currentLanguage === 'ge' ? 'მისამართი მითითებული არ არის' : 'Not specified')}</div>
-            ${req.user_phone ? `
-            <div style="margin-bottom: 8px;">
-              <a href="tel:${req.user_phone}" style="display: inline-flex; align-items: center; gap: 5px; color: #16a34a; font-weight: 700; text-decoration: none; font-size: 0.8rem; background: rgba(34, 197, 94, 0.08); padding: 4px 8px; border-radius: 8px;">
-                <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 16px;">call</span>
-                <span>${req.user_phone}</span>
-              </a>
-            </div>
-            ` : ''}
-            <details class="volunteer-popup-extra"><summary>${currentLanguage === 'ge' ? 'დამატებითი ინფორმაცია' : 'Additional information'}</summary><div class="volunteer-popup-extra-content">
-            ${req.comment ? `
-            <div style="margin-top: 6px; margin-bottom: 8px; background: rgba(2, 132, 199, 0.08); border-left: 3px solid #0284c7; padding: 6px 8px; border-radius: 6px; font-size: 0.75rem; line-height: 1.35; color: #0f172a;">
-              <strong style="color: #0284c7; display: block; font-size: 0.70rem; margin-bottom: 2px;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; vertical-align: middle; margin-right: 3px;">edit_note</span> ${currentLanguage === 'ge' ? 'შენიშვნა / კომენტარი:' : 'Note / Comment:'}</strong>
-              ${req.comment}
-            </div>
-            ` : ''}
-            ${isUserAuthorized ? renderRequestNeeds(req) : ''}
-            ${isUserAuthorized ? renderRequesterProfileNeeds(req) : ''}
-            </div></details>
-            ${req.status === 'accepted'
-              ? `<div style="color: #22c55e; font-weight: 700; font-size: 0.85rem; text-align: center; padding: 4px; background: rgba(34,197,94,0.1); border-radius: 8px;"><img src="/assets/fci/collaboration.svg" style="width: 18px; height: 18px; vertical-align: middle; display: inline-block; " alt="" /> ${currentLanguage === 'ge' ? 'დადასტურებულია' : 'Confirmed'}</div>`
-              : req.status === 'offered'
-                ? `<div style="color: #eab308; font-weight: 700; font-size: 0.85rem; text-align: center; padding: 4px; background: rgba(234,179,8,0.1); border-radius: 8px;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; vertical-align: middle; margin-right: 3px;">schedule</span> ${currentLanguage === 'ge' ? 'ელოდება დასტურს' : 'Waiting for confirmation'}</div>`
-                : req.status === 'completed'
-                  ? `<div style="color: #6b7280; font-weight: 700; font-size: 0.85rem; text-align: center; padding: 4px; background: rgba(107,114,128,0.1); border-radius: 8px;"><img src="/assets/fci/approval.svg" style="width: 18px; height: 18px; vertical-align: middle; display: inline-block; " alt="" /> ${currentLanguage === 'ge' ? 'დასრულებულია' : 'Completed'}</div>`
-                  : `<button onclick="openAcceptRequestModal('${req.id}')" style="width: 100%; padding: 6px 12px; border-radius: 8px; border: none; background: #22c55e; color: white; font-weight: 700; cursor: pointer; text-align: center; font-size: 0.8rem;">
-                      ${currentLanguage === 'ge' ? 'დავეხმარები' : 'I will help'}
-                     </button>`
-            }
-          </div>
-        `;
-
-        const desktopPopup = new mapboxgl.Popup({ className: 'volunteer-request-popup', anchor: 'bottom', maxWidth: '290px', offset: 15, closeOnClick: false, closeButton: true })
-          .setHTML(popupHtml);
-        desktopPopup.on('close',()=>{if(window.selectedVolunteerRequestId===String(req.id))window.selectedVolunteerRequestId=null;});
-        desktopPopup.on('open', () => {
-          desktopPopup.getElement().querySelectorAll('[data-request-profile]').forEach(element => {
-            element.onclick = event => {
-              event.stopPropagation();
-              desktopPopup.remove();
-              openPublicProfile(req.requester_id);
-            };
-            element.onkeydown = event => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                element.click();
-              }
-            };
-          });
-        });
-        const popup = {
-          setLngLat(position) { desktopPopup.setLngLat(position); return this; },
-          addTo(targetMap) {
-            window.selectedVolunteerRequestId=String(req.id);
-            if (window.innerWidth <= 768) showMobileVolunteerPreview(req);
-            else {
-              if (desktopPopup.isOpen()) desktopPopup.remove();
-              desktopPopup.addTo(targetMap);
-              if (typeof keepDesktopPlacePopupVisible === 'function') keepDesktopPlacePopupVisible(desktopPopup, true);
-            }
-            window.selectedVolunteerRequestId=String(req.id);
-            updateVisibleVolunteerPins();
-            return this;
-          },
-          remove() { desktopPopup.remove(); if (document.getElementById('mobile-volunteer-preview')?.dataset.requestId === String(req.id)) closeMobileVolunteerPreview(); return this; },
-          isOpen() { return desktopPopup.isOpen() || document.getElementById('mobile-volunteer-preview')?.dataset.requestId === String(req.id); }
-        };
-
-        if (marker) {
-          marker.getPopup = () => popup;
-        }
-
-        el.addEventListener('click', (e) => {
-          if (e && typeof e.stopPropagation === 'function') {
-            e.stopPropagation();
-          }
-          if (req.status === 'accepted' && req.start_lat && req.start_lng) {
-            drawRouteLine([req.start_lat, req.start_lng], [req.lat, req.lng], req);
-          } else {
-            clearActiveRoute();
-          }
-
-          if (typeof activePopup !== 'undefined' && activePopup && activePopup !== popup) {
-            activePopup.remove();
-          }
-          activePopup = popup;
-          popup.setLngLat([markerLng, markerLat]).addTo(targetMapInstance);
-        });
-      } else if (marker) {
-        if(req._compact&&!isCompleted&&isUserAuthorized){
-          const lazy={setLngLat(){return this;},addTo(){window.openVolunteerRequestDetail(req.id);return this;},remove(){return this;},isOpen(){return false;}};
-          marker.getPopup=()=>lazy;el.addEventListener('click',event=>{event.stopPropagation();window.openVolunteerRequestDetail(req.id);});
-        }else marker.getPopup=()=>null;
+      if(marker){
+        marker.getPopup=()=>null;
+        el.style.cursor='pointer';el.style.pointerEvents='auto';
+        el.setAttribute('role','button');el.tabIndex=0;el.title=pin.title;
+        if(!el._missionClickBound){el._missionClickBound=true;el.addEventListener('click',event=>{event.stopPropagation();focusRequest(req.id);});
+        el.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();focusRequest(req.id);}});}
       }
 
       if(window.volunteerListIds&&!window.volunteerListIds.has(String(req.id)))return;
@@ -758,48 +637,50 @@ function renderVolunteerRequests() {
 
       const requesterClickAction = isUserAuthorized
         ? `onclick="event.stopPropagation(); openPublicProfile('${req.requester_id || req.user_name}')"`
-        : `onclick="event.stopPropagation(); openAuthModal();"`;
+        : '';
 
       const cardDateTime = isUserAuthorized
         ? formatMissionDateTime(String(req.date_time || '').slice(0, 10) + ' ' + (req.start_time || String(req.date_time || '').match(/\d{2}:\d{2}/)?.[0] || ''), currentLanguage)
         : formatVolunteerCardDate(req.date_time, false, currentLanguage === 'ge');
       const isTourCard=!!(req.is_tour||(req.outing_stops||[]).some(stop=>stop.tourism_id));
-      // Card HTML structure
+      const extraNeeds = isUserAuthorized ? renderVolunteerMissionNeeds(req) : "";
+      // Core facts stay visible; only supporting details can be expanded.
       groupHtml += `
-        <div class="volunteer-request-card volunteer-mission-card${isTourCard?' volunteer-tour-card':''}" onclick="focusRequest('${req.id}')" style="border-left: 5px solid ${colorCode}; border-radius: 16px; border-top: 1px solid var(--border); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);">
-          <details class="volunteer-mission-fold">
-          <summary class="volunteer-mission-summary" onclick="event.stopPropagation()">
-            <h4 class="volunteer-mission-title">${displayTitle}</h4>
-            <span class="volunteer-mission-when">${cardDateTime}</span>
-            <span class="volunteer-mission-handle" aria-hidden="true"></span>
-          </summary>
+        <div data-volunteer-request-id="${req.id}" class="volunteer-request-card volunteer-mission-card${isTourCard?' volunteer-tour-card':''}" onclick="focusRequest('${req.id}')" style="border-left: 5px solid ${colorCode}; border-radius: 16px; border-top: 1px solid var(--border); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+          <div class="volunteer-mission-overview">
+          <div class="volunteer-mission-summary">
+            <h4 class="volunteer-mission-title">${volunteerMissionIcon((Number(req.outing_stop_count)||(req.outing_plan?.stops||req.outing_stops||[]).length)>1?'route':'location')}<span>${displayTitle}</span></h4>
+            ${req.with_friends?'<span class="mission-group-badge">'+missionCompanionLabel(req).replace(/[&<>]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[char])+'</span>':''}
+          </div>
           <div class="volunteer-mission-body">
           <div class="volunteer-mission-details">
             <div class="volunteer-mission-detail"><span class="volunteer-mission-detail-icon">${accessibilityIcon(req.assistance_type === 'guide' ? 'vision' : req.assistance_type, 18) || accessibilityIcon('other', 18)}</span><small>${currentLanguage === 'ge' ? 'სპეციალური საჭიროება' : 'Assistance need'}</small><span>${typeLabel.replace(/<img[^>]*>/g, '')}</span></div>
             <div class="volunteer-mission-detail"><span class="volunteer-mission-detail-icon">${volunteerMissionIcon('location')}</span><small>${currentLanguage === 'ge' ? 'შეხვედრის ადგილი' : 'Meeting point'}</small><span>${isUserAuthorized ? req.meeting_point : formatVolunteerCardLocation(req.meeting_point, false, currentLanguage === 'ge')}</span></div>
             <div class="volunteer-mission-detail"><span class="volunteer-mission-detail-icon">${volunteerMissionIcon('calendar')}</span><small>${currentLanguage === 'ge' ? 'თარიღი და დრო' : 'Date and time'}</small><span>${cardDateTime}</span></div>
-            ${(isUserAuthorized && req.hours_calculated) ? `<div class="volunteer-mission-detail"><span class="volunteer-mission-detail-icon">${volunteerMissionIcon('clock')}</span><small>${currentLanguage === 'ge' ? 'ხანგრძლივობა' : 'Duration'}</small><span>${Math.round(Number(req.hours_calculated)*60)} ${currentLanguage === 'ge' ? 'წთ' : 'min'}</span></div>` : ''}
+
           </div>
+          ${(req.comment || extraNeeds || (isUserAuthorized && req.hours_calculated)) ? `<details class="volunteer-mission-additional" onclick="event.stopPropagation()"><summary>${currentLanguage === 'ge' ? 'დამატებითი დეტალები' : 'Additional details'}</summary><div class="volunteer-mission-additional-content">` : ''}
+            ${(isUserAuthorized && req.hours_calculated) ? `<div class="volunteer-mission-detail"><span class="volunteer-mission-detail-icon">${volunteerMissionIcon('clock')}</span><small>${currentLanguage === 'ge' ? 'ხანგრძლივობა' : 'Duration'}</small><span>${Math.round(Number(req.hours_calculated)*60)} ${currentLanguage === 'ge' ? 'წთ' : 'min'}</span></div>` : ''}
           ${req.comment ? `
-          <div style="margin-top: 6px; margin-bottom: 10px; background: rgba(2, 132, 199, 0.08); border-left: 3px solid #0284c7; padding: 8px 10px; border-radius: 8px; font-size: 0.78rem; line-height: 1.4; color: var(--heading); font-family: var(--font-firago);">
+          <div style="margin-top: 6px; margin-bottom: 10px; background: rgba(218,80,11, 0.08); border-left: 3px solid var(--palette-line,#e7e7e4); padding: 8px 10px; border-radius: 8px; font-size: 0.78rem; line-height: 1.4; color: var(--heading); font-family: var(--font-firago);">
             <strong style="color: var(--primary); display: flex; align-items: center; gap: 4px; font-size: 0.73rem; margin-bottom: 3px;">
               <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; vertical-align: middle; margin-right: 3px;">edit_note</span> ${currentLanguage === 'ge' ? 'შშმ პირის დამატებითი შენიშვნა:' : 'Requester Note / Special Instructions:'}
             </strong>
             <span style="color: var(--text); font-weight: 500;">
-              ${isUserAuthorized ? req.comment : `<em style="color: #64748b;">🔒 ${currentLanguage === 'ge' ? 'დეტალების სანახავად გაიარეთ ავტორიზაცია' : 'Log in to view details'}</em>`}
+              ${isUserAuthorized ? req.comment : `<em style="color: #737373;">🔒 ${currentLanguage === 'ge' ? 'დეტალების სანახავად გაიარეთ ავტორიზაცია' : 'Log in to view details'}</em>`}
             </span>
           </div>
           ` : ''}
           
-          ${isTourCard&&isUserAuthorized?`<details class="volunteer-tour-extra" onclick="event.stopPropagation()"><summary>${currentLanguage==='ge'?'დამატებითი საჭიროებები':'Additional needs'}</summary><div class="volunteer-mission-extra">${renderVolunteerMissionNeeds(req)}</div></details>`:`<div class="volunteer-mission-extra">${isUserAuthorized ? renderVolunteerMissionNeeds(req) : ''}</div>`}
-          <button class="volunteer-mission-map" onclick="event.stopPropagation(); focusRequest('${req.id}')">${currentLanguage === 'ge' ? 'რუკაზე ნახვა' : 'View on map'}</button>
-          </div></details>
+          <div class="volunteer-mission-extra">${extraNeeds}</div>
+          ${(req.comment || extraNeeds || (isUserAuthorized && req.hours_calculated)) ? '</div></details>' : ''}
+          </div></div>
           <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px dashed var(--border); padding-top: 10px;">
             <div style="display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0;">
-              <img src="${requesterAvatar}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1.5px solid #0284c7; cursor: ${isUserAuthorized ? 'pointer' : 'default'}; flex-shrink: 0; background: white;" ${requesterClickAction} onerror="this.onerror=null; this.src='/hub_logo.png';" />
+              <img src="${requesterAvatar}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: none; cursor: ${isUserAuthorized ? 'pointer' : 'default'}; flex-shrink: 0; background: white;" ${requesterClickAction} onerror="this.onerror=null; this.src='/hub_logo.png';" />
               <div style="display: flex; flex-direction: column; min-width: 0;">
                 <span style="font-size: 0.68rem; color: var(--text-light); font-weight: 600;">${currentLanguage === 'ge' ? 'მთხოვნელი:' : 'Requester:'}</span>
-                <span style="font-size: 0.82rem; font-weight: 800; color: var(--heading); cursor: ${isUserAuthorized ? 'pointer' : 'default'}; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;" ${requesterClickAction}>${requesterDisplayName}</span>
+                <span class="volunteer-mission-requester-name" style="font-size: 0.82rem; font-weight: 800; color: var(--heading); cursor: ${isUserAuthorized ? 'pointer' : 'default'}; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;" ${requesterClickAction}>${requesterDisplayName}</span>
               </div>
             </div>
             
@@ -809,13 +690,15 @@ function renderVolunteerRequests() {
                 ? `<span style="color: #eab308; font-weight: 700; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 4px;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; vertical-align: middle; margin-right: 3px;">schedule</span> ${currentLanguage === 'ge' ? 'ელოდება დასტურს' : 'Waiting for confirmation'}</span>`
                 : req.status === 'completed'
                   ? `<span style="color: #6b7280; font-weight: 700; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 4px;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; vertical-align: middle; margin-right: 3px;">task_alt</span> ${currentLanguage === 'ge' ? 'დასრულებულია' : 'Completed'}</span>`
-                  : `<button onclick="event.stopPropagation(); openAcceptRequestModal('${req.id}')" style="padding: 6px 12px; border-radius: 8px; border: none; background: #22c55e; color: white; font-weight: 700; cursor: pointer; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 4px;">
-                      ${isUserAuthorized 
-                        ? (currentLanguage === 'ge' ? 'დავეხმარები' : 'I will help') 
-                        : `<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 14px;">lock</span> ${currentLanguage === 'ge' ? 'ავტორიზაცია' : 'Log in'}`}
+                  : `<button type="button" class="volunteer-mission-help" ${!currentUser?.id ? `aria-expanded="false" aria-controls="volunteer-mission-sign-in-${req.id}"` : ''} onclick="event.stopPropagation(); focusRequest('${req.id}')" style="padding: 6px 12px; border-radius: 8px; border: none; background: #22c55e; color: white; font-weight: 700; cursor: pointer; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 4px;">
+                      <span class="material-symbols-rounded" aria-hidden="true">info</span> ${currentLanguage === 'ge' ? 'დეტალები' : 'Details'}
                      </button>`
             }
           </div>
+          ${!currentUser?.id ? `<div class="volunteer-mission-sign-in" id="volunteer-mission-sign-in-${req.id}" hidden>
+            <span id="volunteer-mission-sign-in-message-${req.id}">${currentLanguage === 'ge' ? 'მისიის დეტალების სანახავად გაიარეთ ავტორიზაცია.' : 'Sign in to view mission details.'}</span>
+            <button type="button" class="imv-btn imv-btn-primary" aria-describedby="volunteer-mission-sign-in-message-${req.id}" onclick="event.stopPropagation(); openAuthModal();">${currentLanguage === 'ge' ? 'შესვლა' : 'Sign in'}</button>
+          </div>` : ''}
         </div>
       `;
     });
@@ -827,7 +710,7 @@ function renderVolunteerRequests() {
   html += renderGroupCards(lookingForVolunteer, 'ეძებენ მოხალისეს', 'Looking for Volunteer', '#ef4444', '<img src="/assets/fci/collaboration.svg" style="width: 18px; height: 18px; vertical-align: middle; display: inline-block; " alt="" />');
   html += renderGroupCards(myOffered, 'ჩემი შეთავაზებები ელოდება დასტურს', 'Sent Offers (Waiting for confirmation)', '#eab308', '<img src="/assets/fci/collaboration.svg" style="width: 18px; height: 18px; vertical-align: middle; display: inline-block; " alt="" />');
   html += renderGroupCards(myConfirmed, 'ჩემი დადასტურებული მისიები', 'My Missions (Confirmed)', '#22c55e', '<img src="/assets/fci/collaboration.svg" style="width: 18px; height: 18px; vertical-align: middle; display: inline-block; " alt="" />');
-  html += renderGroupCards(myCompleted, 'ჩემი შესრულებული მისიები', 'My Completed Missions', '#94a3b8', '<img src="/assets/fci/collaboration.svg" style="width: 18px; height: 18px; vertical-align: middle; display: inline-block; " alt="" />');
+  html += renderGroupCards(myCompleted, 'ჩემი შესრულებული მისიები', 'My Completed Missions', '#a2a2a2', '<img src="/assets/fci/collaboration.svg" style="width: 18px; height: 18px; vertical-align: middle; display: inline-block; " alt="" />');
 
   // Check if we rendered any content at all
   if (html.trim() === '') {
@@ -839,9 +722,10 @@ function renderVolunteerRequests() {
       </div>
     `;
   } else {
-    if(window.volunteerListHtml!==html||!listContainer.querySelector('.volunteer-mission-card')){listContainer.innerHTML=html;window.volunteerListHtml=html;}
+    if(window.volunteerListHtml!==html||!listContainer.querySelector('.volunteer-mission-card')){reconcileVolunteerList(listContainer,html);window.volunteerListHtml=html;}
   }
-  window.attachFeedMore(listContainer,!!window.volunteerListMore,async()=>{window.volunteerListLimit+=30;await fetchVolunteerRequests();renderVolunteerRequests();});
+  window.attachFeedMore(listContainer,!!window.volunteerListMore,async()=>{if(!isVolunteerMode)return;window.volunteerListLimit+=30;await fetchVolunteerRequests();renderVolunteerRequests();});
+  for(const [id,marker]of Object.entries(previousMarkers))if(!nextMarkerIds.has(String(id)))marker.remove();
   const pinMap = getMapboxInstance();
   if (pinMap && window.volunteerPinMap !== pinMap) {
     if (window.volunteerPinMap) {
@@ -854,13 +738,29 @@ function renderVolunteerRequests() {
     pinMap.on('resize', updateVisibleVolunteerPins);
     window.volunteerPinMap = pinMap;
   }
-  updateVisibleVolunteerPins();
-  if(reopenDesktop&&reopenId){const marker=volunteerMarkersMap[reopenId],next=marker?.getPopup();if(next&&next!==activePopup){activePopup?.remove();activePopup=next;next.setLngLat(marker.getLngLat()).addTo(pinMap);}}
+  if(previousPinOrder.length!==volunteerMarkers.length||volunteerMarkers.some((marker,index)=>marker!==previousPinOrder[index]))updateVisibleVolunteerPins();
 }
 
 function focusRequest(reqId) {
-  const req = volunteerRequests.find(r => r.id === reqId);
+  const req = volunteerRequests.find(r => String(r.id) === String(reqId));
   if (!req) return;
+
+  if (!currentUser?.id) {
+    const prompt = document.getElementById('volunteer-mission-sign-in-' + req.id);
+    if (!prompt) {
+      openAuthModal();
+      return;
+    }
+    if (!prompt.parentElement.getClientRects().length) {
+      switchDrawerView('places');
+      togglePlacesDrawer(true);
+      if (window.innerWidth <= 768) toggleMobileView(false);
+    }
+    prompt.hidden = false;
+    prompt.parentElement.querySelector('.volunteer-mission-help')?.setAttribute('aria-expanded', 'true');
+    prompt.querySelector('button').focus();
+    return;
+  }
 
   if (window.innerWidth <= 768 && typeof toggleMobileView !== 'undefined') {
     toggleMobileView(true); // force show map
@@ -913,30 +813,10 @@ function focusRequest(reqId) {
       essential: true
     });
 
-    const isUserAuthorized = (typeof currentUser !== 'undefined' && currentUser && currentUser.id);
-    if (isUserAuthorized && marker) {
-      setTimeout(() => {
-        const popup = (typeof marker.getPopup === 'function') ? marker.getPopup() : null;
-        if (popup) {
-          if (typeof activePopup !== 'undefined' && activePopup) {
-            activePopup.remove();
-          }
-          activePopup = popup;
-          popup.setLngLat([targetLng, targetLat]).addTo(targetMap);
-        }
-      }, 700);
-    }
+
   }
 
-  // Draw route line only if logged in, status is confirmed/accepted and both start and destination are valid coordinates
-  const isUserAuthorized = typeof currentUser !== 'undefined' && currentUser;
-  const sLat = parseFloat(req.start_lat);
-  const sLng = parseFloat(req.start_lng);
-  if (isUserAuthorized && req.status === 'accepted' && sLat > 0 && sLng > 0 && targetLat > 0 && targetLng > 0) {
-    drawRouteLine([sLat, sLng], [targetLat, targetLng], req);
-  } else {
-    clearActiveRoute();
-  }
+  window.openMissionDetail?.(String(req.id),{source:'discovery',request:req});
 }
 
 // Open help offers in the same shared drawer as the mission list.
@@ -965,7 +845,7 @@ function openAcceptRequestModal(requestId) {
   document.getElementById('vol-name').value = currentUser.full_name || '';
   document.getElementById('vol-phone').value = currentUser.phone || '';
   const req = volunteerRequests.find(r => String(r.id) === String(requestId));
-  document.getElementById('volunteer-offer-place').textContent = req?.place_title || (en ? 'Help offer' : 'დახმარების შეთავაზება');
+  document.getElementById('volunteer-offer-place').textContent = req ? volunteerRequestTitle(req) : (en ? 'Help offer' : 'დახმარების შეთავაზება');
   const tips = en ? [
     'Ask what kind of help the person wants and how they prefer to receive it.',
     'Agree on the meeting point, time and route together.',
@@ -1004,11 +884,14 @@ function openAcceptRequestModal(requestId) {
 }
 
 function closeAcceptRequestModal() {
+  const returnId=window.missionDetailOfferReturn,wasForm=document.getElementById('volunteer-offer-success')?.hidden!==false;window.missionDetailOfferReturn='';
   clearModalError('volunteer-accept-modal');
   switchDrawerView('places', {source:'volunteer-offer'});
+  if(returnId&&wasForm)window.openMissionDetail?.(returnId,{source:'discovery'});
 }
 
 function openVolunteerOfferProfile() {
+  window.missionDetailOfferReturn='';
   window.cabinetMissionsSubFilter = 'offered';
   switchDrawerView('cabinet', {source:'volunteer-offer'});
 }

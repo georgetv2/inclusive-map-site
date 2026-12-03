@@ -1,41 +1,41 @@
 <?php
 require_once __DIR__ . '/db_bridge.php';
+require_once __DIR__ . '/document-access.php';
 /**
  * Inclusion Hub - Printable Agreement (ხელშეკრულება) Generator
  */
 
+$code = is_string($_GET['code'] ?? null) ? trim($_GET['code']) : '';
+$req_id = is_string($_GET['id'] ?? null) ? trim($_GET['id']) : '';
+
+maps_document_require_access(basename(__FILE__), $req_id);
+if (empty($_SESSION['logged_in'])) $code = '';
+
+$request = maps_document_request(maps_db(), $req_id, $code);
+
+if (!$request && empty($_SESSION['logged_in'])) {
+    http_response_code(404);
+    exit('დოკუმენტი ვერ მოიძებნა. / Document not found.');
+}
 require_once __DIR__ . '/app/Support/SiteSettings.php';
 $siteSettings = MapsSiteSettings::all();
 $hubContact = $siteSettings['contact'];
 $hubBusiness = $siteSettings['business'];
-
-$code = isset($_GET['code']) ? trim($_GET['code']) : '';
-$req_id = isset($_GET['id']) ? trim($_GET['id']) : '';
-
-$requestsFile = __DIR__ . '/place_requests.json';
-$request = null;
-
-if (MapsStore::supports($requestsFile) && ($code !== '' || $req_id !== '')) {
-    $requests = json_decode(maps_read($requestsFile), true) ?? [];
-    foreach ($requests as $r) {
-        if (($code !== '' && ($r['invoice_code'] ?? '') === $code) || ($req_id !== '' && ($r['id'] ?? '') === $req_id)) {
-            $request = $r;
-            break;
-        }
-    }
-}
-
+// Only an authenticated administrator can preview an unsaved draft.
+if (empty($_SESSION['logged_in'])) $_GET = [];
+else $_GET = array_filter($_GET, 'is_string');
+$code = (string)($request['invoice_code'] ?? $code);
 // Extract variables with fallbacks from GET query or request object
-$companyType = isset($_GET['company_type']) && $_GET['company_type'] !== '' ? htmlspecialchars($_GET['company_type']) : ($request['company_type'] ?? 'შპს/სს');
-$companyName = isset($_GET['company_name']) && $_GET['company_name'] !== '' ? htmlspecialchars($_GET['company_name']) : ($request['org_name'] ?? '____________________');
-$companyId   = isset($_GET['company_id']) && $_GET['company_id'] !== '' ? htmlspecialchars($_GET['company_id']) : ($request['company_id'] ?? '_______________');
-$directorName = isset($_GET['director_name']) && $_GET['director_name'] !== '' ? htmlspecialchars($_GET['director_name']) : ($request['contact_name'] ?? '_______________________');
-$address     = isset($_GET['address']) && $_GET['address'] !== '' ? htmlspecialchars($_GET['address']) : ($request['address'] ?? '_______________________');
-$bankName    = isset($_GET['bank_name']) && $_GET['bank_name'] !== '' ? htmlspecialchars($_GET['bank_name']) : ($request['bank_name'] ?? '_________________');
-$iban        = isset($_GET['iban']) && $_GET['iban'] !== '' ? htmlspecialchars($_GET['iban']) : ($request['iban'] ?? '__________________________');
-$email       = isset($_GET['email']) && $_GET['email'] !== '' ? htmlspecialchars($_GET['email']) : ($request['contact_email'] ?? '_____________________');
-$phone       = isset($_GET['phone']) && $_GET['phone'] !== '' ? htmlspecialchars($_GET['phone']) : ($request['contact_phone'] ?? '____________________');
-$amount      = isset($_GET['amount']) && $_GET['amount'] !== '' ? htmlspecialchars($_GET['amount']) : ($request['amount'] ?? ($hubBusiness['annual_fee'] ?? 35));
+$companyType = isset($_GET['company_type']) && $_GET['company_type'] !== '' ? htmlspecialchars($_GET['company_type']) : htmlspecialchars((string)($request['company_type'] ?? 'შპს/სს'), ENT_QUOTES, 'UTF-8');
+$companyName = isset($_GET['company_name']) && $_GET['company_name'] !== '' ? htmlspecialchars($_GET['company_name']) : htmlspecialchars((string)($request['org_name'] ?? '____________________'), ENT_QUOTES, 'UTF-8');
+$companyId   = isset($_GET['company_id']) && $_GET['company_id'] !== '' ? htmlspecialchars($_GET['company_id']) : htmlspecialchars((string)($request['company_id'] ?? '_______________'), ENT_QUOTES, 'UTF-8');
+$directorName = isset($_GET['director_name']) && $_GET['director_name'] !== '' ? htmlspecialchars($_GET['director_name']) : htmlspecialchars((string)($request['contact_name'] ?? '_______________________'), ENT_QUOTES, 'UTF-8');
+$address     = isset($_GET['address']) && $_GET['address'] !== '' ? htmlspecialchars($_GET['address']) : htmlspecialchars((string)($request['address'] ?? '_______________________'), ENT_QUOTES, 'UTF-8');
+$bankName    = isset($_GET['bank_name']) && $_GET['bank_name'] !== '' ? htmlspecialchars($_GET['bank_name']) : htmlspecialchars((string)($request['bank_name'] ?? '_________________'), ENT_QUOTES, 'UTF-8');
+$iban        = isset($_GET['iban']) && $_GET['iban'] !== '' ? htmlspecialchars($_GET['iban']) : htmlspecialchars((string)($request['iban'] ?? '__________________________'), ENT_QUOTES, 'UTF-8');
+$email       = isset($_GET['email']) && $_GET['email'] !== '' ? htmlspecialchars($_GET['email']) : htmlspecialchars((string)($request['contact_email'] ?? '_____________________'), ENT_QUOTES, 'UTF-8');
+$phone       = isset($_GET['phone']) && $_GET['phone'] !== '' ? htmlspecialchars($_GET['phone']) : htmlspecialchars((string)($request['contact_phone'] ?? '____________________'), ENT_QUOTES, 'UTF-8');
+$amount      = isset($_GET['amount']) && $_GET['amount'] !== '' ? htmlspecialchars($_GET['amount']) : htmlspecialchars((string)($request['amount'] ?? ($hubBusiness['annual_fee'] ?? 35)), ENT_QUOTES, 'UTF-8');
 $invoiceCode = $code !== '' ? $code : ($request['invoice_code'] ?? 'IHM68' . rand(1000, 9999));
 $agreementNum = isset($_GET['agreement_num']) && $_GET['agreement_num'] !== '' ? htmlspecialchars($_GET['agreement_num']) : $invoiceCode;
 
@@ -57,6 +57,7 @@ $formattedDateGE = isset($_GET['date_str']) && $_GET['date_str'] !== '' ? htmlsp
 <html lang="ka">
 <head>
     <meta charset="UTF-8">
+    <meta name="referrer" content="no-referrer">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>თანამშრომლობის შეთანხმება #<?= htmlspecialchars($agreementNum) ?> - <?= htmlspecialchars($companyName) ?></title>
     <style>
@@ -294,7 +295,7 @@ $formattedDateGE = isset($_GET['date_str']) && $_GET['date_str'] !== '' ? htmlsp
         <div style="display: flex; gap: 10px;">
             <button class="btn-action btn-print" onclick="window.print()">🖨️ ბეჭდვა / PDF</button>
             <button class="btn-action btn-doc" onclick="exportWordDoc()">📄 Word (.doc) ჩამოტვირთვა</button>
-            <?php if (!empty($invoiceCode)): ?>
+            <?php if (!empty($invoiceCode) && !empty($_SESSION['logged_in'])): ?>
                 <a href="print_invoice.php?code=<?= urlencode($invoiceCode) ?>" target="_blank" class="btn-action btn-invoice">🧾 ინვოისი</a>
             <?php endif; ?>
         </div>

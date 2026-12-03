@@ -4,9 +4,10 @@ window.togglePasswordVisibility = function(inputId, btnEl) {
   if (!input) return;
   const isPass = (input.type === 'password');
   input.type = isPass ? 'text' : 'password';
+  if (btnEl) btnEl.setAttribute('aria-pressed', String(isPass));
   const icon = btnEl ? btnEl.querySelector('.material-symbols-rounded') : null;
   if (icon) {
-    icon.textContent = isPass ? 'visibility_off' : 'visibility';
+    icon.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>' + (isPass ? '<path d="M3 3l18 18"/>' : '') + '</svg>';
   }
 };
 
@@ -38,10 +39,28 @@ window.selectModalAuthRole = function(role, tileEl) {
  */
 
 let currentDrawerView = 'places';
+let placeAuthOrigin = null;
+window.rememberPlaceForAuth = function() {
+  placeAuthOrigin=document.querySelector('#place-details-overlay:not([hidden]) .place-details-panel');
+};
+window.returnToPlaceAfterAuth = function() {
+  const panel=document.querySelector('#place-details-overlay:not([hidden]) .place-details-panel');
+  if(!placeAuthOrigin||panel!==placeAuthOrigin)return false;
+  placeAuthOrigin=null;
+  window.closeAuthModal?.();window.closeDesktopAccount?.();
+  return true;
+};
 
 
 function switchDrawerView(viewName, extraData) {
-  if (viewName !== 'places' && document.body.classList.contains('place-details-open')) window.closePlaceDetails?.();
+  if(viewName==='statistics'){
+    const target=new URL(document.documentElement.lang==='en'?'/en/statistics':'/statistics',location.origin);
+    for(const [key,value]of new URLSearchParams(location.search))if(key.startsWith('stats_'))target.searchParams.set(key,value);
+    location.assign(target.href);return;
+  }
+  if(viewName==='auth')window.rememberPlaceForAuth();
+  // Authentication is a temporary gate over the current place, not a new destination.
+  if (viewName !== 'places' && viewName !== 'auth' && document.body.classList.contains('place-details-open')) window.closePlaceDetails?.();
   window.closeRailAccountMenu?.();
   if (viewName === 'my-missions') {
     if (typeof currentUser === 'undefined' || !currentUser?.id) viewName = 'auth';
@@ -71,14 +90,9 @@ function switchDrawerView(viewName, extraData) {
   window.companionMapPickActive = false;
   const col = document.querySelector('.desktop-left-column');
   if (!col) return;
-  if (viewName === 'cabinet' && window.innerWidth <= 768 &&
-      !window.cabinetStylesReady && !window.cabinetStylesLoadFailed) {
-    if (window.cabinetDrawerOpenPending) return;
-    window.cabinetDrawerOpenPending = true;
-    window.ensureCabinetStylesLoaded().catch(() => {}).then(() => {
-      window.cabinetDrawerOpenPending = false;
-      switchDrawerView(viewName, extraData);
-    });
+  if (viewName === 'cabinet' && window.innerWidth <= 768) {
+    if (typeof currentUser !== 'undefined' && currentUser?.id) window.openCabinetModal?.();
+    else window.openAuthModal?.();
     return;
   }
   const previousView = currentDrawerView;
@@ -96,12 +110,12 @@ function switchDrawerView(viewName, extraData) {
   if (previousView !== viewName && col.classList.contains('places-expanded')) setPlacesDrawerExpanded(false);
 
   // Update Rail active states
-  document.querySelectorAll('.apple-rail-item').forEach(item => item.classList.remove('active'));
+  document.querySelectorAll('.apple-rail-item.active').forEach(item => item.classList.remove('active'));
   const railBtn = document.getElementById('rail-btn-' + viewName);
   if (railBtn) railBtn.classList.add('active');
 
   // Update drawer views
-  document.querySelectorAll('.drawer-view').forEach(view => view.classList.remove('active'));
+  document.querySelectorAll('.drawer-view.active').forEach(view => view.classList.remove('active'));
   const activeView = document.getElementById('drawer-view-' + viewName);
   if (activeView) activeView.classList.add('active');
 
@@ -110,10 +124,13 @@ function switchDrawerView(viewName, extraData) {
 
   // View specific handlers
   if (viewName === 'places') {
-    if ((previousView !== 'places' || !document.getElementById('places-list')?.children.length) && typeof renderPlaces === 'function') {
+    // Filters, language and data changes already refresh this list. Keep its cards
+    // when returning from another view instead of rebuilding unchanged content.
+    if ((isVolunteerMode || !document.getElementById('places-list')?.children.length) && typeof renderPlaces === 'function') {
       renderPlaces();
     }
   } else if (viewName === 'saved') {
+    if (typeof syncGuestSavedPlacesOnLogin === 'function') void syncGuestSavedPlacesOnLogin();
     if (typeof window.renderSavedPlacesList === 'function') {
       window.renderSavedPlacesList('drawer-saved-places-list');
     }
@@ -128,8 +145,9 @@ function switchDrawerView(viewName, extraData) {
     }
     prepareCompanionDrawer(extraData);
   } else if (viewName === 'my-missions') {
-    loadDrawerMissions();
+    window.drawerMissionLoadPromise = loadDrawerMissions();
   } else if (viewName === 'cabinet') {
+    switchCabinetDrawerTab('missions');
     populateDrawerCabinet();
   } else if (viewName === 'auth') {
     // If user is already logged in, redirect to cabinet view
@@ -157,7 +175,7 @@ function switchDrawerView(viewName, extraData) {
       );
     });
   } else if (viewName === 'assistant') {
-    restoreAiChatFromStorage();
+    resumeDrawerAiChat();
     const aiInp = document.getElementById('drawer-ai-input');
     if (aiInp) setTimeout(() => aiInp.focus(), 150);
   } else if (viewName === 'messages') {
@@ -305,6 +323,7 @@ function switchDrawerProfileSocial(kind) {
     if (url) {
       const img = document.createElement('img');
       img.src = url;
+      if(kind==='visits'&&typeof window.configureVisitPhoto==='function')window.configureVisitPhoto(img,item);
       img.alt = '';
       img.loading = 'lazy';
       avatar.append(img);
@@ -318,10 +337,12 @@ function switchDrawerProfileSocial(kind) {
   requestAnimationFrame(updateDrawerProfileSocialArrows);
 }
 
-async function loadDrawerProfileSocial() {
+async function loadDrawerProfileSocial({background = false} = {}) {
   const section = document.getElementById('drawer-cabinet-social');
   const userId = String(currentUser?.id || '');
   if (!section || !userId || window.innerWidth <= 768) return;
+  if (background && loadDrawerProfileSocial.loading) return;
+  loadDrawerProfileSocial.loading = true;
   if (drawerProfileSocialUser !== userId) section.hidden = true;
   const request = ++drawerProfileSocialRequest;
   try {
@@ -329,19 +350,36 @@ async function loadDrawerProfileSocial() {
     const data = await response.json();
     if (request !== drawerProfileSocialRequest || String(currentUser?.id || '') !== userId) return;
     if (!data.success || !data.profile?.is_own) return;
+    if (background && drawerProfileSocialUser === userId &&
+        JSON.stringify(drawerProfileSocialProfile?.social) === JSON.stringify(data.profile.social)) return;
     drawerProfileSocialUser = userId;
     drawerProfileSocialProfile = data.profile;
     section.hidden = false;
+    const list = document.getElementById('drawer-cabinet-social-list');
+    const scroll = list?.scrollLeft ?? 0;
     switchDrawerProfileSocial(drawerProfileSocialActive);
+    if (background && list) list.scrollLeft = scroll;
   } catch (_) {
-    if (request === drawerProfileSocialRequest) section.hidden = true;
+    if (!background && request === drawerProfileSocialRequest) section.hidden = true;
+  } finally {
+    if (request === drawerProfileSocialRequest) loadDrawerProfileSocial.loading = false;
   }
 }
+
+function refreshVisibleDrawerProfileSocial() {
+  if (document.hidden || window.innerWidth <= 768 ||
+      !document.getElementById('drawer-view-cabinet')?.classList.contains('active') ||
+      document.querySelector('.desktop-left-column')?.classList.contains('drawer-closed')) return;
+  void loadDrawerProfileSocial({background:true});
+}
+setInterval(refreshVisibleDrawerProfileSocial, 10000);
+document.addEventListener('visibilitychange', refreshVisibleDrawerProfileSocial);
 
 /**
  * Populates drawer cabinet view with current user's profile and missions
  */
 function populateDrawerCabinet() {
+  if(typeof window.loadAccessibilityContributions==='function')window.loadAccessibilityContributions();
   if (typeof currentUser === 'undefined' || !currentUser || !currentUser.id) {
     switchDrawerView('auth');
     return;
@@ -360,7 +398,7 @@ function populateDrawerCabinet() {
   
   const isVol = currentUser.role === 'volunteer' || currentUser.is_volunteer;
   if (roleEl) {
-    roleEl.innerHTML = isVol ? (isEn ? '<span class="material-symbols-rounded" style="font-size: 14px; color: #16a34a; vertical-align: middle;">check_circle</span> Volunteer' : '<span class="material-symbols-rounded" style="font-size: 14px; color: #16a34a; vertical-align: middle;">check_circle</span> მოხალისე') : (isEn ? 'Member' : 'მომხმარებელი');
+    roleEl.innerHTML = isVol ? (isEn ? '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 14px; color: #16a34a; vertical-align: middle;">check_circle</span> Volunteer' : '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 14px; color: #16a34a; vertical-align: middle;">check_circle</span> მოხალისე') : currentUser.role === 'requester' ? (isEn ? 'Requester' : 'განმცხადებელი') : (isEn ? 'Member' : 'მომხმარებელი');
     roleEl.className = 'drawer-cabinet-badge ' + (isVol ? 'vol' : 'member');
   }
 
@@ -439,11 +477,11 @@ function switchCabinetDrawerTab(tab) {
   const isEn = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
   if (editBtnSpan) {
     if (tab === 'profile') {
-      editBtnSpan.textContent = innerWidth > 768 ? (isEn ? 'Profile' : 'პროფილი') : (isEn ? 'Missions' : 'მისიები');
+        editBtnSpan.textContent = isEn ? 'Close editor' : 'რედაქტირების დახურვა';
       if (editBtn) {
         editBtn.classList.add('active');
-        editBtn.setAttribute('aria-label', innerWidth > 768 ? (isEn ? 'Back to profile' : 'უკან პროფილზე') : (isEn ? 'Back to missions' : 'უკან მისიებზე'));
-        editBtn.dataset.tooltip = isEn ? 'Missions' : 'მისიები';
+        editBtn.setAttribute('aria-label', isEn ? 'Close profile editor' : 'პროფილის რედაქტირების დახურვა');
+        editBtn.dataset.tooltip = editBtn.getAttribute('aria-label');
       }
     } else {
       editBtnSpan.textContent = isEn ? 'Edit' : 'რედაქტირება';
@@ -460,6 +498,12 @@ function switchCabinetDrawerTab(tab) {
     prefillDrawerEditProfile();
   } else if (typeof currentUser !== 'undefined' && currentUser) {
     applyDrawerCoverTheme(currentUser.cover_theme);
+  }
+  const scroll = document.querySelector('#drawer-view-cabinet .drawer-view-scroll');
+  if (tab === 'profile' && profilePanel) {
+    profilePanel.scrollIntoView({block: 'start', behavior: 'instant'});
+  } else if (scroll) {
+    scroll.scrollTop = 0;
   }
 }
 window.switchCabinetDrawerTab = switchCabinetDrawerTab;
@@ -583,6 +627,7 @@ window.focusMissionOnMap = focusMissionOnMap;
  */
 function prefillDrawerEditProfile() {
   if (typeof currentUser === 'undefined' || !currentUser) return;
+  if (window.configureInitialPassword) window.configureInitialPassword('drawer-edit-');
 
   const fullNameInput = document.getElementById('drawer-edit-fullname');
   const phoneInput = document.getElementById('drawer-edit-phone');
@@ -749,7 +794,7 @@ async function handleDrawerProfileUpdate(e) {
 
   if (submitBtn) {
     submitBtn.disabled = true;
-    submitBtn.innerHTML = `<span class="material-symbols-rounded" style="font-size: 16px; vertical-align: middle; margin-right: 4px;">schedule</span> <span>${isEn ? 'Saving...' : 'ინახება...'}</span>`;
+    submitBtn.innerHTML = `<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 16px; vertical-align: middle; margin-right: 4px;">schedule</span> <span>${isEn ? 'Saving...' : 'ინახება...'}</span>`;
   }
 
   try {
@@ -773,7 +818,7 @@ async function handleDrawerProfileUpdate(e) {
       if (typeof updateRailProfileUI === 'function') updateRailProfileUI();
 
       if (typeof showToast === 'function') {
-        showToast(isEn ? 'Profile updated successfully!' : 'პროფილი წარმატებით განახლდა!', 'success');
+        showToast(data.email_change_pending ? data.message : (isEn ? 'Profile updated successfully!' : 'პროფილი წარმატებით განახლდა!'), data.email_change_pending ? 'info' : 'success');
       }
 
       // Switch back to missions tab
@@ -791,7 +836,7 @@ async function handleDrawerProfileUpdate(e) {
   } finally {
     if (submitBtn) {
       submitBtn.disabled = false;
-      submitBtn.innerHTML = `<span class="material-symbols-rounded" style="font-size: 16px; vertical-align: middle; margin-right: 4px;">save</span> ${isEn ? 'Save Profile' : 'მონაცემების შენახვა'}`;
+      submitBtn.innerHTML = `<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 16px; vertical-align: middle; margin-right: 4px;">save</span> ${isEn ? 'Save Profile' : 'მონაცემების შენახვა'}`;
     }
   }
 }
@@ -880,14 +925,15 @@ function updateDrawerFiltersUI() {
   const badgeCnt = document.getElementById('drawer-active-filters-badge-cnt');
 
   const featureLabels = {
-    wheelchair: isEn ? 'Wheelchair-accessible entrance' : 'ეტლით ხელმისაწვდომი შესასვლელი',
-    ramp: isEn ? 'Ramp' : 'პანდუსი',
-    toilet: isEn ? 'Accessible restroom' : 'ადაპტირებული საპირფარეშო',
-    parking: isEn ? 'Wheelchair-accessible car park' : 'ობიექტის შშმ პარკინგი',
+    wheelchair: isEn ? 'Entrance and ramp' : 'შესასვლელი და პანდუსი',
+    ramp: isEn ? 'Entrance and ramp' : 'შესასვლელი და პანდუსი',
+    entrance: isEn ? 'Entrance and ramp' : 'შესასვლელი და პანდუსი',
+    interior: isEn ? 'Indoor space' : 'შიდა სივრცე',
+    toilet: isEn ? 'Restroom' : 'სველი წერტილი',
+    parking: isEn ? 'Parking' : 'პარკინგი',
     path: isEn ? 'Path' : 'ბილიკი',
-    braille: isEn ? 'Path' : 'ბილიკი',
-    elevator: isEn ? 'Elevator' : 'ლიფტი',
-    entrance: isEn ? 'Step-Free' : 'უსაფეხურო'
+    braille: isEn ? 'Braille' : 'ბრაილი',
+    elevator: isEn ? 'Elevator' : 'ლიფტი'
   };
 
   const categoryLabels = {
@@ -962,11 +1008,12 @@ function setDrawerCabinetSubFilter(filterStatus) {
   window.cabinetMissionsSubFilter = filterStatus;
   
   // Highlight active tab
-  const tabs = ['offered', 'active', 'pending', 'friends', 'tours', 'completed'];
+  const tabs = ['offered', 'active', 'pending', 'past', 'completed', 'cancelled'];
   tabs.forEach(tab => {
     const tabEl = document.getElementById('drawer-subfilter-' + tab);
     if (tabEl) {
       tabEl.classList.toggle('active', tab === filterStatus);
+      tabEl.setAttribute('aria-pressed', String(tab === filterStatus));
     }
   });
 
@@ -985,12 +1032,13 @@ async function loadDrawerMissions(statusFilter, more = false, quiet = false) {
 
   const expandedMissionInfo = new Set([...container.querySelectorAll('.drawer-mission-extra[open]')].map(el => el.dataset.missionId));
   const isEn = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
-  if (!quiet) container.innerHTML = `<div style="text-align: center; padding: 24px; color: var(--text-light); font-size: 0.82rem;">${isEn ? 'Loading missions...' : 'მისიები იტვირთება...'}</div>`;
+  if (!quiet && !more) container.innerHTML = imvLoadingSkeleton('missions', isEn ? 'Loading missions…' : 'მისიები იტვირთება…');
 
   try {
-    const filterToStatus={active:'accepted',offered:'offered',pending:'pending',friends:'friends',tours:'tours',completed:'completed'};
+    const filterToStatus={active:'accepted',offered:'offered',pending:'pending',past:'past',completed:'completed',cancelled:'cancelled'};
     let chosen=statusFilter||window.cabinetMissionsSubFilter;
-    if(!chosen){const first=await window.loadOutingMissionFeed({feed:'mine',limit:1},'drawer-counts');chosen=first.counts.offered?'offered':first.counts.accepted?'active':first.counts.pending&&currentUser?.role!=='volunteer'?'pending':first.counts.friends?'friends':first.counts.tours?'tours':'completed';}
+    if (['friends','tours'].includes(chosen)) chosen = 'pending';
+    if(!chosen){const first=await window.loadOutingMissionFeed({feed:'mine',limit:1},'drawer-counts');chosen=first.counts.offered?'offered':first.counts.accepted?'active':first.counts.pending&&currentUser?.role!=='volunteer'?'pending':first.counts.past?'past':first.counts.completed?'completed':first.counts.cancelled?'cancelled':'completed';}
     const scope=String(currentUser?.id)+':'+chosen;if(window.drawerMissionFeedScope!==scope){window.drawerMissionFeedScope=scope;window.drawerMissionFeedLimit=30;}if(more)window.drawerMissionFeedLimit+=30;
     const feed=await window.loadOutingMissionFeed({feed:'mine',status:filterToStatus[chosen]||'accepted',limit:window.drawerMissionFeedLimit},'drawer-missions:'+scope);
     const requests=feed.rows;window.cabinetMissionsSubFilter=chosen;
@@ -1002,20 +1050,13 @@ async function loadDrawerMissions(statusFilter, more = false, quiet = false) {
 
     const isVolunteer = currentUser.role === 'volunteer' || currentUser.is_volunteer;
 
-    // Filter for current user
-    let userRequests = [];
-    if (isVolunteer) {
-      userRequests = (requests || []).filter(r => r.volunteer_id === currentUser.id || r.status === 'pending' || (r.status === 'tours' && r.requester_id === currentUser.id));
-    } else {
-      userRequests = (requests || []).filter(r => r.requester_id === currentUser.id);
-    }
+    // The mine feed authorizes rows before redacting participant IDs.
+    const userRequests = requests || [];
 
     // Separate by status
     const offeredRequests = userRequests.filter(r => r.status === 'offered');
     const activeRequests = userRequests.filter(r => r.status === 'accepted' || r.status === 'confirmed');
-    const pendingRequests = userRequests.filter(r => r.status === 'pending');
-    const friendsRequests = userRequests.filter(r => r.status === 'friends');
-    const toursRequests = userRequests.filter(r => r.status === 'tours');
+    const pendingRequests = userRequests.filter(r => r.status === 'pending' || r.status === 'friends');
     const completedRequests = userRequests.filter(r => r.status === 'completed');
 
     // Update count badges
@@ -1029,6 +1070,8 @@ async function loadDrawerMissions(statusFilter, more = false, quiet = false) {
     if (cntActive) cntActive.textContent = feed.counts.accepted||0;
     if (cntPending) cntPending.textContent = feed.counts.pending||0;
     if (cntCompleted) cntCompleted.textContent = feed.counts.completed||0;
+    const cntPast = document.getElementById('drawer-cnt-past');
+    if (cntPast) cntPast.textContent = feed.counts.past || 0;
     if (totalBadge) totalBadge.textContent = Object.values(feed.counts).reduce((n,c)=>n+c,0);
 
     // Synchronize volunteer cabinet header stats in real-time
@@ -1038,14 +1081,11 @@ async function loadDrawerMissions(statusFilter, more = false, quiet = false) {
       if (hoursEl && typeof currentUser.volunteer_hours !== 'undefined') {
         hoursEl.textContent = currentUser.volunteer_hours;
       }
-      if (missionsEl) {
-        const cCount = Math.max(Number(currentUser.completed_missions || 0), completedRequests.length);
-        missionsEl.textContent = cCount;
-      }
+      if (missionsEl) missionsEl.textContent = feed.counts.completed || 0;
     }
 
     // Determine current active subfilter
-    let currentSub = statusFilter || window.cabinetMissionsSubFilter;
+    let currentSub = chosen;
     if (!currentSub) {
       if (offeredRequests.length > 0) currentSub = 'offered';
       else if (activeRequests.length > 0) currentSub = 'active';
@@ -1055,12 +1095,13 @@ async function loadDrawerMissions(statusFilter, more = false, quiet = false) {
     window.cabinetMissionsSubFilter = currentSub;
 
     // Update tab active state
-    ['offered', 'active', 'pending', 'friends', 'tours', 'completed'].forEach(tab => {
+    ['offered', 'active', 'pending', 'past', 'completed', 'cancelled'].forEach(tab => {
       const tabEl = document.getElementById('drawer-subfilter-' + tab);
       if (tabEl) {
         tabEl.classList.toggle('active', tab === currentSub);
-        if ((tab === 'pending' || tab === 'friends') && isVolunteer) {
-          tabEl.style.display = 'none'; // Volunteer doesn't have pending sent requests tab
+        tabEl.setAttribute('aria-pressed', String(tab === currentSub));
+        if ((tab === 'pending' && isVolunteer) || (tab === 'past' && !feed.counts.past && currentSub !== 'past')) {
+          tabEl.style.display = 'none';
         } else {
           tabEl.style.display = 'inline-flex';
         }
@@ -1070,38 +1111,35 @@ async function loadDrawerMissions(statusFilter, more = false, quiet = false) {
     // Update hint text
     const hintEl = document.getElementById('drawer-subfilter-hint');
     if (hintEl) {
-      if (currentSub === 'tours') {
-        hintEl.textContent = isEn ? 'Your saved sightseeing tours' : 'შენ მიერ შენახული ტურისტული ტურები';
-      } else if (currentSub === 'friends') {
-        hintEl.textContent = isEn ? 'Invitations from friends awaiting your response' : 'მეგობრების მოწვევები, რომლებიც თქვენს პასუხს ელოდება';
-      } else if (currentSub === 'offered') {
-        hintEl.innerHTML = `<span class="material-symbols-rounded" style="font-size: 16px; color: #f59e0b; vertical-align: middle;">lightbulb</span> <span>${isVolunteer 
+      if (currentSub === 'cancelled') {hintEl.textContent=isEn?'Cancelled missions':'გაუქმებული მისიები';} else if (currentSub === 'offered') {
+        hintEl.innerHTML = `<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 16px; color: #f59e0b; vertical-align: middle;">lightbulb</span> <span>${isVolunteer
           ? (isEn ? 'Offers sent to users awaiting confirmation' : 'შეთავაზებები, რომლებიც გაუგზავნეთ შშმ პირს და ელოდებით დასტურს') 
           : (isEn ? 'Volunteer offers awaiting your confirmation' : 'მოხალისეების შემოთავაზებები, რომლებიც ელოდება თქვენს დადასტურებას')}</span>`;
+      } else if (currentSub === 'past') {
+        hintEl.textContent = isEn ? 'Confirmed missions whose scheduled date has passed and are still awaiting completion' : 'დადასტურებული მისიები, რომელთა დაგეგმილი თარიღი გავიდა და ჯერ არ დასრულებულა';
       } else if (currentSub === 'active') {
-        hintEl.innerHTML = `<span class="material-symbols-rounded" style="font-size: 16px; color: #f59e0b; vertical-align: middle;">lightbulb</span> <span>${isEn ? 'Mutually confirmed active missions' : 'მისიები, რომლებიც არის ორმხრივად დადასტურებული'}</span>`;
+        hintEl.innerHTML = `<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 16px; color: #f59e0b; vertical-align: middle;">lightbulb</span> <span>${isEn ? 'Mutually confirmed active missions' : 'მისიები, რომლებიც არის ორმხრივად დადასტურებული'}</span>`;
       } else if (currentSub === 'pending') {
-        hintEl.innerHTML = `<span class="material-symbols-rounded" style="font-size: 16px; color: #f59e0b; vertical-align: middle;">lightbulb</span> <span>${isEn ? 'Requests waiting for an escort volunteer' : 'მისიები, სადაც გაგზავნილია მოთხოვნა და ველოდებით მოხალისეს'}</span>`;
+        hintEl.innerHTML = `<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 16px; color: #f59e0b; vertical-align: middle;">lightbulb</span> <span>${isEn ? 'Requests looking for a companion and invitations waiting for your reply' : 'მოთხოვნები, რომლებსაც მეგზური ჯერ არ ჰყავს, და მოწვევები, რომლებიც შენს პასუხს ელოდება'}</span>`;
       } else if (currentSub === 'completed') {
-        hintEl.innerHTML = `<span class="material-symbols-rounded" style="font-size: 16px; color: #f59e0b; vertical-align: middle;">lightbulb</span> <span>${isEn ? 'Completed assistance missions' : 'მისიები, რომლებიც უკვე წარმატებით დასრულდა'}</span>`;
+        hintEl.innerHTML = `<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 16px; color: #f59e0b; vertical-align: middle;">lightbulb</span> <span>${isEn ? 'Completed assistance missions' : 'მისიები, რომლებიც უკვე წარმატებით დასრულდა'}</span>`;
       }
     }
 
     // Select filtered items
     let filteredList = [];
     if (currentSub === 'offered') filteredList = offeredRequests;
-    else if (currentSub === 'active') filteredList = activeRequests;
+    else if (currentSub === 'active' || currentSub === 'past') filteredList = activeRequests;
     else if (currentSub === 'pending') filteredList = pendingRequests;
-    else if (currentSub === 'friends') filteredList = friendsRequests;
-    else if (currentSub === 'tours') filteredList = toursRequests;
     else if (currentSub === 'completed') filteredList = completedRequests;
+    else if (currentSub === 'cancelled') filteredList = userRequests.filter(r=>r.status==='cancelled');
 
     filteredList.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
 
     if (filteredList.length === 0) {
       container.innerHTML = `
         <div class="drawer-missions-empty">
-          <div style="margin-bottom: 6px;"><span class="material-symbols-rounded" style="font-size: 36px; color: #94a3b8;">folder_open</span></div>
+          <div style="margin-bottom: 6px;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 36px; color: #a2a2a2;">folder_open</span></div>
           <div style="font-weight: 600; font-size: 0.88rem; color: var(--heading); margin-bottom: 4px;">
             ${isEn ? 'No missions in this section' : 'ამ სტატუსით მისიები არ არის'}
           </div>
@@ -1117,13 +1155,13 @@ async function loadDrawerMissions(statusFilter, more = false, quiet = false) {
     container.innerHTML = filteredList.map(req => {
       const isReqOffered = !req.outing_readonly && (req.status === 'offered');
       const isReqActive = !req.outing_readonly && (req.status === 'accepted' || req.status === 'confirmed');
-      const datePart = String(req.date_time || '').match(/^\d{4}-\d{2}-\d{2}/)?.[0];
-      const scheduledEnd = datePart && req.end_time ? Date.parse(`${datePart}T${req.end_time}:00+04:00`) : NaN;
-      if (isReqActive && Number.isFinite(scheduledEnd) && scheduledEnd > Date.now()) nextCompletionAt = Math.min(nextCompletionAt, scheduledEnd);
-      const completionReady = Number.isFinite(scheduledEnd) && Date.now() >= scheduledEnd;
-      const alreadyConfirmed = isVolunteer ? req.volunteer_confirmed_complete : req.requester_confirmed_complete;
+      const canFinish = isReqActive && String(req.requester_id) === String(currentUser.id);
+      const scheduledEnd = isReqActive ? (window.imvMissionScheduledEnd?.(req) ?? NaN) : NaN;
+      if (Number.isFinite(scheduledEnd) && scheduledEnd > Date.now()) nextCompletionAt = Math.min(nextCompletionAt, scheduledEnd);
+      const awaitingCompletion = Number.isFinite(scheduledEnd) && Date.now() >= scheduledEnd;
+      const completionReady = canFinish && awaitingCompletion;
       const isReqPending = !req.outing_readonly && (req.status === 'pending');
-      const isReqCompleted = !req.outing_readonly && (req.status === 'completed');
+      const isReqCompleted = !req.outing_readonly && req.status === 'completed' && req.completion_reason !== 'no_volunteer';
 
       let assistanceTitle = req.assistance_type || (isEn ? 'Companion' : 'თანხლება');
       if (req.assistance_type === 'wheelchair') assistanceTitle = isEn ? 'Wheelchair Escort' : 'ეტლით თანხლება';
@@ -1150,16 +1188,16 @@ async function loadDrawerMissions(statusFilter, more = false, quiet = false) {
           <div class="drawer-mission-top">
             <div class="drawer-mission-title-group">
               <div class="drawer-mission-place-row" onclick="focusMissionOnMap('${req.id}', '${req.place_id || ''}');" style="cursor: pointer;" title="${isEn ? 'View on map' : 'რუკაზე ნახვა'}">
-                <h4 class="drawer-mission-title">${destinationName}</h4>
+                <h4 class="drawer-mission-title">${cabinetEscape(destinationName)}</h4>
               </div>
             </div>
             <span class="drawer-mission-status ${currentSub}">
               ${currentSub === 'offered' ? (isEn ? 'Offered' : 'შეთავაზება') : ''}
               ${currentSub === 'active' ? (isEn ? 'Active' : 'დადასტურებული') : ''}
+              ${currentSub === 'past' ? (isEn ? 'Past' : 'გასული') : ''}
               ${currentSub === 'pending' ? (isEn ? 'Pending' : 'მოლოდინში') : ''}
-              ${currentSub === 'friends' ? (isEn ? 'Friends' : 'მეგობრები') : ''}
-              ${currentSub === 'tours' ? (isEn ? 'Tour' : 'ტური') : ''}
               ${currentSub === 'completed' ? (isEn ? 'Completed' : 'შესრულებული') : ''}
+              ${currentSub === 'cancelled' ? (isEn ? 'Cancelled' : 'გაუქმებული') : ''}
             </span>
           </div>
 
@@ -1222,31 +1260,31 @@ async function loadDrawerMissions(statusFilter, more = false, quiet = false) {
                   <img src="${req.volunteer_avatar || '/hub_logo.png'}" class="drawer-mission-user-avatar" onerror="this.src='/hub_logo.png';" alt="" />
                   <div>
                     <div class="drawer-counterpart-name">${req.volunteer_name || (isEn ? 'Volunteer' : 'მოხალისე')}</div>
-                    <div class="drawer-counterpart-sub"><span class="material-symbols-rounded" style="font-size: 15px; color: #16a34a; vertical-align: middle;">verified</span> ${isEn ? 'Verified Volunteer' : 'ვერიფიცირებული მოხალისე'}</div>
+                    <div class="drawer-counterpart-sub"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #16a34a; vertical-align: middle;">verified</span> ${isEn ? 'Verified Volunteer' : 'ვერიფიცირებული მოხალისე'}</div>
                   </div>
                 </div>
                 <div class="drawer-mission-actions-row">
                   <button type="button" class="drawer-action-btn accept" onclick="confirmOffer('${req.id}')">
-                    <span class="material-symbols-rounded" style="font-size: 15px; vertical-align: middle; margin-right: 2px;">check</span> ${isEn ? 'Accept Offer' : 'დათანხმება'}
+                    <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; vertical-align: middle; margin-right: 2px;">check</span> ${isEn ? 'Accept Offer' : 'დათანხმება'}
                   </button>
                   <button type="button" class="drawer-action-btn decline" onclick="declineOffer('${req.id}')">
-                    <span class="material-symbols-rounded" style="font-size: 15px; vertical-align: middle; margin-right: 2px;">close</span> ${isEn ? 'Decline' : 'უარყოფა'}
+                    <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; vertical-align: middle; margin-right: 2px;">close</span> ${isEn ? 'Decline' : 'უარყოფა'}
                   </button>
                   <button type="button" class="drawer-action-btn chat" onclick="openChatModal('${req.id}')">
-                    <span class="material-symbols-rounded" style="font-size: 16px; vertical-align: middle; margin-right: 3px;">chat</span> ${isEn ? 'Chat' : 'ჩატი'}
+                    <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 16px; vertical-align: middle; margin-right: 3px;">chat</span> ${isEn ? 'Chat' : 'ჩატი'}
                   </button>
                 </div>
               ` : `
                 <div class="drawer-mission-counterpart">
                   <img src="${req.user_avatar || '/hub_logo.png'}" class="drawer-mission-user-avatar" onerror="this.src='/hub_logo.png';" alt="" />
                   <div>
-                    <div class="drawer-counterpart-name">${req.user_name || (isEn ? 'Member' : 'მომხმარებელი')}</div>
-                    <div class="drawer-counterpart-sub"><span class="material-symbols-rounded" style="font-size: 15px; color: #eab308; vertical-align: middle;">schedule</span> ${isEn ? 'Awaiting Member Confirmation' : 'ველოდებით ბენეფიციარის დასტურს'}</div>
+                    <div class="drawer-counterpart-name">${req.user_name || (isEn ? 'Requester' : 'განმცხადებელი')}</div>
+                    <div class="drawer-counterpart-sub"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #eab308; vertical-align: middle;">schedule</span> ${isEn ? 'Awaiting requester confirmation' : 'განმცხადებლის დადასტურებას ელოდება'}</div>
                   </div>
                 </div>
                 <div class="drawer-mission-actions-row">
                   <button type="button" class="drawer-action-btn chat full-width" onclick="openChatModal('${req.id}')">
-                    <span class="material-symbols-rounded" style="font-size: 16px; vertical-align: middle; margin-right: 3px;">chat</span> ${isEn ? 'Chat' : 'ჩატის გახსნა'}
+                    <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 16px; vertical-align: middle; margin-right: 3px;">chat</span> ${isEn ? 'Chat' : 'ჩატის გახსნა'}
                   </button>
                 </div>
               `}
@@ -1255,33 +1293,33 @@ async function loadDrawerMissions(statusFilter, more = false, quiet = false) {
 
           ${isReqActive ? `
             <div class="drawer-mission-active-box">
+              ${awaitingCompletion ? `<p class="drawer-mission-pending-text">${isEn ? 'Awaiting completion' : 'დასრულებას ელოდება'}</p>` : ''}
               <div class="drawer-mission-counterpart">
                 <img src="${(isVolunteer ? req.user_avatar : req.volunteer_avatar) || '/hub_logo.png'}" class="drawer-mission-user-avatar" onerror="this.src='/hub_logo.png';" alt="" />
                 <div>
                   <div class="drawer-counterpart-name">${(isVolunteer ? req.user_name : req.volunteer_name) || (isEn ? 'Companion' : 'მეგზური')}</div>
-                  <div class="drawer-counterpart-sub"><span class="material-symbols-rounded" style="font-size: 15px; vertical-align: middle;">call</span> ${(isVolunteer ? req.user_phone : req.volunteer_phone) || (isEn ? 'Phone shared' : 'ნომერი გაზიარებულია')}</div>
+                  <div class="drawer-counterpart-sub"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; vertical-align: middle;">call</span> ${(isVolunteer ? req.user_phone : req.volunteer_phone) || (isEn ? 'Phone shared' : 'ნომერი გაზიარებულია')}</div>
                 </div>
               </div>
               <div class="drawer-mission-actions-row">
                 <button type="button" class="drawer-action-btn chat" onclick="openChatModal('${req.id}')">
-                  <span class="material-symbols-rounded" style="font-size: 16px; vertical-align: middle; margin-right: 3px;">chat</span> ${isEn ? 'Open Chat' : 'ჩატი'}
+                  <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 16px; vertical-align: middle; margin-right: 3px;">chat</span> ${isEn ? 'Open Chat' : 'ჩატი'}
                 </button>
-                ${completionReady && !alreadyConfirmed ? `<button type="button" class="drawer-action-btn complete" onclick="confirmCompleteRequest('${req.id}')">
-                  <span class="material-symbols-rounded" style="font-size: 15px; vertical-align: middle; margin-right: 2px;">check_circle</span> ${isEn ? 'Complete' : 'დასრულება'}
+                ${completionReady ? `<button type="button" class="drawer-action-btn complete" onclick="confirmCompleteRequest('${req.id}')">
+                  <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; vertical-align: middle; margin-right: 2px;">check_circle</span> ${isEn ? 'Complete' : 'დასრულება'}
                 </button>` : ''}
               </div>
-              ${completionReady && alreadyConfirmed ? `<div style="margin-top:8px;color:#16a34a;font-size:12px;">${isEn ? 'You confirmed completion. Waiting for the other participant.' : 'დასრულება დაადასტურეთ. ველოდებით მეორე მხარეს.'}</div>` : ''}
             </div>
           ` : ''}
 
           ${isReqPending ? `
             <div class="drawer-mission-pending-box">
               <div class="drawer-mission-pending-text">
-                <span class="material-symbols-rounded" style="font-size: 15px; color: #f59e0b; vertical-align: middle;">schedule</span> ${req.outing_plan?.guide?.waiting_for_members ? (isEn ? 'Awaiting friends’ responses' : 'მეგობრების პასუხის მოლოდინში') : (isEn ? 'Searching for a nearby volunteer...' : 'მოხალისის ძიება მიმდინარეობს...')}
+                <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #f59e0b; vertical-align: middle;">schedule</span> ${req.outing_plan?.guide?.waiting_for_members ? (isEn ? 'Awaiting friends’ responses' : 'მეგობრების პასუხის მოლოდინში') : (isEn ? 'Searching for a nearby volunteer...' : 'მოხალისის ძიება მიმდინარეობს...')}
               </div>
               <div class="drawer-mission-actions-row">
                 <button type="button" class="drawer-action-btn decline full-width" onclick="deleteRequest('${req.id}')">
-                  <span class="material-symbols-rounded" style="font-size: 15px; vertical-align: middle; margin-right: 2px;">cancel</span> ${isEn ? 'Cancel Request' : 'მოთხოვნის გაუქმება'}
+                  <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; vertical-align: middle; margin-right: 2px;">cancel</span> ${isEn ? 'Cancel Request' : 'მოთხოვნის გაუქმება'}
                 </button>
               </div>
             </div>
@@ -1292,7 +1330,7 @@ async function loadDrawerMissions(statusFilter, more = false, quiet = false) {
             <div class="drawer-mission-completed-box">
               ${(!isVolunteer && (!req.rating || req.rating === 0) && typeof openVolunteerReviewModal === 'function') ? `
                 <button type="button" class="drawer-action-btn review full-width" onclick="openVolunteerReviewModal('${req.id}', '${req.volunteer_id}')">
-                  <span class="material-symbols-rounded" style="font-size: 15px; color: #f59e0b; vertical-align: middle;">star</span> ${isEn ? 'Rate Volunteer' : 'შეაფასეთ მოხალისე'}
+                  <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #f59e0b; vertical-align: middle;">star</span> ${isEn ? 'Rate Volunteer' : 'შეაფასეთ მოხალისე'}
                 </button>
               ` : ''}
             </div>
@@ -1355,6 +1393,7 @@ async function handleDrawerLogin(e) {
         toggleVolunteerMode(currentUser.role === 'volunteer' || !!currentUser.is_volunteer);
       }
 
+      if(window.returnToPlaceAfterAuth?.())return;
       if (window.innerWidth <= 768) {
         if (typeof closeAuthModal === 'function') closeAuthModal();
         if (typeof openCabinetModal === 'function') openCabinetModal();
@@ -1421,7 +1460,8 @@ async function handleDrawerRegister(e) {
         password: pass,
         phone: phone || '599000000',
         age: 25,
-        role: role
+        role: role,
+        verification_program_interest: !!document.getElementById('drawer-reg-verification')?.checked
       })
     });
     const data = await res.json();
@@ -1435,6 +1475,7 @@ async function handleDrawerRegister(e) {
       if (currentUser.role === 'volunteer') {
         if (typeof toggleVolunteerMode === 'function') toggleVolunteerMode(true);
       }
+      if(window.returnToPlaceAfterAuth?.())return;
       if (window.innerWidth <= 768) {
         if (typeof closeAuthModal === 'function') closeAuthModal();
         if (typeof openCabinetModal === 'function') openCabinetModal();
@@ -1512,7 +1553,7 @@ function renderDrawerCompanionReview() {
         [en ? 'Destination' : 'საბოლოო წერტილი', place, 'location_on']
       ];
       return '<div class="drawer-review-row drawer-review-route"><small>' + drawerEsc(row[0]) + '</small>' + stops.map(stop =>
-        '<div class="drawer-review-stop">' + (stop[2] === 'radio_button_checked' ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="color:var(--primary,#0284c7);margin-top:3px;display:block"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg>' : '<span class="material-symbols-rounded" aria-hidden="true">' + stop[2] + '</span>') + '<div><small>' + drawerEsc(stop[0]) + '</small><strong>' + drawerEsc(stop[1]) + '</strong></div></div>'
+        '<div class="drawer-review-stop">' + (stop[2] === 'radio_button_checked' ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="color:var(--primary,#da500b);margin-top:3px;display:block"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg>' : '<span class="material-symbols-rounded" aria-hidden="true">' + stop[2] + '</span>') + '<div><small>' + drawerEsc(stop[0]) + '</small><strong>' + drawerEsc(stop[1]) + '</strong></div></div>'
       ).join('') + '</div>';
     }
     if (index === 3) {

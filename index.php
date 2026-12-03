@@ -1,40 +1,53 @@
 <?php
+$request_uri = $_SERVER['REQUEST_URI'] ?? '/';
+require_once __DIR__ . '/app/Support/PlacePermalinks.php';
+$requestPath = rawurldecode((string)(parse_url($request_uri, PHP_URL_PATH) ?: '/'));
+if (preg_match('#^/(?:en/)?verify/?$#iD', $requestPath)) {
+    header('Location: https://verify.inclusivemap.app/', true, 302);
+    exit;
+}
+// Some hosting fallbacks still hand unmatched requests to the map entry point.
+if (!preg_match('#^/(?:index\.php|(?:en/)?(?:tourism|places/[^/]+(?:/[^/]+)?|projects(?:/(?:[^/]+-)?[a-f0-9]{24})?|[uv]/[^/]+)|[uv][a-z0-9]{5,}|en)?/?$#iD', $requestPath)) {
+    require __DIR__ . '/404.php';
+    return;
+}
+if(($_GET['view']??'')==='statistics'){
+  $filters=array_filter($_GET,static function($value,$key){return is_string($key)&&strpos($key,'stats_')===0&&is_scalar($value);},ARRAY_FILTER_USE_BOTH);
+  $target=(($_GET['lang']??'')==='en')?'/en/statistics':'/statistics';
+  header('Location: '.$target.($filters?'?'.http_build_query($filters):''),true,302);exit;
+}
 require_once __DIR__ . '/session_helper.php';
+if (($_GET['verify_login'] ?? '') === '1') { header('Referrer-Policy: no-referrer'); }
 require_once __DIR__ . '/app/Support/SiteSettings.php';
 $siteSettings = MapsSiteSettings::all();
-$facebookConfigPath = dirname(__DIR__) . '/.inclusive_map_facebook.php';
-$facebookConfig = is_file($facebookConfigPath) ? require $facebookConfigPath : [];
-$facebookLoginEnabled = is_array($facebookConfig) && !empty($facebookConfig['enabled']);
-unset($facebookConfig);
 $is_logged_in = !empty($_SESSION['user_id']);
 header('X-Frame-Options: SAMEORIGIN');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 header('Strict-Transport-Security: max-age=31536000; includeSubDomains; preload');
 header('Permissions-Policy: geolocation=(self), camera=(self), microphone=(self)');
-header("Content-Security-Policy: default-src 'self' https: data: blob: 'unsafe-inline' 'unsafe-eval'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https:; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' 'unsafe-inline' https:; img-src 'self' https: data: blob:; font-src 'self' https: data:; connect-src 'self' https: wss: blob: data:; frame-src 'self' https://accounts.google.com https://challenges.cloudflare.com;");
+header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://api.mapbox.com https://accounts.google.com https://challenges.cloudflare.com https://cdn.jsdelivr.net https://www.googletagmanager.com https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' 'unsafe-inline' https:; img-src 'self' https: data: blob:; font-src 'self' https: data:; connect-src 'self' https: wss: blob:; frame-src 'self' https://accounts.google.com https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests;");
 header("Cache-Control: no-cache, no-store, must-revalidate");
 header("X-LiteSpeed-Cache-Control: no-cache");
 header("Pragma: no-cache");
 header("Expires: 0");
 
-$request_uri = $_SERVER['REQUEST_URI'] ?? '';
 $cookie_lang = $_COOKIE['lang'] ?? '';
 $is_en = (
     strpos($request_uri, '/en') === 0 || 
     preg_match('#^/en(/|\?|$)#i', $request_uri) || 
     (isset($_GET['lang']) && strtolower($_GET['lang']) === 'en') ||
-    (strtolower($cookie_lang) === 'en') ||
+    ($requestPath !== '/' && strtolower($cookie_lang) === 'en') ||
     (isset($_SERVER['REDIRECT_QUERY_STRING']) && strpos($_SERVER['REDIRECT_QUERY_STRING'], 'lang=en') !== false)
 );
 $html_lang = $is_en ? 'en' : 'ka';
 $seoLang = $is_en ? 'en' : 'ge';
 $seo = $siteSettings['seo'][$seoLang] ?? [];
-$requestPath = rawurldecode((string)(parse_url($request_uri, PHP_URL_PATH) ?: '/'));
 $isProjectsRoute = (bool)preg_match('#^/(?:en/)?projects(?:/|$)#u', $requestPath);
+$placeRoute = preg_match('#^/(en/)?places/([^/]+)(?:/([^/]+))?/?$#uD', $requestPath, $placeRouteParts) === 1;
 $isTourismRoute = (bool)preg_match('#^/(?:en/)?tourism/?$#u', $requestPath);
 if ($isProjectsRoute && !MapsSiteSettings::get('features.projects', true)) { http_response_code(404); exit('Not Found'); }
-if ($isProjectsRoute) {
+if ($isProjectsRoute || $placeRoute) {
     $is_en = strpos($requestPath, '/en/') === 0;
     $html_lang = $is_en ? 'en' : 'ka';
     $seoLang = $is_en ? 'en' : 'ge';
@@ -75,43 +88,94 @@ if ($isTourismRoute) {
 }
 $pageOgImage = $project && strpos((string)$project['photo_path'], '/') === 0 ? 'https://inclusivemap.app' . $project['photo_path'] : 'https://inclusivemap.app/android-chrome-512x512.png?v=20261014';
 $seoPlace = null;
-$placeId = (string)($_GET['place'] ?? '');
-if (!$isProjectsRoute && !$project && preg_match('/^[1-9][0-9]{0,9}$/', $placeId)) {
-    try {
-        require_once __DIR__ . '/app/Database/Connection.php';
-        $placeQuery = MapsDatabaseConnection::get()->prepare('SELECT payload FROM places WHERE id = ? AND active = 1');
-        $placeQuery->execute([$placeId]);
-        $placePayload = $placeQuery->fetchColumn();
-        $seoPlace = $placePayload ? json_decode($placePayload, true) : null;
-    } catch (Throwable $error) {
-        error_log('Place permalink lookup failed: ' . $error->getMessage());
-    }
-    if (is_array($seoPlace)) {
-        $placeTitle = (string)($seoPlace[$is_en ? 'titleEN' : 'titleGE'] ?? $seoPlace['titleGE'] ?? '');
-        $placeAddress = (string)($seoPlace[$is_en ? 'addressEN' : 'addressGE'] ?? $seoPlace['addressGE'] ?? '');
-        $canonicalPath = ($is_en ? '/en' : '/') . '?place=' . rawurlencode($placeId);
-        $pageTitle = $placeTitle . ' | Inclusive Map';
-        $pageDescription = mb_substr(trim($placeTitle . '. ' . $placeAddress . '. ' . ($is_en ? 'View available accessibility information, photos and companion options.' : 'ნახეთ ხელმისაწვდომობის არსებული მონაცემები, ფოტოები და მეგზურის მოთხოვნის შესაძლებლობა.')), 0, 160, 'UTF-8');
-        $placeImage = (string)($seoPlace['venuePhotoUrl'] ?? '');
-        if (strpos($placeImage, '/') === 0 && strpos($placeImage, '//') !== 0) {
-            $pageOgImage = 'https://inclusivemap.app' . $placeImage;
-        } elseif (preg_match('#^https://#i', $placeImage)) {
-            $pageOgImage = $placeImage;
-        }
+$seoBrand = null;
+$brandPlaces = [];
+$placeAlternates = [];
+$placeId = is_string($_GET['place'] ?? null) ? $_GET['place'] : '';
+$legacyPlaceRoute = in_array(rtrim($requestPath, '/'), ['', '/en', '/index.php'], true);
+if ($placeRoute) {
+    $lastPart = ($placeRouteParts[3] ?? '') !== '' ? $placeRouteParts[3] : $placeRouteParts[2];
+    if (preg_match('/-[1-9][0-9]{0,9}$/D', $lastPart, $idMatch)) {
+        $placeId = substr($idMatch[0], 1);
     } else {
-        http_response_code(404);
+        $placeId = '';
+        if (empty($placeRouteParts[3])) $seoBrand = MapsPlacePermalinks::findBrand($placeRouteParts[2]);
     }
 }
+try {
+    if ($placeId !== '' && !$isProjectsRoute && !$project) {
+        if (preg_match('/^[1-9][0-9]{0,9}$/D', $placeId)) {
+            $query = MapsDatabaseConnection::get()->prepare('SELECT payload FROM places WHERE id = ? AND active = 1');
+            $query->execute([$placeId]);
+            $payload = $query->fetchColumn();
+            $seoPlace = $payload ? json_decode((string)$payload, true) : null;
+        }
+        if (!is_array($seoPlace)) http_response_code(404);
+    } elseif ($seoBrand) {
+        $query = MapsDatabaseConnection::get()->prepare("SELECT payload FROM places WHERE active = 1 AND JSON_UNQUOTE(JSON_EXTRACT(payload, '$.titleEN')) = ? ORDER BY id");
+        $query->execute([$seoBrand['title']]);
+        while ($payload = $query->fetchColumn()) {
+            $row = json_decode((string)$payload, true);
+            if (is_array($row) && MapsPlacePermalinks::indexable($row) && ($row['titleEN'] ?? '') === $seoBrand['title']) $brandPlaces[] = $row;
+        }
+        if (!$brandPlaces) $seoBrand = null;
+    }
+} catch (Throwable $error) {
+    error_log('Place permalink lookup failed');
+    http_response_code(503);
+    exit('Places are temporarily unavailable.');
+}
+if ($placeRoute && (!$seoBrand && (!$seoPlace || !MapsPlacePermalinks::indexable($seoPlace)))) {
+    require __DIR__ . '/404.php';
+    return;
+}
+if ($seoPlace) {
+    $placeTitle = MapsPlacePermalinks::label($seoPlace, 'title', $is_en);
+    $placeAddress = MapsPlacePermalinks::label($seoPlace, 'address', $is_en);
+    $pageTitle = $placeTitle . ' | Inclusive Map';
+    $pageDescription = mb_substr(trim($placeTitle . '. ' . $placeAddress . '. ' . ($is_en ? 'View available accessibility information, photos and companion options.' : 'ნახეთ ხელმისაწვდომობის არსებული მონაცემები, ფოტოები და მეგზურის მოთხოვნის შესაძლებლობა.')), 0, 160, 'UTF-8');
+    if (MapsPlacePermalinks::indexable($seoPlace) && ($legacyPlaceRoute || $placeRoute)) {
+        $placeAlternates = ['ka'=>MapsPlacePermalinks::path($seoPlace, false),'en'=>MapsPlacePermalinks::path($seoPlace, true)];
+        $canonicalPath = $placeAlternates[$is_en ? 'en' : 'ka'];
+    } else {
+        $canonicalPath = ($is_en ? '/en' : '/') . '?place=' . rawurlencode($placeId);
+    }
+    $placeImage = (string)($seoPlace['venuePhotoUrl'] ?? '');
+    if (strpos($placeImage, '/') === 0 && strpos($placeImage, '//') !== 0) {
+        $pageOgImage = 'https://inclusivemap.app' . $placeImage;
+    } elseif (preg_match('#^https://#i', $placeImage)) {
+        $pageOgImage = $placeImage;
+    }
+} elseif ($seoBrand) {
+    $brandTitle = $seoBrand[$is_en ? 'en' : 'ge'];
+    $pageTitle = $brandTitle . ' | Inclusive Map';
+    $pageDescription = $is_en ? 'Find ' . $brandTitle . ' branches and their recorded accessibility features.' : $brandTitle . ' — ფილიალები და მათი ხელმისაწვდომობის მონაცემები.';
+    $placeAlternates = ['ka'=>MapsPlacePermalinks::brandPath($seoBrand, false),'en'=>MapsPlacePermalinks::brandPath($seoBrand, true)];
+    $canonicalPath = $placeAlternates[$is_en ? 'en' : 'ka'];
+}
+if ($placeAlternates && ($legacyPlaceRoute || $placeRoute) && $requestPath !== rawurldecode($canonicalPath)
+    && in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET','HEAD'], true)) {
+    $params = array_filter($_GET, 'is_scalar');
+    unset($params['place'], $params['lang']);
+    header('Location: https://inclusivemap.app' . $canonicalPath . ($params ? '?' . http_build_query($params) : ''), true, 301);
+    exit;
+}
 $features = $siteSettings['features'] ?? [];
-$clientSiteSettings = $siteSettings;
-unset($clientSiteSettings['legal'], $clientSiteSettings['translations'], $clientSiteSettings['managed_pages'], $clientSiteSettings['managed_page_meta']);
+$initialPlaceDetails = $seoPlace && ($placeRoute || $legacyPlaceRoute) && ($features['places'] ?? true);
+$clientSiteSettings = MapsSiteSettings::publicView($siteSettings, false);
 require_once __DIR__.'/app/Support/ManagedContent.php';
 ?>
 <!DOCTYPE html>
 <html lang="<?php echo $html_lang; ?>">
 <head>
+  <link rel="stylesheet" href="/assets/css/mobile-input-safety.css?v=<?= filemtime(__DIR__.'/assets/css/mobile-input-safety.css') ?>">
   <meta name="facebook-domain-verification" content="khotcow5ft9hmh19tvqzyfljjam316" />
   <script>window.siteConfig = <?= json_encode($clientSiteSettings, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
+  <script>
+    window.imvPlaceBrands = <?= json_encode(MapsPlacePermalinks::BRANDS, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    window.imvPlaceRoute = <?= json_encode($placeRoute ? ['id'=>$seoPlace ? $placeId : null,'brand'=>$seoBrand['id'] ?? null,'alternates'=>$placeAlternates] : null, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    <?php if ($initialPlaceDetails): ?>document.documentElement.classList.add('place-details-initializing');<?php endif; ?>
+  </script>
   <script>document.documentElement.classList.toggle('projects-disabled',window.siteConfig?.features?.projects===false);</script>
   <style id="admin-feature-flags">
   <?= MapsManagedContent::css($siteSettings) ?>
@@ -142,58 +206,43 @@ require_once __DIR__.'/app/Support/ManagedContent.php';
   <!-- Analytics is loaded only after an explicit choice. -->
   <script>
     (function () {
-      var key = 'inclusivehub_analytics_consent_v1';
-      var choice = null;
-      var savedCookie = document.cookie.split('; ').find(function (item) { return item.indexOf(key + '=') === 0; });
-      if (savedCookie) choice = savedCookie.slice(key.length + 1);
-      if (choice !== 'accepted' && choice !== 'rejected') choice = null;
-      if (!choice) {
-        try { choice = localStorage.getItem(key); } catch (e) {}
-      }
-      if (choice !== 'accepted' && choice !== 'rejected') choice = null;
-      window.analyticsConsentChoice = choice;
-      window.setAnalyticsConsent = function (value) {
-        if (value !== 'accepted' && value !== 'rejected') return;
-        window.analyticsConsentChoice = value;
-        try { localStorage.setItem(key, value); } catch (e) {}
-        document.cookie = key + '=' + value + '; path=/; max-age=31536000; SameSite=Lax; Secure';
-        if (value === 'accepted' && !window.analyticsLoaded) {
-          window.analyticsLoaded = true;
-          window.dataLayer = window.dataLayer || [];
-          window.gtag = function () { window.dataLayer.push(arguments); };
-          window.gtag('js', new Date());
-          window.gtag('config', 'G-7YWN8GT5SQ');
-          var tag = document.createElement('script');
-          tag.async = true;
-          tag.src = 'https://www.googletagmanager.com/gtag/js?id=G-7YWN8GT5SQ';
-          document.head.appendChild(tag);
-        }
+      try { localStorage.removeItem('inclusivehub_ai_chat_v1'); } catch {}
+      var aiProviderApproved = false;
+      window.imvConfirmAIProvider = function () {
+        if (aiProviderApproved) return true;
+        aiProviderApproved = window.confirm(document.documentElement.lang === 'en'
+          ? 'Google Gemini will process your question or selected image. Leave out personal and medical information. Continue?'
+          : 'თქვენს კითხვას ან შერჩეულ ფოტოს Google Gemini დაამუშავებს. მოერიდეთ პირადი და სამედიცინო ინფორმაციის გაზიარებას. გავაგრძელოთ?');
+        return aiProviderApproved;
       };
-      if (choice === 'accepted') window.setAnalyticsConsent('accepted');
+      function resetAiProviderApproval() { aiProviderApproved = false; }
+      window.addEventListener('imv:account-logout', resetAiProviderApproval);
+      window.addEventListener('imv:ai-account-changed', resetAiProviderApproval);
     })();
   </script>
   <meta charset="UTF-8">
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <title><?= htmlspecialchars((string)$pageTitle, ENT_QUOTES) ?></title>
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261014">
-  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=20261014">
-  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png?v=20261014">
-  <link rel="manifest" href="site.webmanifest?v=20261014">
-  <link rel="shortcut icon" href="favicon.ico?v=20261014">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261112">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=20261112">
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png?v=20261112">
+  <link rel="manifest" href="site.webmanifest?v=20261112">
+  <link rel="shortcut icon" href="favicon.ico?v=20261112">
   
   <!-- SEO Meta Tags -->
   <link rel="canonical" href="https://inclusivemap.app<?= htmlspecialchars($canonicalPath, ENT_QUOTES) ?>">
 <meta name="description" content="<?= htmlspecialchars((string)$pageDescription, ENT_QUOTES) ?>">
   <meta name="keywords" content="<?= htmlspecialchars((string)($seo['keywords'] ?? ''), ENT_QUOTES) ?>">
-  <meta property="og:title" content="<?= htmlspecialchars((string)($seoPlace || $project || $isProjectsRoute ? $pageTitle : ($seo['og_title'] ?? '')), ENT_QUOTES) ?>">
-  <meta property="og:description" content="<?= htmlspecialchars((string)($seoPlace || $project || $isProjectsRoute ? $pageDescription : ($seo['og_description'] ?? '')), ENT_QUOTES) ?>">
+  <meta property="og:title" content="<?= htmlspecialchars((string)($seoPlace || $seoBrand || $project || $isProjectsRoute ? $pageTitle : ($seo['og_title'] ?? '')), ENT_QUOTES) ?>">
+  <meta property="og:description" content="<?= htmlspecialchars((string)($seoPlace || $seoBrand || $project || $isProjectsRoute ? $pageDescription : ($seo['og_description'] ?? '')), ENT_QUOTES) ?>">
   <?php if ($project): ?><meta property="og:type" content="article"><?php endif; ?>
   <meta property="og:image" content="<?= htmlspecialchars($pageOgImage, ENT_QUOTES) ?>">
   <meta property="og:url" content="https://inclusivemap.app<?= htmlspecialchars($canonicalPath, ENT_QUOTES) ?>">
+  <?php foreach ($placeAlternates as $locale => $path): ?>
+  <link rel="alternate" hreflang="<?= $locale ?>" href="https://inclusivemap.app<?= htmlspecialchars($path, ENT_QUOTES) ?>">
+  <?php endforeach; ?>
   <?php if ($seoPlace): ?>
-  <link rel="alternate" hreflang="ka" href="https://inclusivemap.app/?place=<?= htmlspecialchars($placeId, ENT_QUOTES) ?>">
-  <link rel="alternate" hreflang="en" href="https://inclusivemap.app/en?place=<?= htmlspecialchars($placeId, ENT_QUOTES) ?>">
   <script type="application/ld+json"><?= json_encode(['@context' => 'https://schema.org', '@type' => 'Place', 'name' => $placeTitle, 'address' => $placeAddress, 'url' => 'https://inclusivemap.app' . $canonicalPath, 'image' => $pageOgImage, 'geo' => ['@type' => 'GeoCoordinates', 'latitude' => (float)($seoPlace['lat'] ?? 0), 'longitude' => (float)($seoPlace['lng'] ?? 0)]], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
   <?php endif; ?>
   <?php if ($project): ?>
@@ -201,7 +250,12 @@ require_once __DIR__.'/app/Support/ManagedContent.php';
   <?php endif; ?>
   
   
+  <!-- Fetch the map library while the application scripts initialize. -->
+  <link rel="preload" href="https://api.mapbox.com/mapbox-gl-js/v3.4.0/mapbox-gl.js" as="script">
+  <link rel="preload" href="https://api.mapbox.com/mapbox-gl-js/v3.4.0/mapbox-gl.css" as="style">
   <!-- Self-hosted fonts: preload the initial text and icon subsets. -->
+  <link rel="preload" href="/assets/fonts/sociability-sans-georgian.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/sociability-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/google-sans-f3eca7780bbf0327.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/google-sans-76522cb09c91d6f8.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/symbols-7c74e364308067f6.woff2" as="font" type="font/woff2" crossorigin>
@@ -215,11 +269,14 @@ require_once __DIR__.'/app/Support/ManagedContent.php';
   <link rel="stylesheet" href="assets/css/drawer-header-shared.css?v=<?= filemtime(__DIR__ . '/assets/css/drawer-header-shared.css') ?>">
   <link rel="stylesheet" href="assets/css/profile-cover-photos.css?v=<?= filemtime(__DIR__ . '/assets/css/profile-cover-photos.css') ?>">
   <link rel="stylesheet" href="assets/css/features-accessibility.css?v=<?= filemtime(__DIR__ . '/assets/css/features-accessibility.css') ?>">
+  <link rel="stylesheet" href="/assets/css/loading-skeletons.css?v=<?= filemtime(__DIR__ . '/assets/css/loading-skeletons.css') ?>">
   <link rel="stylesheet" href="assets/css/place-details.css?v=<?= filemtime(__DIR__ . '/assets/css/place-details.css') ?>">
   <link rel="stylesheet" href="assets/css/place-brands.css?v=<?= filemtime(__DIR__ . '/assets/css/place-brands.css') ?>">
   <link rel="stylesheet" href="assets/css/projects-map.css?v=<?= filemtime(__DIR__ . '/assets/css/projects-map.css') ?>" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="assets/css/tourism-integrated.css?v=<?= filemtime(__DIR__ . '/assets/css/tourism-integrated.css') ?>">
-  <link rel="stylesheet" href="assets/css/city-statistics.css?v=<?= filemtime(__DIR__ . '/assets/css/city-statistics.css') ?>">
+  <?php if ($isTourismRoute): ?>
+    <link rel="preload" as="script" href="/assets/js/tourism.js?v=<?= filemtime(__DIR__ . '/assets/js/tourism.js') ?>">
+  <?php endif; ?>
   <?php if (require __DIR__ . '/projects-design.php'): ?><link id="imv-project-studio-style" rel="stylesheet" href="assets/css/projects-studio.css?v=<?= filemtime(__DIR__ . '/assets/css/projects-studio.css') ?>"><?php endif; ?>
 
   <!-- Cache Busters Config -->
@@ -232,7 +289,7 @@ require_once __DIR__.'/app/Support/ManagedContent.php';
     window.switchLanguage = function(lang) {
       const isCurrentlyEn = window.location.pathname.startsWith('/en') || window.location.pathname.startsWith('/maps/en');
       const targetIsEn = (lang === 'en');
-      document.cookie = "lang=" + lang + ";path=/;max-age=31536000;SameSite=Lax";
+      document.cookie = "lang=" + lang + ";path=/;max-age=31536000;Secure;SameSite=Lax";
       try {
         localStorage.setItem('inclusivehub_lang', lang);
       } catch(e) {}
@@ -253,13 +310,14 @@ require_once __DIR__.'/app/Support/ManagedContent.php';
   <script src="js/translations/dictionary.js?v=<?= filemtime(__DIR__ . '/js/translations/dictionary.js') ?>&rev=20260927-business-label" defer></script>
   <script src="js/translations/dom-updater.js?v=<?= filemtime(__DIR__ . '/js/translations/dom-updater.js') ?>&rev=20260927-business-label" defer></script>
   <script src="js/map/core.js?v=<?= filemtime(__DIR__ . '/js/map/core.js') ?>" defer></script>
+<script src="/js/loading-skeletons.js?v=<?= filemtime(__DIR__ . '/js/loading-skeletons.js') ?>" defer></script>
 <script src="js/map/preferences.js?v=<?= filemtime(__DIR__ . '/js/map/preferences.js') ?>&rev=20260927-business-label" defer></script>
 <script src="js/map/place-access.js?v=<?= filemtime(__DIR__ . '/js/map/place-access.js') ?>" defer></script>
 <script src="js/map/place-filters.js?v=<?= filemtime(__DIR__ . '/js/map/place-filters.js') ?>" defer></script>
 <script src="js/map/place-hours.js?v=<?= filemtime(__DIR__ . '/js/map/place-hours.js') ?>" defer></script>
 <script src="js/map/place-city.js?v=<?= filemtime(__DIR__ . '/js/map/place-city.js') ?>" defer></script>
 <script src="js/map/places.js?v=<?= filemtime(__DIR__ . '/js/map/places.js') ?>" defer></script>
-<script src="js/map/community-projects.js?v=<?= filemtime(__DIR__ . '/js/map/community-projects.js') ?>" defer></script>
+<script src="/js/map/community-projects-entry.js?v=<?= filemtime(__DIR__ . '/js/map/community-projects-entry.js') ?>" data-workspace="/js/map/community-projects-workspace.js?v=<?= filemtime(__DIR__ . '/js/map/community-projects-workspace.js') ?>" defer></script>
 <script src="js/photo-client-optimize.js?v=<?= filemtime(__DIR__ . '/js/photo-client-optimize.js') ?>" defer></script>
 <script src="js/map/place-details.js?v=<?= filemtime(__DIR__ . '/js/map/place-details.js') ?>" defer></script>
 <script src="js/map/reviews-wizard.js?v=<?= filemtime(__DIR__ . '/js/map/reviews-wizard.js') ?>" defer></script>
@@ -271,9 +329,11 @@ require_once __DIR__.'/app/Support/ManagedContent.php';
 <script src="assets/js/email-verification.js?v=<?= filemtime(__DIR__.'/assets/js/email-verification.js') ?>" defer></script>
 <script src="assets/js/auth-turnstile.js?v=<?= filemtime(__DIR__.'/assets/js/auth-turnstile.js') ?>" defer></script>
   <script src="js/auth/auth-core.js?v=<?= filemtime(__DIR__ . '/js/auth/auth-core.js') ?>" defer></script>
+<link rel="stylesheet" href="/assets/css/accessibility-contributions.css?v=<?= filemtime(__DIR__.'/assets/css/accessibility-contributions.css') ?>"><script src="/assets/js/accessibility-contributions.js?v=<?= filemtime(__DIR__.'/assets/js/accessibility-contributions.js') ?>" defer></script>
 <script src="js/auth/cabinet.js?v=<?= filemtime(__DIR__ . '/js/auth/cabinet.js') ?>" defer></script>
 <script src="js/auth/ui-feedback.js?v=<?= filemtime(__DIR__ . '/js/auth/ui-feedback.js') ?>" defer></script>
 <link rel="stylesheet" href="assets/css/volunteer-reviews.css?v=<?= filemtime(__DIR__.'/assets/css/volunteer-reviews.css') ?>">
+<link id="admin-chat-style" rel="stylesheet" href="/assets/css/admin-chat.css?v=<?= filemtime(__DIR__ . '/assets/css/admin-chat.css') ?>">
 <script src="js/auth/reviews-chat.js?v=<?= filemtime(__DIR__ . '/js/auth/reviews-chat.js') ?>" defer></script>
 <script src="js/auth/account-notifications.js?v=<?= filemtime(__DIR__ . '/js/auth/account-notifications.js') ?>" defer></script>
 <script src="assets/js/volunteer-training-launcher.js?v=<?= filemtime(__DIR__ . '/assets/js/volunteer-training-launcher.js') ?>" defer></script>
@@ -327,7 +387,7 @@ require_once __DIR__.'/app/Support/ManagedContent.php';
       });
     };
     window.installLazyFeature('drawerAssistant', 'js/drawer/assistant.js?v=<?= filemtime(__DIR__ . '/js/drawer/assistant.js') ?>',
-      ['restoreAiChatFromStorage', 'sendDrawerAiMessage', 'startNewAiChat']);
+      ['resumeDrawerAiChat', 'sendDrawerAiMessage', 'startNewAiChat']);
     window.installLazyFeature('drawerChat', 'js/drawer/chat.js?v=<?= filemtime(__DIR__ . '/js/drawer/chat.js') ?>',
       ['loadDrawerChatList', 'openDrawerChatThreadById', 'openDrawerChatThread']);
     window.installLazyFeature('scannerCamera', 'js/scanner/camera.js?v=<?= filemtime(__DIR__ . '/js/scanner/camera.js') ?>',
@@ -519,73 +579,19 @@ require_once __DIR__.'/app/Support/ManagedContent.php';
     window.currentLanguage = "<?php echo $is_en ? 'en' : 'ge'; ?>";
   </script>
 
-<link rel="stylesheet" href="assets/css/mobile-active-header.css?v=<?= filemtime(__DIR__ . '/assets/css/mobile-active-header.css') ?>&rev=20260911b"><link rel="stylesheet" href="/assets/css/photo-drop.css?v=1"><script src="/assets/js/photo-drop.js?v=1" defer></script><link rel="stylesheet" href="/assets/css/outing-planner.css?v=<?= filemtime(__DIR__.'/assets/css/outing-planner.css') ?>"><script src="/assets/js/outing-planner.js?v=<?= filemtime(__DIR__.'/assets/js/outing-planner.js') ?>" defer></script><link rel="stylesheet" href="/assets/css/sensory.css?v=<?= filemtime(__DIR__.'/assets/css/sensory.css') ?>"><script src="/assets/js/sensory.js?v=<?= filemtime(__DIR__.'/assets/js/sensory.js') ?>" defer></script>  
+<link rel="stylesheet" href="/assets/css/mission-detail.css?v=<?= filemtime(__DIR__.'/assets/css/mission-detail.css') ?>"><script src="/assets/js/mission-detail.js?v=<?= filemtime(__DIR__.'/assets/js/mission-detail.js') ?>" defer></script>
+<link rel="stylesheet" href="assets/css/mobile-active-header.css?v=<?= filemtime(__DIR__ . '/assets/css/mobile-active-header.css') ?>&rev=20260911b"><link rel="stylesheet" href="/assets/css/photo-drop.css?v=20261122-neutral-borders"><script src="/assets/js/photo-drop.js?v=1" defer></script><link rel="stylesheet" href="/assets/css/outing-planner.css?v=<?= filemtime(__DIR__.'/assets/css/outing-planner.css') ?>"><script src="/assets/js/outing-planner.js?v=<?= filemtime(__DIR__.'/assets/js/outing-planner.js') ?>" data-workspace="/assets/js/outing-workspace.js?v=<?= filemtime(__DIR__.'/assets/js/outing-workspace.js') ?>" defer></script><link rel="stylesheet" href="/assets/css/sensory.css?v=<?= filemtime(__DIR__.'/assets/css/sensory.css') ?>"><script src="/assets/js/sensory.js?v=<?= filemtime(__DIR__.'/assets/js/sensory.js') ?>" data-map="/assets/js/sensory-map.js?v=<?= filemtime(__DIR__.'/assets/js/sensory-map.js') ?>" data-audio="/assets/js/sensory-audio.js?v=<?= filemtime(__DIR__.'/assets/js/sensory-audio.js') ?>" defer></script>
   <?php if (require __DIR__ . '/palette-design.php'): ?>
   <link rel="stylesheet" href="/assets/css/charcoal-lime-theme.css?v=<?= filemtime(__DIR__ . '/assets/css/charcoal-lime-theme.css') ?>">
+  <?php endif; ?>
+  <?php if (require __DIR__.'/desktop-shell-design.php'): ?>
+  <script>document.documentElement.classList.add('desktop-shell-enabled');</script>
+  <link rel="stylesheet" href="/assets/css/desktop-shell.css?v=<?= filemtime(__DIR__.'/assets/css/desktop-shell.css') ?>">
+  <script src="/assets/js/desktop-shell.js?v=<?= filemtime(__DIR__.'/assets/js/desktop-shell.js') ?>" defer onerror="document.documentElement.classList.remove('desktop-shell-enabled')"></script>
   <?php endif; ?>
 </head>
 
 <body data-main-page-title="<?= htmlspecialchars($seo['title'] ?? 'Inclusive Map', ENT_QUOTES) ?>"<?php if ($isTourismRoute) echo ' class="tourism-active tourism-initializing"'; ?>>
-  <style>
-    #cookie-consent { position: fixed; right: 20px; bottom: 20px; z-index: 1000001; box-sizing: border-box; width: min(360px, calc(100vw - 32px)); padding: 20px; border: 1px solid #e8ebef; border-radius: 16px; background: #fff; color: #20242a; box-shadow: 0 12px 36px rgba(25, 35, 55, .15); font: 14px/1.45 Arial, sans-serif; }
-    #cookie-consent[hidden] { display: none !important; }
-    #cookie-consent h2 { margin: 0 0 8px; font-size: 18px; line-height: 1.3; }
-    #cookie-consent p { margin: 0 0 16px; font-size: 13px; line-height: 1.55; }
-    #cookie-consent a { color: #087eae; text-decoration: underline; }
-    .cookie-actions { display: flex; gap: 10px; }
-    .cookie-actions button { flex: 1; min-height: 40px; border: 0; border-radius: 8px; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; }
-    #cookie-reject { background: #f0f1f3; color: #222; }
-    #cookie-accept { background: #087eae; color: #fff; }
-    .cookie-actions button:focus-visible { outline: 3px solid #087eae; outline-offset: 2px; }
-    @media (max-width: 768px) { #cookie-consent { right: 16px; bottom: 76px; } }
-  </style>
-  <?php $savedConsent = $_COOKIE['inclusivehub_analytics_consent_v1'] ?? null; ?>
-  <section id="cookie-consent" aria-labelledby="cookie-consent-title"<?php if (in_array($savedConsent, ['accepted', 'rejected'], true) && !isset($_GET['cookie-settings'])) echo ' hidden'; ?>>
-    <h2 id="cookie-consent-title"><?php echo $is_en ? 'Cookie settings' : 'ქუქი-ფაილების პარამეტრები'; ?></h2>
-    <p><?php echo $is_en ? 'We use optional analytics cookies to understand how the map is used and improve it. The map works without them. You can change your choice later.' : 'არასავალდებულო ანალიტიკური ქუქი-ფაილები გვეხმარება გავიგოთ, როგორ იყენებენ რუკას და გავაუმჯობესოთ ის. რუკა მათ გარეშეც მუშაობს. არჩევანის შეცვლა მოგვიანებითაც შეგიძლიათ.'; ?> <a href="<?php echo $is_en ? '/en/privacy' : '/privacy'; ?>"><?php echo $is_en ? 'Privacy policy' : 'კონფიდენციალურობის პოლიტიკა'; ?></a></p>
-    <div class="cookie-actions">
-      <button type="button" id="cookie-reject"><?php echo $is_en ? 'Reject' : 'უარყოფა'; ?></button>
-      <button type="button" id="cookie-accept"><?php echo $is_en ? 'Accept' : 'თანხმობა'; ?></button>
-    </div>
-  </section>
-  <script>
-    (function () {
-      var panel = document.getElementById('cookie-consent');
-      var forceSettings = new URLSearchParams(location.search).get('cookie-settings') === '1';
-      function refresh() {
-        panel.hidden = !!window.analyticsConsentChoice && !forceSettings;
-      }
-      function choose(value) {
-        var reloadToStopAnalytics = value === 'rejected' && !!window.analyticsLoaded;
-        window.setAnalyticsConsent(value);
-        if (forceSettings) {
-          forceSettings = false;
-          var url = new URL(location.href);
-          url.searchParams.delete('cookie-settings');
-          history.replaceState(null, '', url.pathname + url.search + url.hash);
-        }
-        if (reloadToStopAnalytics) {
-          document.cookie.split(';').forEach(function (part) {
-            var name = part.split('=')[0].trim();
-            if (!/^_ga(?:_|$)/.test(name)) return;
-            var domains = [location.hostname, '.' + location.hostname];
-            var parent = location.hostname.split('.').slice(-2).join('.');
-            if (parent) domains.push('.' + parent);
-            domains.forEach(function (domain) {
-              document.cookie = name + '=; Max-Age=0; path=/; domain=' + domain + '; SameSite=Lax';
-            });
-          });
-          location.reload();
-          return;
-        }
-        refresh();
-      }
-      document.getElementById('cookie-reject').addEventListener('click', function () { choose('rejected'); });
-      document.getElementById('cookie-accept').addEventListener('click', function () { choose('accepted'); });
-      refresh();
-    })();
-  </script>
-
   <!-- Semantic & Accessible H1 for Screen Readers / SEO -->
   <h1 class="sr-only" style="position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; white-space: nowrap;">
     <?php echo $is_en ? 'Inclusive Accessibility Map of Georgia' : 'საქართველოს ინკლუზიური ხელმისაწვდომობის რუკა'; ?>
@@ -601,6 +607,28 @@ require_once __DIR__.'/app/Support/ManagedContent.php';
   <?php include __DIR__ . '/views/public/header-rail.php'; ?>
 
 <?php include __DIR__ . '/views/public/app-shell.php'; ?>
+<?php if ($initialPlaceDetails): ?>
+  <div class="place-details-overlay" id="place-details-loading">
+    <section class="place-details-panel" role="status">
+      <span class="place-details-loading-status"><?= $is_en ? 'Loading place details' : 'ობიექტის დეტალები იტვირთება' ?></span>
+      <div class="place-details-top" aria-hidden="true"><span></span><span></span></div>
+      <div class="place-details-scroll" aria-hidden="true">
+        <div class="place-details-loading-photo">
+          <span></span><span></span>
+        </div>
+        <div class="place-details-loading-actions"></div>
+        <div class="place-details-loading-label"></div>
+        <div class="place-details-loading-grid">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <div class="place-details-loading-button"></div>
+        <div class="place-details-loading-tabs">
+          <span></span><span></span><span></span>
+        </div>
+      </div>
+    </section>
+  </div>
+<?php endif; ?>
 
 <?php include __DIR__ . '/views/public/modals/add-place.php'; ?>
 <?php include __DIR__ . '/views/public/modals/accessibility-review.php'; ?>
@@ -634,6 +662,10 @@ window.addEventListener('load', function () {
     if (openTarget === 'add-place' && typeof window.openAddPlaceModal === 'function') window.openAddPlaceModal();
     if (openTarget === 'about' && typeof window.openDockModal === 'function') window.openDockModal('dock-modal-about');
     if (drawerTarget && typeof window.switchDrawerView === 'function') window.switchDrawerView(drawerTarget);
+    if (openTarget === 'register' && typeof window.openAuthModal === 'function' && typeof window.switchDrawerAuthTab === 'function') {
+      window.openAuthModal();
+      window.switchDrawerAuthTab('register');
+    }
   }, 300);
 });
 </script>
@@ -642,15 +674,19 @@ window.addEventListener('load', function () {
 <script src="assets/index-page/modal-framework.js?v=<?= filemtime(__DIR__ . '/assets/index-page/modal-framework.js') ?>" defer></script>
 <script src="assets/index-page/dock-integrations.js?v=<?= filemtime(__DIR__ . '/assets/index-page/dock-integrations.js') ?>" defer></script>
 <script src="assets/index-page/hub-language.js?v=<?= filemtime(__DIR__ . '/assets/index-page/hub-language.js') ?>" defer></script>
-<script src="assets/js/tourism.js?v=<?= filemtime(__DIR__ . '/assets/js/tourism.js') ?>" defer></script>
-<script src="assets/js/city-statistics.js?v=<?= filemtime(__DIR__ . '/assets/js/city-statistics.js') ?>" defer></script>
+<script src="assets/js/tourism-entry.js?v=<?= filemtime(__DIR__ . '/assets/js/tourism-entry.js') ?>" data-workspace="/assets/js/tourism.js?v=<?= filemtime(__DIR__ . '/assets/js/tourism.js') ?>" defer></script>
 <script src="js/mobile-active-header.js?v=<?= filemtime(__DIR__ . '/js/mobile-active-header.js') ?>&rev=20260911b"></script><link rel="stylesheet" href="assets/css/onboarding.css?v=<?= filemtime(__DIR__ . '/assets/css/onboarding.css') ?>">
 <script src="assets/js/managed-controls.js?v=<?= filemtime(__DIR__ . '/assets/js/managed-controls.js') ?>" defer></script><script src="js/onboarding.js?v=<?= filemtime(__DIR__ . '/js/onboarding.js') ?>" defer></script><link rel="stylesheet" href="assets/css/interface-refinements.css?v=<?= filemtime(__DIR__ . '/assets/css/interface-refinements.css') ?>">
 <script src="assets/js/interface-refinements.js?v=<?= filemtime(__DIR__ . '/assets/js/interface-refinements.js') ?>" defer></script>
 <link rel="stylesheet" href="assets/css/mobile-window-bar.css?v=<?= filemtime(__DIR__ . '/assets/css/mobile-window-bar.css') ?>&rev=20261020i">
 <script src="js/mobile-window-bar.js?v=<?= filemtime(__DIR__ . '/js/mobile-window-bar.js') ?>&rev=20261020i" defer></script>
+<script src="/assets/js/communication-icons.js?v=<?= filemtime(__DIR__.'/assets/js/communication-icons.js') ?>" defer></script>
+<script src="/assets/js/communication-icons-entry.js?v=<?= filemtime(__DIR__.'/assets/js/communication-icons-entry.js') ?>" data-runtime="/assets/js/animate-communication-icons.js?v=<?= filemtime(__DIR__.'/assets/js/animate-communication-icons.js') ?>" defer></script>
+<script src="/assets/js/button-feedback.js?v=<?= filemtime(__DIR__.'/assets/js/button-feedback.js') ?>" defer></script>
 <link rel="stylesheet" href="assets/css/volunteer-demo.css?v=<?= filemtime(__DIR__ . '/assets/css/volunteer-demo.css') ?>">
+<link rel="stylesheet" href="/assets/css/interface-polish.css?v=<?= filemtime(__DIR__.'/assets/css/interface-polish.css') ?>">
 <script src="js/volunteer-demo.js?v=<?= filemtime(__DIR__ . '/js/volunteer-demo.js') ?>" defer></script>
+<?php if (($_GET['verify_login'] ?? '') === '1'): ?><script src="/assets/js/verify-sign-in.js?v=<?= filemtime(__DIR__ . '/assets/js/verify-sign-in.js') ?>" defer></script><?php endif; ?>
 </body>
 
 </html>

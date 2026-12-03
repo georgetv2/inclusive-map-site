@@ -8,10 +8,17 @@ try{
     if($user===''){http_response_code(401);throw new DomainException('not_eligible');}
     if($_SERVER['REQUEST_METHOD']!=='POST'){http_response_code(405);throw new DomainException('not_eligible');}
     $origin=parse_url($_SERVER['HTTP_ORIGIN']??'',PHP_URL_HOST);if($origin&&strtolower($origin)!==strtolower(explode(':',$_SERVER['HTTP_HOST']??'')[0])){http_response_code(403);throw new DomainException('not_eligible');}
-    $input=json_decode(file_get_contents('php://input'),true);if(!is_array($input)||!hash_equals((string)($_SESSION['volunteer_review_csrf']??''),(string)($input['csrf']??''))||empty($_SESSION['volunteer_review_csrf'])){http_response_code(403);throw new DomainException('not_eligible');}
+    maps_security_enforce_json_budget('volunteer-review-write', 30, 1200, $user);
+    $input=maps_security_read_web_json(32768);
+    if(!is_string($input['csrf']??null)||empty($_SESSION['volunteer_review_csrf'])||!hash_equals($_SESSION['volunteer_review_csrf'],$input['csrf'])){http_response_code(403);throw new DomainException('not_eligible');}
     $db=maps_db();$action=$input['action']??'rate';
     if($action==='case')$result=vr_case($db,$user,$input);
-    elseif($action==='dismiss'){$q=$db->prepare('UPDATE volunteer_review_prompts SET dismissed=1 WHERE request_id=? AND user_id=?');$q->execute([(string)($input['request_id']??''),$user]);$result=['success'=>true];}
+    elseif($action==='dismiss'){
+        $id=$input['request_id']??null;
+        if(!maps_security_mission_id($id))throw new InvalidArgumentException('not_eligible');
+        $q=$db->prepare('UPDATE volunteer_review_prompts SET dismissed=1 WHERE request_id=? AND user_id=?');
+        $q->execute([$id,$user]);$result=['success'=>true];
+    }
     elseif($action==='rate'){$result=vr_submit($db,$user,$input);if(empty($result['already_saved'])){try{require_once __DIR__.'/notification-center-helper.php';imv_notice_schema($db);$r=vr_request($db,(string)$input['request_id']);imv_notice_add($db,(string)$r['volunteer_id'],'volunteer_review','ახალი შეფასება','თქვენი დასრულებული მეგზურობა შეფასდა.','profile',(string)$r['volunteer_id'],'volunteer_review:'.$result['review_id']);}catch(Throwable $e){error_log('Volunteer review notice failed');}}}
     else throw new InvalidArgumentException('not_eligible');
     echo json_encode($result,JSON_UNESCAPED_UNICODE);

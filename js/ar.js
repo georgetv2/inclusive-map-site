@@ -324,7 +324,7 @@ function renderArLoop() {
           opacity: ${opacity};
           pointer-events: auto;
           z-index: ${Math.round(1000 - place.distance)};
-          background: rgba(15, 23, 42, 0.85);
+          background: rgba(23,23,23, 0.85);
           border: 1.5px solid ${config.color};
           box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255,255,255,0.1);
           backdrop-filter: blur(8px);

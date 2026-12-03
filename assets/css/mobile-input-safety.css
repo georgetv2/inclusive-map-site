@@ -1,0 +1,14 @@
+/* Keep focused text fields legible without disabling the user's pinch zoom.
+   Declare this layer before the site's component layers so compact widget rules cannot shrink fields. */
+@layer imv-mobile-input-safety {
+  @media (max-width:1024px), (any-pointer:coarse) {
+    :is(
+      input:not([type=hidden]):not([type=button]):not([type=submit]):not([type=reset]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not([type=image]),
+      textarea,
+      select,
+      [contenteditable]:not([contenteditable=false])
+    ) {
+      font-size:max(16px,1em)!important;
+    }
+  }
+}

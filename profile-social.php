@@ -10,31 +10,41 @@ function profile_social_schema(PDO $db): void {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 }
 function profile_social_default(): array {
-    return ['visits' => [], 'collections' => [], 'visibility' => ['visits' => false, 'reviews' => false, 'friends' => false]];
+    return ['visits' => [], 'collections' => [], 'visibility' => ['visits' => true, 'reviews' => true, 'friends' => true]];
 }
 function profile_social_state(PDO $db, string $id): array {
     $q = $db->prepare('SELECT payload FROM community_profile_data WHERE user_id = ?'); $q->execute([$id]);
     $state = json_decode((string)($q->fetchColumn() ?: '{}'), true) ?: [];
-    return array_replace(profile_social_default(), $state);
+    $state = array_replace(profile_social_default(), $state);
+    // Friends and visits are public programme activity; retain collection-level privacy.
+    $state['visibility'] = profile_social_default()['visibility'];
+    return $state;
 }
 function profile_social_error(string $message, int $status = 422): void {
     http_response_code($status); echo json_encode(['success' => false, 'error' => $message]); exit;
 }
-function profile_social_post(PDO $db, array $users): void {
+function profile_social_read_activity(): array {
+    $origin = (string)($_SERVER['HTTP_ORIGIN'] ?? '');
+    if ($origin !== '' && strtolower((string)parse_url($origin, PHP_URL_HOST)) !== strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? '')[0])) profile_social_error('Forbidden origin', 403);
+    maps_security_enforce_json_budget('profile-activity-write', 30, 1200, (string)$_SESSION['user_id']);
+    $input = maps_security_read_web_json(65536);
+    if (!is_string($input['csrf'] ?? null) || empty($_SESSION['profile_social_csrf']) || !hash_equals($_SESSION['profile_social_csrf'], $input['csrf'])) {
+        profile_social_error('Please refresh and try again', 403);
+    }
+    return $input;
+}
+function profile_social_post(PDO $db, array $users, ?array $input = null): void {
     $actor = (string)($_SESSION['user_id'] ?? '');
     if ($actor === '') profile_social_error('Authentication required', 401);
     $known = array_column($users, null, 'id');
     if (!isset($known[$actor])) profile_social_error('Authentication required', 401);
-    $origin = (string)($_SERVER['HTTP_ORIGIN'] ?? '');
-    if ($origin !== '' && strtolower((string)parse_url($origin, PHP_URL_HOST)) !== strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? '')[0])) profile_social_error('Forbidden origin', 403);
-    $input = json_decode(file_get_contents('php://input', false, null, 0, 65537), true);
-    if (!is_array($input) || empty($_SESSION['profile_social_csrf']) || !hash_equals($_SESSION['profile_social_csrf'], (string)($input['csrf'] ?? ''))) profile_social_error('Please refresh and try again', 403);
+    $input ??= profile_social_read_activity();
     profile_social_schema($db);
     require_once __DIR__.'/notification-center-helper.php';imv_notice_schema($db);
-    $action = (string)($input['action'] ?? '');
+    $action = $input['action'] ?? '';
     if (in_array($action, ['friend_request','friend_accept','friend_decline','friend_remove','friend_block','friend_unblock'], true)) {
-        $target = (string)($input['target'] ?? '');
-        if ($target === $actor || !isset($known[$target])) profile_social_error('Invalid member');
+        $target = $input['target'] ?? null;
+        if (!is_string($target) || strlen($target) > 128 || $target === $actor || !isset($known[$target])) profile_social_error('Invalid member');
         $pair = [$actor, $target]; sort($pair, SORT_STRING); [$a, $b] = $pair;
         $db->beginTransaction();
         try {
@@ -74,42 +84,56 @@ function profile_social_post(PDO $db, array $users): void {
             $q = $db->prepare('SELECT payload FROM community_profile_data WHERE user_id=? FOR UPDATE'); $q->execute([$actor]);
             $state = array_replace(profile_social_default(), json_decode($q->fetchColumn(), true) ?: []);
             if ($action === 'visibility') {
-                $key = (string)($input['section'] ?? '');
-                if (!array_key_exists($key, $state['visibility']) || !is_bool($input['public'] ?? null)) throw new RuntimeException('Invalid visibility');
-                $state['visibility'][$key] = $input['public'];
-                if ($key === 'visits') $state['visibility']['reviews'] = $input['public'];
+                $key = $input['section'] ?? '';
+                if (!is_string($key) || !array_key_exists($key, $state['visibility']) || !is_bool($input['public'] ?? null)) throw new DomainException('Invalid visibility');
+                // Older app versions may still send this preference; public activity cannot be hidden.
+                $state['visibility'] = profile_social_default()['visibility'];
             } elseif ($action === 'visit_add' || $action === 'visit_remove') {
-                $id = filter_var($input['place_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range'=>1]]);
-                if (!$id) throw new RuntimeException('Invalid place');
+                $id = profile_social_place_id($input['place_id'] ?? null);
+                if (!$id) throw new DomainException('Invalid place');
                 if ($action === 'visit_add') {
                     $q = $db->prepare('SELECT id FROM places WHERE id=? AND active=1'); $q->execute([(string)$id]);
-                    if (!$q->fetchColumn()) throw new RuntimeException('Unknown place');
-                    if (count($state['visits']) >= 500 && !isset($state['visits'][(string)$id])) throw new RuntimeException('Visit limit reached');
+                    if (!$q->fetchColumn()) throw new DomainException('Unknown place');
+                    if (count($state['visits']) >= 500 && !isset($state['visits'][(string)$id])) throw new DomainException('Visit limit reached');
                     $state['visits'][(string)$id] = date('Y-m-d');
                 } else unset($state['visits'][(string)$id]);
             } else {
-                $id = (string)($input['collection_id'] ?? '');
+                $id = $input['collection_id'] ?? '';
+                if (!is_string($id) || strlen($id) > 128 || ($action === 'collection_remove' && $id === '')) throw new DomainException('Invalid collection');
                 if ($action === 'collection_remove') unset($state['collections'][$id]);
                 else {
-                    $title = trim((string)($input['title'] ?? ''));
-                    if ($title === '' || strlen($title) > 280 || !is_bool($input['public'] ?? null)) throw new RuntimeException('Invalid collection');
+                    $title = is_string($input['title'] ?? null) ? trim($input['title']) : '';
+                    if ($title === '' || strlen($title) > 280 || !is_bool($input['public'] ?? null)) throw new DomainException('Invalid collection');
                     $ids = $input['place_ids'] ?? [];
-                    if (!is_array($ids) || count($ids) > 50) throw new RuntimeException('Maximum 50 places');
-                    $ids = array_values(array_unique(array_map('intval', $ids)));
+                    if (!is_array($ids) || count($ids) > 50) throw new DomainException('Maximum 50 places');
+                    $ids = array_map('profile_social_place_id', $ids);
+                    if (in_array(false, $ids, true)) throw new DomainException('Invalid place');
+                    $ids = array_values(array_unique($ids));
                     if ($ids) {
                         $marks = implode(',', array_fill(0,count($ids),'?')); $q = $db->prepare("SELECT id FROM places WHERE active=1 AND id IN ($marks)"); $q->execute($ids);
-                        if (count($q->fetchAll()) !== count($ids)) throw new RuntimeException('Unknown place');
+                        if (count($q->fetchAll()) !== count($ids)) throw new DomainException('Unknown place');
                     }
-                    if ($id === '') { if (count($state['collections']) >= 20) throw new RuntimeException('Collection limit reached'); $id = bin2hex(random_bytes(8)); }
-                    elseif (!isset($state['collections'][$id])) throw new RuntimeException('Collection unavailable');
+                    if ($id === '') { if (count($state['collections']) >= 20) throw new DomainException('Collection limit reached'); $id = bin2hex(random_bytes(8)); }
+                    elseif (!isset($state['collections'][$id])) throw new DomainException('Collection unavailable');
                     $state['collections'][$id] = ['id'=>$id,'title'=>$title,'public'=>$input['public'],'place_ids'=>$ids];
                 }
             }
             $q = $db->prepare('UPDATE community_profile_data SET payload=? WHERE user_id=?'); $q->execute([json_encode($state,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR),$actor]);
             $db->commit();
-        } catch (Throwable $e) { if ($db->inTransaction()) $db->rollBack(); profile_social_error($e instanceof PDOException ? 'Could not save' : $e->getMessage()); }
+        } catch (DomainException $error) {
+            if ($db->inTransaction()) $db->rollBack();
+            profile_social_error($error->getMessage());
+        } catch (Throwable $error) {
+            if ($db->inTransaction()) $db->rollBack();
+            error_log('Profile activity save: ' . $error->getMessage());
+            profile_social_error('Could not save', 503);
+        }
     }
     echo json_encode(['success'=>true]); exit;
+}
+function profile_social_place_id($value): int|false {
+    if (!is_string($value) && !is_int($value)) return false;
+    return filter_var($value, FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]);
 }
 function profile_social_places(PDO $db, array $ids): array {
     $ids = array_values(array_unique(array_map('intval',$ids))); if (!$ids) return [];
@@ -119,6 +143,11 @@ function profile_social_places(PDO $db, array $ids): array {
         $p=json_decode($row['payload'],true) ?: [];
         $result[(string)$row['id']]=['id'=>(int)$row['id'],'titleGE'=>$p['titleGE']??'','titleEN'=>$p['titleEN']??'','addressGE'=>$p['addressGE']??'','addressEN'=>$p['addressEN']??'','photo'=>$p['venuePhotoUrl']??$p['photo']??$p['image']??''];
     }
+    // Prefer the same approved venue evidence used by the place gallery.
+    require_once __DIR__.'/place-photo-storage.php';
+    $q=$db->prepare("SELECT place_id,payload FROM place_photos WHERE status='approved' AND place_id IN ($marks)");$q->execute($ids);$evidence=[];
+    foreach($q as $row){$record=json_decode($row['payload'],true);if(!is_array($record))continue;$evidence[(string)$row['place_id']][]=$record;}
+    foreach($result as $id=>&$place){$records=$evidence[(string)$id]??[];usort($records,static fn($a,$b)=>(!empty($b['is_cover'])<=>!empty($a['is_cover']))?:((($b['category']??'')==='place')<=>(($a['category']??'')==='place')));$candidates=[];foreach(array_slice($records,0,4)as $record){$public=place_photo_public_record($record);$candidates[]=$public['thumb'];$candidates[]=$public['full'];}if($place['photo']!=='')$candidates[]=$place['photo'];$place['photoFallbacks']=array_values(array_unique($candidates));$place['photo']=$place['photoFallbacks'][0]??'';}unset($place);
     return $result;
 }
 function profile_social_snapshot(PDO $db, string $owner, string $viewer, array $users): array {

@@ -8,6 +8,7 @@ window.loadIncrementalFeed = async function(endpoint, params, scope, signal) {
   if (!state) { state = {rows:new Map(),token:''}; window.incrementalFeedCache.set(key,state); }
   const query = new URLSearchParams(params); if(state.token) query.set('since',state.token);
   const response = await fetch(endpoint+'?'+query, {credentials:'same-origin',cache:'no-store',signal});
+  if (endpoint === '/get_requests.php' && response.status === 429) rememberMissionRateLimit(response, identity);
   const data = await response.json(); if(!response.ok||!data.success) throw new Error(data.error||'Could not load data');
   const changed = data.reset || data.items.length>0 || data.removed.length>0 || JSON.stringify(state.order)!==JSON.stringify(data.order);
   if(data.reset) state.rows.clear(); for(const id of data.removed)state.rows.delete(String(id));
@@ -21,7 +22,7 @@ window.attachFeedMore = function(container, more, callback) {
   container._feedObserver?.disconnect();container.querySelector(':scope > .feed-more')?.remove();if(!more)return;
   const button=document.createElement('button');button.type='button';button.className='feed-more';
   button.textContent=typeof currentLanguage!=='undefined'&&currentLanguage==='en'?'Load more':'მეტის ჩატვირთვა';
-  button.style.cssText='display:block;flex-shrink:0;width:100%;min-height:44px;margin:12px 0;padding:10px;border:1px solid var(--border,#e2e8f0);border-radius:12px;background:var(--card-bg,#fff);color:var(--text,#334155);font:400 13px var(--font-firago,sans-serif);cursor:pointer';
+  button.style.cssText='display:block;flex-shrink:0;width:100%;min-height:44px;margin:12px 0;padding:10px;border:1px solid var(--border,#e7e7e7);border-radius:12px;background:var(--card-bg,#fff);color:var(--text,#404040);font:400 13px var(--font-firago,sans-serif);cursor:pointer';
   button.onclick=async()=>{if(button.disabled)return;button.disabled=true;try{await callback();}catch(e){console.warn(e);}finally{if(button.isConnected)button.disabled=false;}};container.appendChild(button);
   if('IntersectionObserver' in window){container._feedObserver=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)&&!document.hidden)button.click();},{rootMargin:'100px'});container._feedObserver.observe(button);}
 };
@@ -110,9 +111,7 @@ function confirmCompleteRequest(requestId) {
       });
       const data = await res.json();
       if (data.success) {
-        showToast(data.completed
-          ? (currentLanguage === 'ge' ? 'დახმარება წარმატებით დასრულდა!' : 'Assistance completed!')
-          : (currentLanguage === 'ge' ? 'დასრულება დაადასტურეთ. ველოდებით მეორე მხარეს.' : 'Confirmed. Waiting for the other participant.'), 'success');
+        showToast(currentLanguage === 'ge' ? 'დახმარება წარმატებით დასრულდა!' : 'Assistance completed!', 'success');
         
         if (typeof renderCabinet === 'function') {
           renderCabinet();
@@ -149,6 +148,45 @@ let notificationPollerInterval = null;
 let notificationPollAbort = null;
 let notificationPollingUser = '';
 const confirmedChatReads = new Map();
+const missionPollIntervalMs = 5000;
+const missionPollReservationMs = 4500;
+const missionPollDeadlines = new Map();
+
+function missionPollKey(owner, channel) {
+  return 'imv:mission-poll:' + encodeURIComponent(owner) + ':' + channel;
+}
+
+function missionPollDeadline(key) {
+  try { return Math.max(missionPollDeadlines.get(key) || 0, Number(localStorage.getItem(key)) || 0); }
+  catch (_) { return missionPollDeadlines.get(key) || 0; }
+}
+
+function setMissionPollDeadline(key, deadline) {
+  missionPollDeadlines.set(key, deadline);
+  try { localStorage.setItem(key, String(deadline)); } catch (_) {}
+}
+
+function rememberMissionRateLimit(response, owner) {
+  if (!owner) return;
+  const retry = response.headers.get('Retry-After') || '';
+  const now = Date.now();
+  const deadline = /^\d+$/.test(retry) ? now + Number(retry) * 1000 : Date.parse(retry);
+  const key = missionPollKey(owner, 'retry');
+  setMissionPollDeadline(key, Math.max(missionPollDeadline(key), deadline > now ? deadline : now + 60000));
+}
+
+async function reserveMissionPoll(owner, channel) {
+  if (!owner || document.hidden) return false;
+  const key = missionPollKey(owner, channel);
+  const reserve = () => {
+    const now = Date.now();
+    if (document.hidden || now < Math.max(missionPollDeadline(key), missionPollDeadline(missionPollKey(owner, 'retry')))) return false;
+    setMissionPollDeadline(key, now + missionPollReservationMs);
+    return true;
+  };
+  if (!navigator.locks) return reserve();
+  return navigator.locks.request(key, {ifAvailable: true}, lock => !!lock && reserve()).catch(reserve);
+}
 
 function chatReadKey(requestId) {
   return String(currentUser?.id || '') + ':' + String(requestId);
@@ -234,8 +272,9 @@ function updateDockChatBadge(count) {
   const number = (Number(count) || 0) + (Number(window.friendChatUnreadCount) || 0);
   for (const badge of [dockDot, desktopDot, mobileDot]) {
     if (!badge) continue;
-    badge.textContent = number > 99 ? '99+' : String(number);
-    badge.style.display = number > 0 ? 'inline-flex' : 'none';
+    const text = number > 99 ? '99+' : String(number), display = number > 0 ? 'inline-flex' : 'none';
+    if (badge.textContent !== text) badge.textContent = text;
+    if (badge.style.display !== display) badge.style.display = display;
   }
   document.querySelectorAll('#mobile-chat-btn, #rail-auth-menu-messages, #rail-btn-messages').forEach(button => {
     button.classList.toggle('has-unread-chat', number > 0);
@@ -244,12 +283,13 @@ function updateDockChatBadge(count) {
 }
 
 function startNotificationPolling() {
+  const identity = String(currentUser?.id || '');
+  if (identity && identity === notificationPollingUser && notificationPollerInterval !== null) return;
   if (typeof startLegacyMissionNotificationPolling === 'function') startLegacyMissionNotificationPolling();
   if (notificationPollerInterval) clearInterval(notificationPollerInterval);
   notificationPollAbort?.abort();
   notificationPollAbort = null;
   window.notificationFeedBusy = false;
-  const identity = String(currentUser?.id || '');
   if (identity !== notificationPollingUser) {
     notificationPollingUser = identity;
     window.userRequests = [];
@@ -257,7 +297,6 @@ function startNotificationPolling() {
     window.latestOutingGroupChats = [];
     window.latestFriendChats = [];
     window.friendChatUnreadCount = 0;
-    window._hasPolledOnce = false;
     updateDockChatBadge(0);
   }
 
@@ -276,6 +315,7 @@ function startNotificationPolling() {
     window.notificationFeedBusy = true;
     const timeout = setTimeout(() => controller.abort(), 12000);
     try {
+      if (!await reserveMissionPoll(owner, 'account') || controller.signal.aborted || String(currentUser?.id) !== owner) return;
       const results = await Promise.allSettled([
         window.loadIncrementalFeed('/get_requests.php', {feed:'mine',limit:10000}, 'notification-mine', controller.signal),
         fetch('/chat.php?group_list=1', {cache:'no-store',signal:controller.signal}).then(response => {if(!response.ok)throw Error('groups');return response.json();}),
@@ -298,38 +338,8 @@ function startNotificationPolling() {
       window.dispatchEvent(new CustomEvent('imv:chat-feed', {detail:{owner, requests, hasMore:!!chatFeed.has_more}}));
       const reqData = {success:results[0].status === 'fulfilled', requests:feed.rows};
       if (reqData.success && Array.isArray(reqData.requests)) {
-        const prevRequests = window.userRequests || [];
         window.userRequests = reqData.requests;
-        // The notification center tracks what has actually been read. Mission status alone
-        // must not keep the cabinet attention dot lit after the user has opened it.
         updateCabinetBadge(false);
-
-        // Check for new state changes & notify
-        if (window._hasPolledOnce) {
-          window.userRequests.forEach(req => {
-            const old = prevRequests.find(p => p.id === req.id);
-            if (currentUser.role === 'requester') {
-              if (req.status === 'accepted' && (!old || old.status !== 'accepted')) {
-                showLiveNotificationToast(
-                  currentLanguage === 'ge' ? 'მოხალისე დაგთანხმდათ!' : 'Volunteer Accepted!',
-                  currentLanguage === 'ge' ? (req.volunteer_name || 'მოხალისემ') + ' მიიღო თქვენი მოთხოვნა და მზადაა გაგიწიოთ მეგზურობა.' : (req.volunteer_name || 'A volunteer') + ' accepted your companion request.',
-                  currentLanguage === 'ge' ? 'კაბინეტი' : 'View',
-                  () => { window.cabinetMissionsSubFilter = 'active'; return window.innerWidth <= 768 ? window.openMobileMissions?.(true) : openCabinetModal(); }
-                );
-              }
-            } else if (currentUser.role === 'volunteer') {
-              if (req.status === 'pending' && !old) {
-                showLiveNotificationToast(
-                  currentLanguage === 'ge' ? 'ახალი მოთხოვნა მეგზურზე!' : 'New Companion Request!',
-                  currentLanguage === 'ge' ? 'შშმ პირს ესაჭიროება მეგზური: ' + (req.place_title || 'ობიექტამდე') : 'PWD requested escort to: ' + (req.place_title || 'venue'),
-                  currentLanguage === 'ge' ? 'ნახვა' : 'View',
-                  () => { window.cabinetMissionsSubFilter = 'pending'; return window.innerWidth <= 768 ? window.openMobileMissions?.(true) : openCabinetModal(); }
-                );
-              }
-            }
-          });
-        }
-        window._hasPolledOnce = true;
       }
     } catch (error) {
       if (!controller.signal.aborted) console.error('Notification poll failed:', error);
@@ -343,8 +353,14 @@ function startNotificationPolling() {
   }
   window.refreshChatNotifications = poll;
   poll();
-  notificationPollerInterval = setInterval(poll, 3000);
+  notificationPollerInterval = setInterval(poll, missionPollIntervalMs);
 }
+
+window.addEventListener('imv:account-logout', () => {
+  notificationPollAbort?.abort();
+  clearInterval(notificationPollerInterval);
+  notificationPollerInterval = null;
+});
 
 // Browsers pause background timers. Catch up as soon as the page becomes usable.
 window.addEventListener('focus', () => window.refreshChatNotifications?.());
@@ -446,6 +462,7 @@ window.toggleCabinetEditProfile = function(show) {
 
     // Reset password fields
     const curPwd = document.getElementById('edit-current-password');
+    if (window.configureInitialPassword) window.configureInitialPassword('edit-');
     if (curPwd) curPwd.value = '';
     const newPwd = document.getElementById('edit-new-password');
     if (newPwd) newPwd.value = '';
@@ -510,8 +527,8 @@ window.handleCabinetEditProfileSubmit = async function(e) {
       if (submitBtn) submitBtn.disabled = false;
       return;
     }
-    if (newPassword.length < 6) {
-      showToast(currentLanguage === 'ge' ? 'ახალი პაროლი უნდა იყოს მინიმუმ 6 სიმბოლო' : 'New password must be at least 6 characters', 'error');
+    if (newPassword.length < 10) {
+      showToast(currentLanguage === 'ge' ? 'ახალი პაროლი უნდა იყოს მინიმუმ 10 სიმბოლო' : 'New password must be at least 10 characters', 'error');
       if (submitBtn) submitBtn.disabled = false;
       return;
     }
@@ -556,6 +573,7 @@ window.handleCabinetEditProfileSubmit = async function(e) {
     
     const data = await res.json();
     if (data.success) {
+      if (data.email_change_pending) showToast(data.message, 'info');
       currentUser = data.user;
       localStorage.setItem('inclusivehub_user', JSON.stringify(currentUser));
       

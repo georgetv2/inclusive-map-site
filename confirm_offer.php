@@ -30,12 +30,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-$rawInput = file_get_contents("php://input");
-$input = json_decode($rawInput, true);
+$input = maps_security_read_web_json(4096);
+$requestId = $input['request_id'] ?? null;
 
-$requestId = $input['request_id'] ?? '';
-
-if (empty($requestId)) {
+if (!maps_security_mission_id($requestId)) {
+    http_response_code(422);
     echo json_encode(["success" => false, "error" => "მოთხოვნის ID სავალდებულოა (Request ID is required)"]);
     exit;
 }
@@ -43,12 +42,14 @@ if (empty($requestId)) {
 $db=maps_db();$error='';$previousRequest=[];$request=[];
 try {
     $db->beginTransaction();
+    require_once __DIR__ . '/mission-expiry.php';
     $find=$db->prepare('SELECT payload FROM volunteer_requests WHERE id=? FOR UPDATE');$find->execute([$requestId]);
     $raw=$find->fetchColumn();
     if($raw===false)$error='მოთხოვნა ვერ მოიძებნა (Request not found)';
     else {
         $previousRequest=json_decode($raw,true)?:[];
         if((string)($previousRequest['requester_id']??'')!==(string)$_SESSION['user_id'])$error='წვდომა უარყოფილია (Access denied)';
+        elseif(imv_unassigned_mission_expired($previousRequest, new DateTimeImmutable()))$error='მისიის დრო გავიდა (The scheduled time has passed)';
         elseif(($previousRequest['status']??'')!=='offered')$error='შეუძლებელია ამ სტატუსის დადასტურება (Request is not in offered state)';
         else {
             $request=$previousRequest;$request['status']='accepted';
@@ -80,7 +81,7 @@ try {
                 'place_title' => htmlspecialchars($reqData['place_title']),
                 'date_time' => htmlspecialchars($reqData['date_time']),
                 'meeting_point' => htmlspecialchars($reqData['meeting_point']),
-                'requester_phone' => htmlspecialchars($reqData['user_phone'])
+                'requester_phone' => ($reqData['contact_method'] ?? 'call') === 'chat' ? '' : htmlspecialchars((string)($reqData['user_phone'] ?? ''))
             ]);
         }
     }

@@ -48,7 +48,7 @@
             <button type="button" class="drawer-chat-photo-btn" onclick="document.getElementById('drawer-chat-photo-input').click()" title="<?php echo $is_en ? 'Send Photo' : 'ფოტოს გაგზავნა'; ?>">
               <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 18px; vertical-align: middle;">photo_camera</span>
             </button>
-            <input type="text" id="drawer-chat-input" class="drawer-chat-input" placeholder="<?php echo $is_en ? 'Type a message...' : 'ჩაწერეთ შეტყობინება...'; ?>" required autocomplete="off">
+            <input type="text" id="drawer-chat-input" class="drawer-chat-input" aria-label="<?php echo $is_en ? 'Message' : 'შეტყობინება'; ?>" enterkeyhint="send" autocomplete="off">
             <button type="submit" class="drawer-chat-send-btn" title="<?php echo $is_en ? 'Send' : 'გაგზავნა'; ?>">
               <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
             </button>

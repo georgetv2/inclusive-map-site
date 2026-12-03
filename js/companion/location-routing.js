@@ -98,7 +98,12 @@ function selectAddressSuggestion(name, lat, lng) {
   hideAutocompleteDropdown();
 }
 
+let activeRouteGeneration = 0;
+let activeRouteController = null;
 function clearActiveRoute() {
+  ++activeRouteGeneration;
+  activeRouteController?.abort();
+  activeRouteController = null;
   if (activeRouteLine) {
     if (map.getLayer('route-line-layer')) map.removeLayer('route-line-layer');
     if (map.getSource('route-line-source')) map.removeSource('route-line-source');
@@ -121,6 +126,8 @@ function clearActiveRoute() {
 // Draw a route line on the map between two coordinates
 async function drawRouteLine(startLatLng, destLatLng, req) {
   clearActiveRoute();
+  const generation = activeRouteGeneration;
+  const controller = activeRouteController = new AbortController();
   
   const start = [startLatLng[1], startLatLng[0]]; // [lng, lat]
   const dest = [destLatLng[1], destLatLng[0]]; // [lng, lat]
@@ -132,7 +139,7 @@ async function drawRouteLine(startLatLng, destLatLng, req) {
   homeEl.style.cursor = 'pointer';
   homeEl.innerHTML = `<div style="
     background: white; 
-    border: 2px solid #2563eb; 
+    border: 2px solid var(--palette-line,#e7e7e4);
     border-radius: 50%; 
     width: 36px; 
     height: 36px; 
@@ -140,7 +147,7 @@ async function drawRouteLine(startLatLng, destLatLng, req) {
     align-items: center; 
     justify-content: center; 
     font-size: 1.25rem; 
-    box-shadow: 0 4px 10px rgba(37, 99, 235, 0.4);
+    box-shadow: 0 4px 10px rgba(190,70,10, 0.4);
     animation: heartpulse 1.5s infinite;
     box-sizing: border-box;
   "><img src="/assets/fci/home.svg" style="width: 20px; height: 20px; vertical-align: middle; display: inline-block; " alt="" /></div>`;
@@ -165,18 +172,18 @@ async function drawRouteLine(startLatLng, destLatLng, req) {
 
     const startPopupHtml = `
       <div style="font-family: var(--font-firago); padding: 8px; max-width: 250px;">
-        <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px; color: #2563eb; font-weight: 700; font-size: 0.86rem;">
+        <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px; color: #be460a; font-weight: 700; font-size: 0.86rem;">
           <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 18px;">home_pin</span>
           <span>${isEn ? 'Meeting Point (Start)' : 'შეხვედრის ადგილი'}</span>
         </div>
-        <div style="font-size: 0.82rem; font-weight: 700; color: #0f172a; margin-bottom: 8px; line-height: 1.35;">
+        <div style="font-size: 0.82rem; font-weight: 700; color: #171717; margin-bottom: 8px; line-height: 1.35;">
           ${meetingAddr}
         </div>
-        <div style="display: flex; align-items: center; gap: 8px; background: rgba(2, 132, 199, 0.06); padding: 6px 8px; border-radius: 10px; border: 1px solid rgba(2, 132, 199, 0.15);">
-          <img src="${userAv}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1.5px solid #0284c7; background: white;" onerror="this.onerror=null; this.src='/hub_logo.png';" />
+        <div style="display: flex; align-items: center; gap: 8px; background: rgba(218,80,11, 0.06); padding: 6px 8px; border-radius: 10px; border: 1px solid var(--palette-line,#e7e7e4);">
+          <img src="${userAv}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--palette-line,#e7e7e4); background: white;" onerror="this.onerror=null; this.src='/hub_logo.png';" />
           <div style="flex: 1; min-width: 0;">
-            <div style="font-size: 0.66rem; color: #64748b; font-weight: 600;">${isEn ? 'Requester / PwD:' : 'შშმ პირი:'}</div>
-            <div style="font-size: 0.82rem; font-weight: 800; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${requesterName}</div>
+            <div style="font-size: 0.66rem; color: #737373; font-weight: 600;">${isEn ? 'Requester / PwD:' : 'შშმ პირი:'}</div>
+            <div style="font-size: 0.82rem; font-weight: 800; color: #171717; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${requesterName}</div>
           </div>
         </div>
         ${phoneHtml}
@@ -191,15 +198,18 @@ async function drawRouteLine(startLatLng, destLatLng, req) {
   try {
     const token = mapboxgl.accessToken || 'pk.eyJ1IjoiaW5jbHVzaXZlaHViIiwiYSI6ImNtcm8xZXdsZDNlajkzMHNlaTE5eGVkc28ifQ.CEx4DWcpAsggvvRoIQj4xA';
     const url = `https://api.mapbox.com/directions/v5/mapbox/walking/${start[0]},${start[1]};${dest[0]},${dest[1]}?geometries=geojson&access_token=${token}`;
-    const response = await fetch(url);
+    const response = await fetch(url, { signal: controller.signal });
     const data = await response.json();
     if (data.routes && data.routes.length > 0) {
       coords = data.routes[0].geometry.coordinates;
     }
   } catch (error) {
+    if (controller.signal.aborted || generation !== activeRouteGeneration) return;
     console.error("Mapbox Directions API failed, falling back to straight line:", error);
   }
 
+  if (generation !== activeRouteGeneration || controller.signal.aborted) return;
+  activeRouteController = null;
   map.addSource('route-line-source', {
     type: 'geojson',
     data: {
@@ -221,7 +231,7 @@ async function drawRouteLine(startLatLng, destLatLng, req) {
       'line-cap': 'round'
     },
     paint: {
-      'line-color': '#2563eb',
+      'line-color': '#be460a',
       'line-width': 4,
       'line-dasharray': [2, 2]
     }

@@ -1,7 +1,7 @@
 <!-- Help offers use the shared mission drawer. Mounted there on first open. -->
 <section id="drawer-view-volunteer-offer" class="drawer-view" data-mobile-window-back=".volunteer-offer-back">
   <div class="volunteer-offer-scroll">
-    <button type="button" class="volunteer-offer-back" onclick="closeAcceptRequestModal()"><?php echo $is_en ? '← Back to missions' : '← მისიებში დაბრუნება'; ?></button>
+    <button type="button" class="volunteer-offer-back" onclick="closeAcceptRequestModal()"><?php echo $is_en ? 'Back to missions' : 'მისიებში დაბრუნება'; ?></button>
     <div id="volunteer-accept-modal" class="volunteer-offer-content">
       <div id="volunteer-offer-intro">
         <h3 id="volunteer-offer-place" tabindex="-1"></h3>

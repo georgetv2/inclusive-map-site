@@ -17,7 +17,7 @@ export function initTourismJourney(ctx) {
   let reordering=false,reorderPreview=false,activeStep=1,stageFrame=0,pendingAction='',detailTourReturn=null;
   let actionError=null,selectedTourPlace='';
   let removedStops=null,saveReview=false,selectedDay=1,onlyDay=false;
-  const tourIcon=kind=>`<svg class="tm-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${({up:'<path d="m6 14 6-6 6 6"/>',down:'<path d="m6 10 6 6 6-6"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',back:'<path d="m12 5-7 7 7 7M5 12h14"/>',sort:'<path d="M8 4v16m-4-4 4 4 4-4M16 20V4m-4 4 4-4 4 4"/>',check:'<path d="m5 12 4 4L19 6"/>'})[kind]||'<path d="M5 12h14"/>'}</svg>`;
+  const tourIcon=kind=>`<svg class="tm-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${({up:'<path d="m6 14 6-6 6 6"/>',down:'<path d="m6 10 6 6 6-6"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',back:'<path d="m12 5-7 7 7 7M5 12h14"/>',sort:'<path d="M8 4v16m-4-4 4 4 4-4M16 20V4m-4 4 4-4 4 4"/>',plus:'<path d="M12 5v14M5 12h14"/>',route:'<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',check:'<path d="m5 12 4 4L19 6"/>'})[kind]||'<path d="M5 12h14"/>'}</svg>`;
   function styleTourIcons(){
     const icons={'[data-tour-up],[data-region-up]':'up','[data-tour-down],[data-region-down]':'down','[data-tour-remove],[data-region-remove]':'close'};
     for(const [selector,kind] of Object.entries(icons))host.querySelectorAll(selector).forEach(button=>{button.innerHTML=tourIcon(kind);});
@@ -75,7 +75,7 @@ export function initTourismJourney(ctx) {
     clearReturnContext();returnContext={...previous,target};
     const view=document.getElementById('drawer-view-'+target);if(!view)return;
     returnButton=document.createElement('button');returnButton.type='button';returnButton.className='tm-return-context';
-    returnButton.innerHTML=tourIcon('back')+'<span>'+esc(previous.place?t('ობიექტზე დაბრუნება','Back to place'):t('ჩემს ტურში დაბრუნება','Back to my tour'))+'</span>';
+    returnButton.innerHTML='<span>'+esc(previous.place?t('ობიექტზე დაბრუნება','Back to place'):t('ჩემს ტურში დაბრუნება','Back to my tour'))+'</span>';
     returnButton.addEventListener('click',returnToTourism);view.insertAdjacentElement('afterbegin',returnButton);
   }
   function closeRouteToTourismMap(){
@@ -105,6 +105,7 @@ export function initTourismJourney(ctx) {
   const placeTourEntry=()=>panel.querySelector(innerWidth<=768?'.tm-integrated-results-head':'.tm-integrated-intro').append(entry);
   placeTourEntry();window.addEventListener('resize',placeTourEntry,{passive:true});
   const host=document.createElement('section');host.id='tm-tour-journey';host.className='tm-journey';host.hidden=true;host.setAttribute('aria-label',t('ჩემი ტური','My tour'));panel.querySelector('.tm-integrated-controls').before(host);
+  let savedToursOpen=false;
   function syncPlanningStage(){
     if(typeof host.getBoundingClientRect!=='function'||host.hidden)return;
     const nav=host.querySelector('.tm-planning-steps');if(!nav)return;
@@ -118,8 +119,8 @@ export function initTourismJourney(ctx) {
   const announce=text=>{routeStatus=text;const el=host.querySelector('[data-journey-status]');if(el)el.textContent=actionError?'':text;};
   const persist=()=>{try{localStorage.setItem(key,JSON.stringify(state));}catch(e){}entry.textContent=t('ჩემი ტური','My tour')+' · '+state.stops.length;window.dispatchEvent(new Event('tourism-tour-updated'));};
   function invalidate(keepRemoval=false){if(!keepRemoval)removedStops=null;saveReview=false;actionError=null;generationMessage='';generationError=false;++revision;controller?.abort();busy=false;route=null;savedSignature='';routeStatus='';draw();persist();}
-  function setOpen(value){host.hidden=!value;entry.setAttribute('aria-expanded',String(value));panel.classList.toggle('tm-journey-open',value);}
-  function open(){setOpen(true);render();host.scrollIntoView({block:'nearest',behavior:'smooth'});}
+  function setOpen(value){if(!value)savedToursOpen=false;host.hidden=!value;entry.setAttribute('aria-expanded',String(value));panel.classList.toggle('tm-journey-open',value);}
+  function open(){savedToursOpen=false;setOpen(true);render();host.scrollIntoView({block:'nearest',behavior:'smooth'});}
   function add(place,openPlanner=true){if(state.stops.some(s=>s.id===place.id)){if(openPlanner)open();return;}state.stops.push({id:place.id,minutes:30});invalidate();if(openPlanner)open();}
   entry.addEventListener('click',()=>{setOpen(host.hidden);if(!host.hidden)render();});
   function minuteText(n){return Math.round(n)+' '+t('წთ','min');}
@@ -168,6 +169,7 @@ export function initTourismJourney(ctx) {
     size();if(typeof ResizeObserver!=='undefined'){stopsPreviewObserver=new ResizeObserver(size);stopsPreviewObserver.observe(list);}
   }
   function render(){
+    if(savedToursOpen)return;
     const sectionStates=new Map([...host.querySelectorAll('details[data-section]')].map(el=>[el.dataset.section,el.open]));
     const plan=planner.summary(state,route),visit=plan.visits,travel=plan.travel;
     const visibleStops=stopsExpanded?state.stops:state.stops.slice(0,4);
@@ -184,7 +186,7 @@ export function initTourismJourney(ctx) {
     const savedClean=!!savedId&&!!savedSignature;
     const saveButton=`<button type="button" data-tour-action="${savedId||saveReview?'save':'review-save'}" ${!state.stops.length||savedClean?'disabled':''}>${savedClean?t('✓ შენახულია','✓ Saved'):savedId?t('ცვლილებების შენახვა','Save changes'):saveReview?t('შენახვის დადასტურება','Confirm save'):t('ტურის შენახვა','Save tour')}</button>`;
     const status=`<p class="tm-tour-status${busy?' is-calculating':''}" aria-busy="${busy}" data-journey-status role="status" aria-live="polite">${actionError?'':esc(routeStatus)}</p>${actionError?`<div class="tm-action-error" role="alert"><span>${esc(actionError.message)}</span><button type="button" data-tour-action="${esc(actionError.action)}">${t('სცადე ხელახლა','Try again')}</button></div>`:''}`;
-    host.innerHTML=`<div class="tm-journey-back-row"><button type="button" data-tour-action="close">${tourIcon('back')}<span>${t('სიაში დაბრუნება','Back to places')}</span></button></div><div class="tm-journey-heading"><div><small>${t('შენი გასვლა','YOUR DAY OUT')}</small><h3>${t('ჩემი ტური','My tour')}</h3>${state.stops.length?`<p class="imv-tour-save-state${savedClean?' is-saved':''}">${savedClean?t('შენახულია ანგარიშში','Saved to your account'):t('შეიცავს შეუნახავ ცვლილებებს','Contains unsaved changes')}</p>`:''}</div></div>
+    host.innerHTML=`<div class="tm-journey-back-row"><button type="button" data-tour-action="close"><span>${t('სიაში დაბრუნება','Back to places')}</span></button><button type="button" data-tour-action="my-tours">${t('შენახული ტურები','Saved tours')}</button></div><div class="tm-journey-heading"><div><small>${t('შენი გასვლა','YOUR DAY OUT')}</small><h3>${t('ჩემი ტური','My tour')}</h3>${state.stops.length?`<p class="imv-tour-save-state${savedClean?' is-saved':''}">${savedClean?t('შენახულია ანგარიშში','Saved to your account'):t('შეიცავს შეუნახავ ცვლილებებს','Contains unsaved changes')}</p>`:''}</div></div>
       <nav class="tm-planning-steps" aria-label="${t('ტურის ეტაპები','Tour steps')}">${[t('დაგეგმე','Plan'),t('ადგილები','Places'),t('შეინახე','Save')].map((label,i)=>`<button type="button" data-tour-step="${i+1}" ${!state.stops.length&&i?'disabled':''} class="${activeStep===i+1?'is-current':''}" ${activeStep===i+1?'aria-current="step"':''}><span>${i+1}</span>${label}</button>`).join('')}</nav>
       ${removedStops?`<div class="tm-undo-removal" role="status"><span>${t('ადგილი ამოღებულია','Place removed')}</span><button type="button" data-tour-action="undo-remove">${t('დაბრუნება','Undo')}</button></div>`:''}
       <section class="tm-planning-section" data-planning-step="1">
@@ -224,7 +226,7 @@ ${renderGuide()}
       <section class="tm-save-review" tabindex="-1" aria-label="${t('გადაამოწმე შენახვამდე','Review before saving')}"><h4>${t('გადაამოწმე შენახვამდე','Review before saving')}</h4><dl><div><dt>${t('თარიღი','Date')}</dt><dd>${state.date?esc(dayLabel(1).split(' · ')[1]||state.date)+' '+esc(state.date.slice(0,4)):t('თარიღი არ აგირჩევია','No date chosen')}</dd></div><div><dt>${t('დაწყება','Start')}</dt><dd>${esc(state.time)}</dd></div><div><dt>${t('ადგილები','Places')}</dt><dd>${state.stops.length}</dd></div><div><dt>${t('ხანგრძლივობა','Duration')}</dt><dd>${plan.dayMode?plan.daysUsed+' '+t('დღე',plan.daysUsed===1?'day':'days')+' · ':''}${durationText(plan.total)}${plan.estimated?' · '+t('სავარაუდო','estimated'):''}</dd></div></dl>${plan.dayMode?`<p>${esc(activeTimeText(plan))}</p>`:''}</section>
 
       <div class="tm-tour-tools"><button type="button" data-tour-action="share" ${!state.stops.length?'disabled':''}>${t('ბმულის გაზიარება','Share link')}</button></div>
-      ${route?`<details class="tm-tour-analysis"><summary>${t('გზის დეტალები','Route details')}</summary><p>${t('ფერი აღნიშნავს დახრილობას: მწვანე — ნაკლები, ყვითელი — საშუალო, წითელი — არჩეულ ზღვარზე ციცაბო; ნაცრისფერი — მონაცემი არ არის.','Slope colours: green — low, yellow — moderate, red — above your limit; grey — missing data.')}</p><div data-tour-analysis></div><ol>${plan.legs.map((leg,i)=>`<li>${esc(name(leg.from))} → ${esc(name(leg.to))} · ${minuteText(leg.duration/60)} ${leg.transfer?t('საავტომობილო ტრანსფერი','Road transfer'):`<button type="button" data-tour-transit="${i}">${t('ტრანსპორტით მისვლა','Public transport')}</button>`}</li>`).join('')}</ol><p>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · <a href="https://openrouteservice.org/" target="_blank" rel="noopener">openrouteservice</a></p></details>`:''}</section><footer class="tm-tour-sticky-actions" ${!state.stops.length?'hidden':''}><div class="tm-tour-footer-summary"><strong>${state.stops.length} ${t('ადგილი','places')}</strong><span>${durationText(plan.total)}${plan.estimated?' ≈':''}</span></div>${status}<div class="tm-tour-footer-buttons">${routeButton}${saveButton}<button type="button" data-tour-action="guide">${t('მოითხოვე მეგზური','Request a companion')}</button></div>${savedId?`<button type="button" class="tm-saved-tours-link" data-tour-action="my-tours">${t('ჩემი ტურები','My tours')} →</button>`:''}</footer>`;
+      ${route?`<details class="tm-tour-analysis"><summary>${t('გზის დეტალები','Route details')}</summary><p>${t('ფერი აღნიშნავს დახრილობას: მწვანე — ნაკლები, ყვითელი — საშუალო, წითელი — არჩეულ ზღვარზე ციცაბო; ნაცრისფერი — მონაცემი არ არის.','Slope colours: green — low, yellow — moderate, red — above your limit; grey — missing data.')}</p><div data-tour-analysis></div><ol>${plan.legs.map((leg,i)=>`<li>${esc(name(leg.from))} → ${esc(name(leg.to))} · ${minuteText(leg.duration/60)} ${leg.transfer?t('საავტომობილო ტრანსფერი','Road transfer'):`<button type="button" data-tour-transit="${i}">${t('ტრანსპორტით მისვლა','Public transport')}</button>`}</li>`).join('')}</ol><p>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · <a href="https://openrouteservice.org/" target="_blank" rel="noopener">openrouteservice</a></p></details>`:''}</section><footer class="tm-tour-sticky-actions" ${!state.stops.length?'hidden':''}><div class="tm-tour-footer-summary"><strong>${state.stops.length} ${t('ადგილი','places')}</strong><span>${durationText(plan.total)}${plan.estimated?' ≈':''}</span></div>${status}<div class="tm-tour-footer-buttons">${routeButton}${saveButton}<button type="button" data-tour-action="guide">${t('მოითხოვე მეგზური','Request a companion')}</button></div>${savedId?`<button type="button" class="tm-saved-tours-link" data-tour-action="my-tours">${t('შენახული ტურები','Saved tours')}</button>`:''}</footer>`;
     if(route?.analysis)host.querySelector('[data-tour-analysis]').innerHTML=route.tools.summaryHtml(route.analysis,ctx.en);
     host.querySelectorAll('details[data-section]').forEach(el=>{if(sectionStates.has(el.dataset.section))el.open=sectionStates.get(el.dataset.section);});
     host.querySelector('.tm-tour-stops')?.classList?.toggle('is-reordering',reordering);
@@ -318,8 +320,8 @@ ${renderGuide()}
     }
     active=typeof window.tourismMapMode==='boolean'?window.tourismMapMode:panel.classList.contains('active')&&!document.querySelector('.desktop-left-column')?.classList.contains('drawer-closed');
     fit=pendingFit&&active;if(active)pendingFit=false;clearMarkers();
-    if(!map.getSource('tm-tour-route')){map.addSource('tm-tour-route',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'tm-tour-route-outline',type:'line',source:'tm-tour-route',paint:{'line-color':'#fff','line-width':8,'line-opacity':.9},layout:{'line-cap':'round','line-join':'round'}});map.addLayer({id:'tm-tour-route-line',type:'line',source:'tm-tour-route',filter:['!=',['get','level'],'transfer'],paint:{'line-width':4,'line-color':['match',['get','level'],'steep','#dc4545','moderate','#c38812','low','#13866a','#718096']},layout:{'line-cap':'round','line-join':'round'}});}
-    if(!map.getLayer('tm-tour-transfer-line'))map.addLayer({id:'tm-tour-transfer-line',type:'line',source:'tm-tour-route',filter:['==',['get','level'],'transfer'],paint:{'line-color':'#008fc8','line-width':4,'line-dasharray':[2,2]},layout:{'line-cap':'round','line-join':'round'}});
+    if(!map.getSource('tm-tour-route')){map.addSource('tm-tour-route',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'tm-tour-route-outline',type:'line',source:'tm-tour-route',paint:{'line-color':'#fff','line-width':8,'line-opacity':.9},layout:{'line-cap':'round','line-join':'round'}});map.addLayer({id:'tm-tour-route-line',type:'line',source:'tm-tour-route',filter:['!=',['get','level'],'transfer'],paint:{'line-width':4,'line-color':['match',['get','level'],'steep','#dc4545','moderate','#c38812','low','#13866a','#7f7f7f']},layout:{'line-cap':'round','line-join':'round'}});}
+    if(!map.getLayer('tm-tour-transfer-line'))map.addLayer({id:'tm-tour-transfer-line',type:'line',source:'tm-tour-route',filter:['==',['get','level'],'transfer'],paint:{'line-color':'#e8560c','line-width':4,'line-dasharray':[2,2]},layout:{'line-cap':'round','line-join':'round'}});
     map.getSource('tm-tour-route').setData({type:'FeatureCollection',features:active&&route&&!onlyDay?(route.renderFeatures|| (route.analysis.features.length?route.analysis.features:route.features)):[]});
     if(active)for(const id of ['tm-tour-route-outline','tm-tour-route-line','tm-tour-transfer-line'])map.moveLayer(id);
     if(!active)return;
@@ -390,12 +392,34 @@ ${renderGuide()}
     detailTourReturn={scroll:host.scrollTop,camera:ctx.map?.getCenter?{center:ctx.map.getCenter(),zoom:ctx.map.getZoom()}:null,placeId:id};ctx.selectPlace(place);
   }
   async function openMyTours(){
-    window.cabinetMissionsSubFilter='tours';window.cabinetMainTab='missions';
-    if(innerWidth<=768){
-      if(typeof window.openMobileMissions!=='function'||!await window.openMobileMissions(true))throw Error(t('ტურების ფანჯარა ვერ ჩაიტვირთა. სცადე ხელახლა.','Could not load your tours. Please try again.'));
-      ctx.closeDetail();window.togglePlacesDrawer?.(false);
-    }else{
-      ctx.closeDetail();window.switchDrawerView?.('cabinet',{source:'tourism-saved-tours'});window.togglePlacesDrawer?.(true);window.switchCabinetDrawerTab?.('missions');await window.loadDrawerMissions?.('tours');
+    savedToursOpen=true;
+    host.innerHTML=`<div class="tm-journey-back-row"><button type="button" data-tour-action="back-to-planner">${t('ტურის დაგეგმვაზე დაბრუნება','Back to planner')}</button></div>
+      <h3 class="tm-saved-tours-title" tabindex="-1">${t('შენახული ტურები','Saved tours')}</h3>
+      <div data-saved-tours-content aria-live="polite"><p>${t('ტურები იტვირთება…','Loading tours…')}</p></div>`;
+    host.scrollTop=0;
+    host.querySelector('.tm-saved-tours-title').focus({preventScroll:true});
+    const content=host.querySelector('[data-saved-tours-content]');
+    try{
+      const response=await fetch('/outing-api.php?mode=mine',{cache:'no-store'}),data=await response.json();
+      if(!response.ok||!data.ok)throw Error(t('ტურები ვერ ჩაიტვირთა.','Could not load saved tours.'));
+      if(!savedToursOpen||!content.isConnected)return;
+      const tours=(data.plans||[]).filter(plan=>plan.details?.tourism&&!plan.guide?.id);
+      if(!tours.length){
+        content.textContent=t('შენახული ტურები ჯერ არ გაქვს.','You have no saved tours yet.');
+        return;
+      }
+      const list=document.createElement('ul');list.className='tm-saved-tours-list';
+      for(const plan of tours){
+        const card=document.createElement('li');
+        card.innerHTML=`<button type="button" class="tm-saved-tour-open"><strong>${esc(plan.title||t('ტური','Tour'))}</strong><span>${(plan.stops||[]).length} ${t('ობიექტი','places')}${plan.visit_date?' · '+esc(plan.visit_date):''}</span></button>
+          <button type="button" class="tm-saved-tour-delete" data-outing-delete="${esc(plan.id)}">${t('წაშლა','Delete')}</button>`;
+        card.querySelector('.tm-saved-tour-open').onclick=()=>window.openTourismSavedPlan(plan);
+        list.append(card);
+      }
+      content.replaceChildren(list);
+    }catch(error){
+      if(!savedToursOpen||!content.isConnected)return;
+      content.innerHTML=`<p role="alert">${esc(t('ტურები ვერ ჩაიტვირთა.','Could not load saved tours.'))}</p><button type="button" class="tm-saved-tour-delete" data-tour-action="my-tours">${t('სცადე ხელახლა','Try again')}</button>`;
     }
   }
   host.addEventListener('click',async event=>{
@@ -410,6 +434,7 @@ ${renderGuide()}
       if(target.dataset.openTourPlace){openTourPlace(target.dataset.openTourPlace);return;}
       if(target.dataset.tourTransit!==undefined){const leg=planner.summary(state,route).legs[Number(target.dataset.tourTransit)];navigate(leg.from,leg.to,'bus');return;}
       const action=target.dataset.tourAction;
+      if(action==='back-to-planner'){open();host.querySelector('[data-tour-action="my-tours"]')?.focus();return;}
       if(action==='filter-day'){onlyDay=!onlyDay;const scroll=host.scrollTop;render();host.scrollTop=scroll;draw(true);return;}
       if(action==='undo-remove'&&removedStops){const previous=removedStops;state.stops=previous.stops;state.guideStop=previous.guideStop;invalidate();render();draw();return;}
       if(action==='review-save'){saveReview=true;const scroll=host.scrollTop;render();host.scrollTop=scroll;host.querySelector('[data-planning-step="3"]')?.scrollIntoView({block:'start',behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});if(!state.title.trim()){host.querySelector('[data-tour-field="title"]')?.reportValidity();host.querySelector('[data-tour-field="title"]')?.focus({preventScroll:true});return;}host.querySelector('.tm-save-review')?.focus({preventScroll:true});return;}
@@ -465,14 +490,14 @@ ${renderGuide()}
     currentDetailPlace=place;selectedTourPlace=place.id;document.querySelectorAll?.('[data-tour-pin-place]').forEach(pin=>{pin.classList.toggle('is-selected',pin.dataset.tourPinPlace===place.id);});host.querySelectorAll('[data-tour-place-id]').forEach(card=>card.classList.toggle('is-selected',card.dataset.tourPlaceId===place.id));
     if(!host.hidden){
       if(!detailTourReturn)detailTourReturn={scroll:host.scrollTop,camera:null,placeId:place.id};
-      const back=document.createElement('button');back.type='button';back.className='tm-back-to-tour';back.innerHTML=tourIcon('back')+'<span>'+t('ჩემს ტურში დაბრუნება','Back to my tour')+'</span>';back.setAttribute('aria-label',t('ჩემს ტურში დაბრუნება','Back to my tour'));
+      const back=document.createElement('button');back.type='button';back.className='tm-back-to-tour';back.innerHTML='<span>'+t('ჩემს ტურში დაბრუნება','Back to my tour')+'</span>';back.setAttribute('aria-label',t('ჩემს ტურში დაბრუნება','Back to my tour'));
       back.onclick=()=>{const previous=detailTourReturn;detailTourReturn=null;ctx.closeDetail();setOpen(true);requestAnimationFrame(()=>{host.scrollTop=previous?.scroll||0;if(previous?.camera)ctx.map?.jumpTo(previous.camera);host.querySelector('[data-open-tour-place="'+(previous?.placeId||'')+'"]')?.focus({preventScroll:true});syncPlanningStage();});};
       const headerBack=document.querySelector?.('.tm-tourism-detail-back');
       if(headerBack){headerBack.innerHTML=back.innerHTML;headerBack.setAttribute('aria-label',t('ჩემს ტურში დაბრუნება','Back to my tour'));headerBack.onclick=back.onclick;}else detail.insertAdjacentElement('afterbegin',back);
     }
     clearFacilities();
-    const actions=document.createElement('div');actions.className='tm-tour-detail-actions';actions.innerHTML=`<button type="button" data-tour-add>${t('ტურში დამატება','Add to my tour')}</button><button type="button" data-tour-navigate>${t('როგორ მივიდე','Directions')}</button><button type="button" data-tour-listen>${t('მოსმენა','Listen')}</button>`;detail.querySelector('.tm-detail-city').after(actions);
-    actions.querySelector('[data-tour-add]').onclick=()=>{add(place);ctx.closeDetail();draw();};actions.querySelector('[data-tour-navigate]').onclick=()=>navigate(null,place);actions.querySelector('[data-tour-listen]').onclick=()=>listen(place,actions.querySelector('[data-tour-listen]'));
+    const actions=document.createElement('div');actions.className='tm-tour-detail-actions';actions.innerHTML=`<button type="button" data-tour-add>${tourIcon('plus')}<span>${t('ტურში დამატება','Add to my tour')}</span></button><button type="button" data-tour-navigate>${tourIcon('route')}<span>${t('როგორ მივიდე','Directions')}</span></button>`;detail.querySelector('.tm-detail-city').after(actions);
+    actions.querySelector('[data-tour-add]').onclick=()=>{add(place);ctx.closeDetail();draw();};actions.querySelector('[data-tour-navigate]').onclick=()=>navigate(null,place);
     const passport=place.passport||{},data=passport.details||{},section=document.createElement('details');section.className='tm-passport tm-detail-options';
     section.innerHTML=`<summary>${t('ხელმისაწვდომობის დეტალები','Accessibility details')}</summary><p class="tm-passport-source">${passport.source==='administration'?t('ინფორმაცია მოწოდებულია ადმინისტრაციის მიერ','Information supplied by the administration'):t('მითითებული ინფორმაცია','Recorded information')}${passport.date?' · '+esc(String(passport.date).slice(0,10)):''}</p><dl>${Object.entries(detailLabels).map(([key,label])=>`<div><dt>${label}</dt><dd class="${data[key]==='yes'?'known':''}">${({yes:t('კი','Yes'),no:t('არა','No'),partial:t('ნაწილობრივ','Partial')})[data[key]]||t('დასაზუსტებელია','Not recorded')}</dd></div>`).join('')}<div><dt>${t('საფარი','Surface')}</dt><dd>${esc(({asphalt:t('ასფალტი','Asphalt'),paved:t('მყარი საფარი','Paved'),cobblestone:t('ქვაფენილი','Cobblestone'),gravel:t('ხრეში','Gravel'),ground:t('გრუნტი','Ground')})[data.surface]||t('დასაზუსტებელია','Not recorded'))}</dd></div></dl>${data[ctx.en?'noteEn':'noteKa']?`<p>${esc(data[ctx.en?'noteEn':'noteKa'])}</p>`:''}${passport.openData?`<details><summary>${t('ღია წყაროს ჩანაწერი','Open-data record')}</summary><p>${esc(Object.entries(passport.openData.tags||{}).map(([k,v])=>k+': '+v).join(' · '))}</p><a href="${esc(passport.openData.sourceUrl)}" target="_blank" rel="noopener">OpenStreetMap ↗</a><small>${esc(String(passport.openData.date||'').slice(0,10))}</small></details>`:''}`;
     detail.querySelector('.tm-accessibility').after(section);
@@ -495,23 +520,6 @@ ${renderGuide()}
       map.fitBounds(bounds,{padding:{left:innerWidth>768?Math.min(innerWidth*.6,900):30,right:40,top:60,bottom:innerWidth<=768?Math.min(innerHeight*.5,400):60},maxZoom:16,duration:500});facilityButton.setAttribute('aria-pressed','true');
     };
   }
-  let speakingButton=null,audio=null;
-  function stopAudio(){audio?.pause();audio=null;window.speechSynthesis?.cancel();if(speakingButton){speakingButton.textContent=t('მოსმენა','Listen');speakingButton.setAttribute('aria-pressed','false');speakingButton=null;}}
-  async function listen(place,button){
-    if(button===speakingButton){stopAudio();return;}stopAudio();speakingButton=button;button.textContent=t('შეჩერება','Stop');button.setAttribute('aria-pressed','true');
-    const url=place.accessProfile?.[ctx.en?'audioEn':'audioKa'];
-    if(url){audio=new Audio(url);audio.onended=stopAudio;audio.onerror=()=>{stopAudio();button.textContent=t('აუდიო ვერ ჩაიტვირთა','Audio unavailable');};audio.play().catch(audio.onerror);return;}
-    if(!window.speechSynthesis){stopAudio();button.textContent=t('მოსმენა მიუწვდომელია','Audio unavailable');return;}
-    let voices=speechSynthesis.getVoices();
-    if(!voices.length)voices=await new Promise(resolve=>{
-      const finish=()=>{clearTimeout(timer);speechSynthesis.removeEventListener('voiceschanged',finish);resolve(speechSynthesis.getVoices());};
-      const timer=setTimeout(finish,1500);speechSynthesis.addEventListener('voiceschanged',finish,{once:true});
-    });
-    if(speakingButton!==button)return;
-    const voice=voices.find(v=>v.lang.toLowerCase().startsWith(ctx.en?'en':'ka'));
-    if(!voice){stopAudio();button.textContent=t('მოწყობილობას ქართული ხმა არ აქვს','No English voice on this device');return;}
-    const speech=new SpeechSynthesisUtterance(name(place)+'. '+(ctx.en?place.description:place.descriptionKa||place.description));speech.voice=voice;speech.lang=ctx.en?'en-US':'ka-GE';speech.onend=stopAudio;speech.onerror=stopAudio;speechSynthesis.speak(speech);
-  }
   window.imvTourismEnhance=enhance;
   window.isTourismPlaceInTour=id=>state.stops.some(stop=>stop.id===id);
   window.addTourismPlaceToTour=(id,openPlanner=true)=>{const p=at(id);if(p)add(p,openPlanner);};
@@ -521,12 +529,13 @@ ${renderGuide()}
     state=clean({...plan.details.tourism,stops,title:plan.title||'',date:plan.visit_date,time:plan.details.start_time});
     invalidate();savedId=plan.id||'';savedCode=plan.tour_code||'';savedSignature=savedId?'loaded':'';ctx.closeDetail();window.switchDrawerView?.('tourism','open');window.togglePlacesDrawer?.(true);open();draw(true);
   };
-  window.addEventListener('tourism-mode',event=>{active=event.detail.active;if(!active){stopAudio();clearFacilities();if(collapsedRouteContext)turnOffCollapsedRoute();}draw();});
+  window.addEventListener('tourism-mode',event=>{active=event.detail.active;if(!active){clearFacilities();if(collapsedRouteContext)turnOffCollapsedRoute();}draw();});
   window.addEventListener('tourism-map-ready',()=>draw());
-  window.addEventListener('outing-plan-deleted',event=>{if(savedId===event.detail?.id){savedId='';savedCode='';savedSignature='';if(!host.hidden)render();}});
-  window.addEventListener('tourism-detail-closed',()=>{stopAudio();clearFacilities();if(detailTourReturn){const scroll=detailTourReturn.scroll;detailTourReturn=null;requestAnimationFrame(()=>{if(!host.hidden)host.scrollTop=scroll;});}});
+  window.addEventListener('outing-plan-deleted',event=>{if(savedId===event.detail?.id){savedId='';savedCode='';savedSignature='';if(!host.hidden)render();}if(savedToursOpen)void openMyTours();});
+  window.addEventListener('imv:account-logout',()=>{if(savedToursOpen){setOpen(false);host.replaceChildren();}});
+  window.addEventListener('tourism-detail-closed',()=>{clearFacilities();if(detailTourReturn){const scroll=detailTourReturn.scroll;detailTourReturn=null;requestAnimationFrame(()=>{if(!host.hidden)host.scrollTop=scroll;});}});
   const poll=setInterval(async()=>{if(!active||document.hidden)return;try{const r=await fetch('/tourism-data.php?mode=barriers',{cache:'no-store'});if(!r.ok)return;const data=await r.json(),next=JSON.stringify(data.barriers);barriersAvailable=data.barriersAvailable;if(next!==signature){signature=next;barriers=data.barriers||[];if(route&&!busy)await calculate();}}catch(e){}},90000);
-  window.addEventListener('pagehide',event=>{stopAudio();if(!event.persisted)clearInterval(poll);controller?.abort();},{once:true});
+  window.addEventListener('pagehide',event=>{if(!event.persisted)clearInterval(poll);controller?.abort();},{once:true});
   persist();if(shared)open();draw();
   // Slow upstream refreshes never delay the catalogue, map or itinerary controls.
   fetch('/tourism-data.php?mode=sync',{cache:'no-store'}).then(r=>r.json()).then(async result=>{

@@ -1,5 +1,6 @@
 <?php if ($active_tab === 'chats' || $active_tab === 'chat_messages'): ?>
             <?php
+            require_once dirname(__DIR__, 2) . '/image-storage.php';
             // Group chats by request_id
             $grouped_chats = [];
             foreach ($chats as $msg) {
@@ -130,10 +131,11 @@
                                                     <?= htmlspecialchars($m['message']) ?>
                                                 </div>
                                             <?php endif; ?>
-                                            <?php if (!empty($m['image_url'])): ?>
+                                            <?php $attachment = imv_chat_attachment_url($m['image_url'] ?? '', (string)($m['sender_id'] ?? '')); ?>
+                                            <?php if ($attachment !== ''): ?>
                                                 <div style="margin-top: 6px;">
-                                                    <a href="../<?= htmlspecialchars($m['image_url']) ?>" target="_blank">
-                                                        <img src="../<?= htmlspecialchars($m['image_url']) ?>" style="max-width: 220px; max-height: 160px; border-radius: 8px; border: 1px solid #cbd5e1; box-shadow: 0 2px 6px rgba(0,0,0,0.08);">
+                                                    <a href="<?= htmlspecialchars($attachment) ?>" target="_blank" rel="noopener noreferrer">
+                                                        <img src="<?= htmlspecialchars($attachment) ?>" style="max-width: 220px; max-height: 160px; border-radius: 8px; border: 1px solid #cbd5e1; box-shadow: 0 2px 6px rgba(0,0,0,0.08);">
                                                     </a>
                                                 </div>
                                             <?php endif; ?>
@@ -151,4 +153,3 @@
         <?php endif; ?>
     </div>
 
-    

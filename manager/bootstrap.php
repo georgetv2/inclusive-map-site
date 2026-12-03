@@ -1,12 +1,17 @@
 <?php
 require_once dirname(__DIR__) . '/session_helper.php';
+require_once __DIR__ . '/session-policy.php';
 require_once __DIR__ . '/db_bridge.php';
 require_once dirname(__DIR__) . '/place-photo-storage.php';
+require_once dirname(__DIR__) . '/document-access.php';
+require_once dirname(__DIR__) . '/app/Support/VenueAccessVisibility.php';
 if (empty($_SESSION['csrf_token'])) { $_SESSION['csrf_token'] = bin2hex(random_bytes(32)); }
 header('X-Frame-Options: SAMEORIGIN');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
-if ((isset($_GET['action']) || isset($_POST['action'])) && empty($_SESSION['logged_in'])) {
+header('Cache-Control: private, no-store');
+$post = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
+if (empty($_SESSION['logged_in']) && (isset($_GET['action']) || isset($_POST['action']) || ($post && !isset($_POST['login'])))) {
     http_response_code(403);
     header('Content-Type: text/plain; charset=utf-8');
     exit('Forbidden');
@@ -37,42 +42,27 @@ function save_json($path, $data) {
     return manager_save_json($path, $data);
 }
 
-// Load current data
-$places = manager_read_json(DB_PATH);
-$categories = manager_read_json(CATS_PATH);
-$site_config = manager_read_json(CONFIG_PATH);
-$scans = manager_read_json(SCANS_PATH);
-$volunteer_requests = manager_read_json(REQUESTS_PATH);
-$users = manager_read_json(USERS_PATH);
-$reviews = manager_read_json(REVIEWS_PATH);
-$chats = manager_read_json(CHATS_PATH);
-$place_requests = manager_read_json(PLACE_REQUESTS_PATH);
-require_once __DIR__ . '/../mail_helper.php';
-maps_sync_email_templates();
-$templates = manager_read_json(TEMPLATES_PATH);
-
 // Handle logout
 if (isset($_GET['action']) && $_GET['action'] == 'logout') {
+    if (!empty($_SESSION['logged_in'])) maps_security_audit('logout', 'manager', 'completed', 'admin');
     session_destroy();
     header('Location: index.php');
     exit;
 }
 
-$adminPasswordHash = @file_get_contents(dirname(__DIR__, 2) . '/.maps_manager_password_hash');
-$adminPasswordHash = is_string($adminPasswordHash) ? trim($adminPasswordHash) : '';
-
 // Handle login submission
 $error = '';
 if (isset($_POST['login'])) {
+    $adminPasswordHash = imv_manager_password_hash();
     $user = $_POST['username'] ?? '';
     $pass = $_POST['password'] ?? '';
     require_once __DIR__.'/login-throttle.php';
     try { $loginResult=imv_manager_login_attempt((string)($_SERVER['REMOTE_ADDR']??'unknown'),is_string($user)?$user:'',is_string($pass)?$pass:'',$adminPasswordHash,time()); }
     catch (Throwable $e) { error_log('Manager login protection: '.$e->getMessage()); $loginResult='unavailable'; }
+    maps_security_audit('login', 'manager', $loginResult, $loginResult === 'valid' ? 'admin' : '');
     if ($loginResult === 'valid') {
         session_regenerate_id(true);
-        $_SESSION['logged_in'] = true;
-        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+        imv_manager_session_begin($adminPasswordHash, time());
         header('Location: index.php');
         exit;
     } elseif ($loginResult === 'limited') {
@@ -94,7 +84,7 @@ if (!isset($_SESSION['logged_in']) || !$_SESSION['logged_in']) {
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>შესვლა | Maps Admin</title>
+        <title>შესვლა | Inclusive Map-ის ადმინისტრაცია</title>
         <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
         <style>
             :root {
@@ -203,9 +193,9 @@ if (!isset($_SESSION['logged_in']) || !$_SESSION['logged_in']) {
         </style>
     </head>
     <body>
-        <div class="login-card">
-            <h1 class="logo-title">Inclusive Hub</h1>
-            <p class="logo-sub">Maps Administration Portal</p>
+        <main class="login-card">
+            <h1 class="logo-title">Inclusive Map</h1>
+            <p class="logo-sub">ადმინისტრაციის პანელი</p>
             
             <?php if ($error): ?>
                 <div class="error-banner"><?= htmlspecialchars($error) ?></div>
@@ -213,17 +203,17 @@ if (!isset($_SESSION['logged_in']) || !$_SESSION['logged_in']) {
 
             <form method="POST">
                 <div class="form-group">
-                    <label>Username</label>
-                    <input type="text" name="username" required autocomplete="off">
+                    <label for="manager-username">მომხმარებელი</label>
+                    <input id="manager-username" type="text" name="username" required autocomplete="username">
                 </div>
                 <div class="form-group">
-                    <label>Password</label>
-                    <input type="password" name="password" required>
+                    <label for="manager-password">პაროლი</label>
+                    <input id="manager-password" type="password" name="password" required autocomplete="current-password">
                 </div>
-                <button type="submit" name="login" class="btn-login">Login Dashboard</button>
+                <button type="submit" name="login" class="btn-login">შესვლა</button>
             </form>
             <a href="/" style="display:inline-block;margin-top:18px;color:var(--primary);font-size:0.9rem;text-decoration:none;">← საიტზე დაბრუნება</a>
-        </div>
+        </main>
     
 </body>
     </html>
@@ -231,14 +221,30 @@ if (!isset($_SESSION['logged_in']) || !$_SESSION['logged_in']) {
     exit;
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $postedCsrf = (string)($_POST['csrf_token'] ?? '');
-    if (!hash_equals($_SESSION['csrf_token'], $postedCsrf)) {
+if ($post) {
+    $postedCsrf = $_POST['csrf_token'] ?? '';
+    if (!is_string($postedCsrf) || !hash_equals($_SESSION['csrf_token'], $postedCsrf)) {
+        maps_security_audit('admin_action', 'manager', 'invalid_csrf', 'admin');
         http_response_code(403);
         header('Content-Type: text/plain; charset=utf-8');
         exit('Invalid request token');
     }
+    maps_security_audit('admin_action', 'manager', 'authorized', 'admin', maps_security_manager_operation($_POST));
 }
+
+// Access and CSRF checks must finish before private records are loaded.
+$places = manager_read_json(DB_PATH);
+$categories = manager_read_json(CATS_PATH);
+$site_config = manager_read_json(CONFIG_PATH);
+$scans = manager_read_json(SCANS_PATH);
+$volunteer_requests = manager_read_json(REQUESTS_PATH);
+$users = manager_read_json(USERS_PATH);
+$reviews = manager_read_json(REVIEWS_PATH);
+$chats = manager_read_json(CHATS_PATH);
+$place_requests = manager_read_json(PLACE_REQUESTS_PATH);
+require_once __DIR__ . '/../mail_helper.php';
+maps_sync_email_templates();
+$templates = manager_read_json(TEMPLATES_PATH);
 
 require __DIR__ . '/actions.php';
 if (($_GET['tab'] ?? '') === 'tourism' || isset($_POST['tourism_action'])) require __DIR__ . '/tourism-admin.php';

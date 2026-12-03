@@ -51,14 +51,14 @@
                     <span id="drawer-cab-vol-hours">0</span>
                     <span style="font-size: 0.76rem; font-weight: 600;" id="txt-cab-hrs-unit"><?php echo $is_en ? 'hrs' : 'სთ'; ?></span>
                   </div>
-                  <div style="font-size: 0.7rem; color: #64748b; font-weight: 600; margin-top: 2px;" id="txt-cab-vol-hours-label"><?php echo $is_en ? 'Time Contributed' : 'გატარებული დრო'; ?></div>
+                  <div style="font-size: 0.7rem; color: #737373; font-weight: 600; margin-top: 2px;" id="txt-cab-vol-hours-label"><?php echo $is_en ? 'Time Contributed' : 'გატარებული დრო'; ?></div>
                 </div>
-                <div style="background: rgba(2, 132, 199, 0.08); border: 1px solid rgba(2, 132, 199, 0.2); border-radius: 12px; padding: 8px 10px; text-align: center;">
-                  <div style="font-size: 1.15rem; font-weight: 800; color: #0284c7; display: flex; align-items: center; justify-content: center; gap: 3px;">
+                <div style="background: rgba(218,80,11, 0.08); border: 1px solid rgba(218,80,11, 0.2); border-radius: 12px; padding: 8px 10px; text-align: center;">
+                  <div style="font-size: 1.15rem; font-weight: 800; color: #da500b; display: flex; align-items: center; justify-content: center; gap: 3px;">
                     <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 18px;">task_alt</span>
                     <span id="drawer-cab-vol-missions">0</span>
                   </div>
-                  <div style="font-size: 0.7rem; color: #64748b; font-weight: 600; margin-top: 2px;" id="txt-cab-vol-missions-label"><?php echo $is_en ? 'Completed Missions' : 'შესრულებული მისია'; ?></div>
+                  <div style="font-size: 0.7rem; color: #737373; font-weight: 600; margin-top: 2px;" id="txt-cab-vol-missions-label"><?php echo $is_en ? 'Completed Missions' : 'შესრულებული მისია'; ?></div>
                 </div>
               </div>
             </div>
@@ -75,10 +75,15 @@
             </section>
           </div>
 
-          <section id="volunteer-training-card" data-volunteer-training-card hidden style="margin:0 0 18px;padding:20px;border:1px solid var(--border,#dbe7ef);border-radius:18px;background:var(--card-bg,#f1f7fb);color:var(--text,#142438);">
+<section class="community-contributions"><strong data-community-contributions-title><?php echo $is_en?'My accessibility contributions':'ჩემ მიერ დამატებული ადაპტაციები'; ?></strong><div data-community-contribution-list><p><?php echo $is_en?'Loading…':'იტვირთება…'; ?></p></div></section>
+<section class="verification-program-card" style="margin:0 0 18px;padding:18px;border:1px solid var(--border,#fddfd1);border-radius:14px;background:var(--card-bg,var(--background,#fff));color:var(--text);">
+<strong data-verification-program-title style="display:block;font-size:15px;margin-bottom:8px"><?php echo $is_en?'Accessibility verification programme':'ადაპტაციის გადამოწმების პროგრამა'; ?></strong>
+<p data-verification-program-body style="font-size:13px;line-height:1.7;margin:0 0 12px"><?php echo $is_en?'Choose a place on the Verify map and submit a check. Programme submissions are kept in Verify.':'Verify-ში შეარჩიე ობიექტი რუკაზე და გააგზავნე შემოწმება. პროგრამის განაცხადები Verify-ში ინახება.'; ?></p>
+<a data-verification-program-link href="https://verify.inclusivemap.app/" style="display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 14px;border:1px solid var(--border,#fddfd1);border-radius:9px;color:var(--text);font-size:13px;font-weight:600;text-decoration:none"><?php echo $is_en?'Open Verify':'Verify-ის გახსნა'; ?></a></section>
+          <section id="volunteer-training-card" data-volunteer-training-card hidden style="margin:0 0 18px;padding:20px;border:1px solid var(--border,#fddfd1);border-radius:18px;background:var(--card-bg,#f6f6f6);color:var(--text,#232323);">
             <strong style="display:block;font-size:1rem;margin-bottom:6px;"><?= $is_en?'Get ready to be a companion':'მოემზადე მეგზურობისთვის' ?></strong>
             <p style="margin:0 0 12px;font-size:0.85rem;line-height:1.6;" data-training-status><?= $is_en?'6 short lessons · scenario questions · saved progress':'6 მოკლე გაკვეთილი · სიტუაციური კითხვები · შენახული პროგრესი' ?></p>
-            <a href="/volunteer-training.php<?= $is_en?'?lang=en':'' ?>" data-open-volunteer-training style="display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 16px;border-radius:11px;background:#102238;color:#fff;text-decoration:none;font-size:0.85rem;font-weight:600;"><?= $is_en?'Start / continue course':'დაწყება / გაგრძელება' ?></a>
+            <a href="/volunteer-training.php<?= $is_en?'?lang=en':'' ?>" data-open-volunteer-training style="display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 16px;border-radius:11px;background:#212121;color:#fff;text-decoration:none;font-size:0.85rem;font-weight:600;"><?= $is_en?'Start / continue course':'დაწყება / გაგრძელება' ?></a>
           </section>
           <!-- PANEL 1: MISSIONS & REQUESTS -->
           <div id="drawer-cabinet-missions-panel">
@@ -93,22 +98,17 @@
 
               <!-- Status Subfilter Tabs Bar -->
               <div class="drawer-status-tabs" id="drawer-cabinet-status-tabs">
-                <button type="button" class="drawer-status-tab active" id="drawer-subfilter-offered" onclick="setDrawerCabinetSubFilter('offered')">
-                  <span class="drawer-status-tab-text"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 16px; color: #eab308; vertical-align: middle; margin-right: 3px;">waving_hand</span> <span class="drawer-status-tab-label"><?php echo $is_en ? 'Offers' : 'შეთავაზებები'; ?></span></span>
-                  <span class="drawer-tab-badge" id="drawer-cnt-offered">0</span>
-                </button>
-                <button type="button" class="drawer-status-tab" id="drawer-subfilter-active" onclick="setDrawerCabinetSubFilter('active')">
-                  <span class="drawer-status-tab-text"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 16px; color: #16a34a; vertical-align: middle; margin-right: 3px;">check_circle</span> <span class="drawer-status-tab-label"><?php echo $is_en ? 'Active' : 'დადასტურებული'; ?></span></span>
-                  <span class="drawer-tab-badge" id="drawer-cnt-active">0</span>
-                </button>
-                <button type="button" class="drawer-status-tab" id="drawer-subfilter-pending" onclick="setDrawerCabinetSubFilter('pending')">
-                  <span class="drawer-status-tab-text"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 16px; color: #f59e0b; vertical-align: middle; margin-right: 3px;">schedule</span> <span class="drawer-status-tab-label"><?php echo $is_en ? 'Pending' : 'მოლოდინში'; ?></span></span>
-                  <span class="drawer-tab-badge" id="drawer-cnt-pending">0</span>
-                </button>
-                <button type="button" class="drawer-status-tab" id="drawer-subfilter-completed" onclick="setDrawerCabinetSubFilter('completed')">
-                  <span class="drawer-status-tab-text"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 16px; color: #64748b; vertical-align: middle; margin-right: 3px;">task_alt</span> <span class="drawer-status-tab-label"><?php echo $is_en ? 'Completed' : 'შესრულებული'; ?></span></span>
-                  <span class="drawer-tab-badge" id="drawer-cnt-completed">0</span>
-                </button>
+                <?php
+                $missionTabs = require __DIR__ . '/../mission-status-icons.php';
+                foreach ($missionTabs as $status => [$english, $georgian, $icon, $svg]): ?>
+                  <button type="button" class="drawer-status-tab<?= $status === 'offered' ? ' active' : '' ?>" id="drawer-subfilter-<?= $status ?>" data-mission-icon="<?= $icon ?>" aria-pressed="<?= $status === 'offered' ? 'true' : 'false' ?>"<?= in_array($status, ['friends', 'tours'], true) ? ' style="display: none"' : '' ?> onclick="setDrawerCabinetSubFilter('<?= $status ?>')">
+                    <span class="drawer-status-tab-text">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><?= $svg ?></svg>
+                      <span class="drawer-status-tab-label"><?= $is_en ? $english : $georgian ?></span>
+                    </span>
+                    <span class="drawer-tab-badge" id="drawer-cnt-<?= $status ?>">0</span>
+                  </button>
+                <?php endforeach; ?>
               </div>
 
               <!-- Status Explanation Hint -->
@@ -124,7 +124,6 @@
           <div id="drawer-cabinet-profile-panel" style="display: none;">
             <div class="drawer-cabinet-profile-back-bar" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; padding: 10px 14px; background: rgba(0,0,0,0.03); border: 1px solid var(--border); border-radius: 14px;">
               <button type="button" class="drawer-btn-secondary" onclick="switchCabinetDrawerTab('missions')" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 10px; font-size: 0.8rem; font-weight: 700; border: 1px solid var(--border); background: var(--bg-card); color: var(--heading); cursor: pointer; transition: all 0.2s ease;">
-                <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 18px;">arrow_back</span>
                 <span><?php echo $is_en ? 'Back to Missions' : 'უკან მისიებზე'; ?></span>
               </button>
               <span style="font-size: 0.84rem; font-weight: 700; color: var(--heading);"><?php echo $is_en ? 'Edit Profile' : 'პროფილის რედაქტირება'; ?></span>
@@ -174,7 +173,7 @@
               <!-- Beneficiary / Wheelchair Specific Section -->
               <div class="drawer-section-card" id="drawer-edit-section-wheelchair">
                 <div class="drawer-section-title">
-                  <span class="a11y-icon" aria-hidden="true" style="font-size: 20px; vertical-align: middle; color: var(--primary, #0284c7);" data-a11y-icon="wheelchair"></span>
+                  <span class="a11y-icon" aria-hidden="true" style="font-size: 20px; vertical-align: middle; color: var(--primary, #da500b);" data-a11y-icon="wheelchair"></span>
                   <h4><?php echo $is_en ? 'Accessibility & Mobility Needs' : 'გადაადგილება & საჭიროებები'; ?></h4>
                 </div>
 
@@ -289,7 +288,7 @@
 
                 <div class="drawer-form-group">
                   <label for="drawer-edit-new-password" class="drawer-form-label"><?php echo $is_en ? 'New Password' : 'ახალი პაროლი'; ?></label>
-                  <div class="drawer-profile-field-wrap"><span class="material-symbols-rounded" aria-hidden="true">shield</span><input type="password" id="drawer-edit-new-password" class="drawer-form-input" placeholder="<?php echo $is_en ? 'Min 6 characters' : 'მინიმუმ 6 სიმბოლო'; ?>"></div>
+                  <div class="drawer-profile-field-wrap"><span class="material-symbols-rounded" aria-hidden="true">shield</span><input type="password" id="drawer-edit-new-password" class="drawer-form-input" placeholder="<?php echo $is_en ? 'Min 10 characters' : 'მინიმუმ 10 სიმბოლო'; ?>"></div>
                 </div>
               </div>
 
@@ -300,7 +299,7 @@
                     <span class="material-symbols-rounded" aria-hidden="true" style="color: #e11d48; font-size: 22px;">warning</span>
                     <h4 style="color: #dc2626; margin: 0; font-size: 0.96rem; font-weight: 700;"><?php echo $is_en ? 'Account Erasure (Right to be Forgotten)' : 'ანგარიშისა და მონაცემების წაშლა'; ?></h4>
                   </div>
-                  <p style="font-size: 0.82rem; color: var(--text-light, #64748b); line-height: 1.5; margin: 0 0 14px 0;">
+                  <p style="font-size: 0.82rem; color: var(--text-light, #737373); line-height: 1.5; margin: 0 0 14px 0;">
                     <?php echo $is_en ? 'Permanently delete your profile, assistance needs, and history from the platform in accordance with the Law of Georgia on Personal Data Protection. This action is irreversible.' : 'სამუდამოდ წაშალეთ თქვენი ანგარიში, პირადი მონაცემები, საჭიროებები და ისტორია „პერსონალურ მონაცემთა დაცვის შესახებ“ კანონის შესაბამისად. აღნიშნული ქმედება შეუქცევადია.'; ?>
                   </p>
                   <button type="button" class="drawer-btn-danger" onclick="confirmDeleteUserAccount()" style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 12px; background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; font-size: 0.84rem; font-weight: 600; cursor: pointer; transition: all 0.2s ease;">

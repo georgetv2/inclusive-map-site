@@ -1,4 +1,41 @@
 document.addEventListener("DOMContentLoaded", function() {
+            const menuToggle = document.getElementById('manager-menu-toggle');
+            const sidebar = document.getElementById('manager-sidebar');
+            if (menuToggle && sidebar) {
+                const setMenuOpen = (open) => {
+                    sidebar.classList.toggle('is-open', open);
+                    menuToggle.setAttribute('aria-expanded', String(open));
+                };
+                menuToggle.addEventListener('click', () => setMenuOpen(!sidebar.classList.contains('is-open')));
+                document.addEventListener('keydown', (event) => {
+                    if (event.key !== 'Escape' || !sidebar.classList.contains('is-open') || !menuToggle.offsetWidth) return;
+                    setMenuOpen(false);
+                    menuToggle.focus();
+                });
+                matchMedia('(max-width: 768px)').addEventListener('change', () => setMenuOpen(false));
+            }
+
+            document.querySelectorAll('.table-responsive:not([tabindex])').forEach(region => {
+                region.tabIndex = 0;
+                const title = region.closest('.card')?.querySelector('.card-title');
+                if (title) {
+                    region.setAttribute('role', 'region');
+                    region.setAttribute('aria-label', title.textContent.trim());
+                }
+            });
+
+            const restoreAvatar = (image) => {
+                if (image.matches('.manager-user-avatar') && image.getAttribute('src') !== '/images/default-avatar.svg') {
+                    image.src = '/images/default-avatar.svg';
+                }
+            };
+            document.addEventListener('error', event => {
+                if (event.target instanceof HTMLImageElement) restoreAvatar(event.target);
+            }, true);
+            document.querySelectorAll('.manager-user-avatar').forEach(image => {
+                if (image.complete && !image.naturalWidth) restoreAvatar(image);
+            });
+
             const placeForm = document.querySelector('#place-modal form');
             if (placeForm) placeForm.addEventListener('submit', async function(event) {
                 const input = placeForm.querySelector('input[name="place_photo[]"]');
@@ -295,6 +332,10 @@ function openPlaceModal(place = null) {
                 color.value = '#6b7280';
                 emoji.value = '🏢';
             }
+            const visibleAccess = cat?.visibleAccess;
+            modal.querySelectorAll('input[name="cat_access[]"]').forEach(input => {
+                input.checked = !Array.isArray(visibleAccess) || visibleAccess.includes(input.value);
+            });
             modal.classList.add('active');
         }
 
@@ -579,7 +620,8 @@ function openPlaceModal(place = null) {
             const bodyEl = document.getElementById('paid-request-modal-body');
             if (!modal || !titleEl || !bodyEl) return;
             
-            titleEl.innerHTML = `📍 ფილიალები - <strong>${req.org_name}</strong> (${req.invoice_code})`;
+            const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[char]));
+            titleEl.innerHTML = `📍 ფილიალები - <strong>${escape(req.org_name)}</strong> (${escape(req.invoice_code)})`;
             
             let html = '';
             req.addresses.forEach((addr, idx) => {
@@ -594,22 +636,22 @@ function openPlaceModal(place = null) {
                         <div style="font-weight: 700; color: #3b82f6; font-size: 0.95rem; margin-bottom: 6px;">📍 ფილიალი #${idx + 1}</div>
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 0.85rem; margin-bottom: 8px;">
                             <div>
-                                <span style="color: #64748b;">სახელი (GE):</span> <strong>${addr.titleGE}</strong>
+                                <span style="color: #64748b;">სახელი (GE):</span> <strong>${escape(addr.titleGE)}</strong>
                             </div>
                             <div>
-                                <span style="color: #64748b;">სახელი (EN):</span> <strong>${addr.titleEN}</strong>
+                                <span style="color: #64748b;">სახელი (EN):</span> <strong>${escape(addr.titleEN)}</strong>
                             </div>
                             <div>
-                                <span style="color: #64748b;">მისამართი (GE):</span> <strong>${addr.addressGE}</strong>
+                                <span style="color: #64748b;">მისამართი (GE):</span> <strong>${escape(addr.addressGE)}</strong>
                             </div>
                             <div>
-                                <span style="color: #64748b;">მისამართი (EN):</span> <strong>${addr.addressEN}</strong>
+                                <span style="color: #64748b;">მისამართი (EN):</span> <strong>${escape(addr.addressEN)}</strong>
                             </div>
                             <div>
-                                <span style="color: #64748b;">კატეგორია:</span> <strong>${addr.category === 'other' ? 'სხვა (Other)' : addr.category}</strong>
+                                <span style="color: #64748b;">კატეგორია:</span> <strong>${addr.category === 'other' ? 'სხვა (Other)' : escape(addr.category)}</strong>
                             </div>
                             <div>
-                                <span style="color: #64748b;">კოორდინატები:</span> <strong style="font-family: monospace;">${addr.lat}, ${addr.lng}</strong>
+                                <span style="color: #64748b;">კოორდინატები:</span> <strong style="font-family: monospace;">${escape(addr.lat)}, ${escape(addr.lng)}</strong>
                             </div>
                         </div>
                         <div style="margin-top: 8px;">
@@ -628,3 +670,8 @@ function openPlaceModal(place = null) {
             const modal = document.getElementById('paid-request-modal');
             if (modal) modal.classList.remove('active');
         };
+
+document.addEventListener('click', event => {
+    const button = event.target.closest('[data-request-branches]');
+    if (button) showRequestDetails(JSON.parse(button.dataset.requestBranches));
+});

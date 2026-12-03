@@ -5,9 +5,19 @@ $t = static function ($ka, $english) use ($en) { return $en ? $english : $ka; };
 header('X-Frame-Options: SAMEORIGIN');header('X-Content-Type-Options: nosniff');header('Referrer-Policy: strict-origin-when-cross-origin');
 if (isset($_GET['feed'])) {
  header('Content-Type: application/json; charset=utf-8');
+ $feed = $_GET['feed'];
+ if (!in_array($feed, ['place', 'places'], true)) {
+  http_response_code(400);echo '{"error":"Unknown feed"}';exit;
+ }
+ if (($quota = maps_security_public_budget('search-feed', 60, 1200))) {
+  http_response_code($quota);echo $quota === 429 ? '{"error":"rate_limited"}' : '{"error":"unavailable"}';exit;
+ }
  try {
   require_once __DIR__ . '/app/Data/MapsStore.php';
-  $rows = MapsStore::read(__DIR__ . '/osm_places.json');
+  require_once __DIR__ . '/app/Support/PublicVenueRecord.php';
+  $categoriesById = array_column(MapsStore::read(__DIR__ . '/categories.json'), null, 'id');
+  $rows = array_map(static fn(array $place): array =>
+      MapsPublicVenueRecord::fromStorage($place, $categoriesById), MapsStore::read(__DIR__ . '/osm_places.json'));
   require_once __DIR__ . '/tourism-support.php';
   $tourismMainIds = [];
   foreach (imv_tourism_main_links() as $linkedPlace) $tourismMainIds[(int)$linkedPlace['id']] = true;
@@ -24,14 +34,14 @@ if (isset($_GET['feed'])) {
  }
  if ($_GET['feed'] === 'places') {
   header('Cache-Control: public, max-age=120');
-  $fields=array_flip(['id','titleGE','titleEN','category','isTourism','city','addressGE','addressEN','features','verified','venuePhotoUrl','accessibilitySource','accessibilityCheckedAt','lat','lng','openingHoursSchedule','openingHoursUnknown']);
+  $fields=array_flip(['id','titleGE','titleEN','category','isTourism','city','addressGE','addressEN','features','visibleAccess','verified','venuePhotoUrl','accessibilitySource','accessibilityCheckedAt','lat','lng','openingHoursSchedule','openingHoursUnknown']);
   echo json_encode(array_map(static function($row)use($fields){return array_intersect_key($row,$fields);},$rows),JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);exit;
  }
  http_response_code(400);echo '{"error":"Unknown feed"}';exit;
 }
 header('Cache-Control: no-store');
 ?>
-<!doctype html><html lang="<?= $en ? 'en' : 'ka' ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title><?= $t('ძებნა და ობიექტის ინფორმაცია', 'Search & place details') ?> | Inclusive Map</title><link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap"><link rel="stylesheet" href="/assets/css/home-v2.css?v=<?= filemtime(__DIR__.'/assets/css/home-v2.css') ?>"><link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.4.0/mapbox-gl.css"><link rel="stylesheet" href="/assets/css/search-v2.css?v=<?= filemtime(__DIR__.'/assets/css/search-v2.css') ?>"><script src="https://api.mapbox.com/mapbox-gl-js/v3.4.0/mapbox-gl.js" defer></script><script src="/assets/js/v2-saved-places.js?v=<?= filemtime(__DIR__.'/assets/js/v2-saved-places.js') ?>" defer></script><script src="/assets/js/search-v2.js?v=<?= filemtime(__DIR__.'/assets/js/search-v2.js') ?>" defer></script><link rel="stylesheet" href="/assets/css/v2-navigation.css?v=<?= filemtime(__DIR__.'/assets/css/v2-navigation.css') ?>"><script src="/assets/js/v2-navigation.js?v=<?= filemtime(__DIR__.'/assets/js/v2-navigation.js') ?>" defer></script></head><body class="v2-search"><a class="skip" href="#results"><?= $t('გადასვლა შედეგებზე', 'Skip to results') ?></a>
+<!doctype html><html lang="<?= $en ? 'en' : 'ka' ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title><?= $t('ძებნა და ობიექტის ინფორმაცია', 'Search & place details') ?> | Inclusive Map</title><link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap"><link rel="stylesheet" href="/assets/css/home-v2.css?v=<?= filemtime(__DIR__.'/assets/css/home-v2.css') ?>"><link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.4.0/mapbox-gl.css"><link rel="stylesheet" href="/assets/css/search-v2.css?v=<?= filemtime(__DIR__.'/assets/css/search-v2.css') ?>"><script src="https://api.mapbox.com/mapbox-gl-js/v3.4.0/mapbox-gl.js" defer></script><script src="/assets/js/v2-saved-places.js?v=<?= filemtime(__DIR__.'/assets/js/v2-saved-places.js') ?>" defer></script><script src="/js/map/place-access.js?v=<?= filemtime(__DIR__.'/js/map/place-access.js') ?>" defer></script><script src="/assets/js/search-v2.js?v=<?= filemtime(__DIR__.'/assets/js/search-v2.js') ?>" defer></script><link rel="stylesheet" href="/assets/css/v2-navigation.css?v=<?= filemtime(__DIR__.'/assets/css/v2-navigation.css') ?>"><script src="/assets/js/v2-navigation.js?v=<?= filemtime(__DIR__.'/assets/js/v2-navigation.js') ?>" defer></script></head><body class="v2-search"><a class="skip" href="#results"><?= $t('გადასვლა შედეგებზე', 'Skip to results') ?></a>
 <?php $showV2Search=true; include __DIR__.'/views/v2/header.php'; ?><div class="search-toolbar"><button id="open-filters"><?= $t('ხელმისაწვდომობა', 'Accessibility') ?> ⌄</button><button id="category-filter"><?= $t('ობიექტის კატეგორია', 'Business type') ?> ⌄</button><button id="open-now" aria-pressed="false"><?= $t('ახლა ღიაა', 'Open now') ?></button><label class="sr-only" for="city"><?= $t('ქალაქი', 'City') ?></label><select id="city"><option value=""><?= $t('ყველა ქალაქი', 'All cities') ?></option></select><button id="clear-filters" hidden><?= $t('გასუფთავება', 'Reset') ?></button><span id="active-filters"></span></div>
 <main class="search-layout" id="main"><section id="results" class="results-panel"><a class="back-home" href="/home-v2.php<?= $en ? '?lang=en' : '' ?>">← <?= $t('მთავარი', 'Home') ?></a><h1><?= $t('აღმოაჩინე ადგილები', 'Explore nearby') ?></h1><p id="result-count" role="status"><?= $t('იტვირთება…', 'Loading…') ?></p><div id="result-cards" class="result-cards"></div><button id="load-more" class="text-button" hidden><?= $t('მეტის ჩატვირთვა', 'Load more') ?></button></section>
 <section id="venue-panel" class="venue-panel" hidden aria-label="<?= $t('ობიექტის დეტალები', 'Place details') ?>"><div id="venue-content"></div></section>

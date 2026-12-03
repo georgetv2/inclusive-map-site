@@ -2,11 +2,30 @@
 require dirname(__DIR__,2).'/_bootstrap.php';
 api_require_method('POST');
 $user=api_require_user(['requester']);
-$body=api_read_json();
+$body=api_read_json(maxBytes: 32768);
+$textLimits = ['place_title'=>250, 'date_time'=>64, 'meeting_point'=>500, 'assistance_type'=>64,
+    'comment'=>1000, 'start_time'=>64, 'end_time'=>64];
+foreach ($textLimits as $field => $limit) {
+    if (!isset($body[$field])) continue;
+    if (!is_string($body[$field])) api_problem('invalid_field', 'Expected a text field.', 422, ['field'=>$field]);
+    if (mb_strlen(trim($body[$field]), 'UTF-8') > $limit) {
+        $code = $field === 'comment' ? 'comment_too_long' : 'field_too_long';
+        api_problem($code, 'Text is too long.', 422, ['field'=>$field,'limit'=>$limit]);
+    }
+}
+if (!is_string($body['place_id'] ?? '') && !is_int($body['place_id'] ?? '')) {
+    api_problem('place_not_found', 'Choose a place from the map.', 422);
+}
 $placeId=trim((string)($body['place_id']??''));$placeTitle=trim((string)($body['place_title']??''));
 $dateTime=trim((string)($body['date_time']??''));$meeting=trim((string)($body['meeting_point']??''));
 $type=trim((string)($body['assistance_type']??'social'));$comment=trim((string)($body['comment']??''));
-$lat=(float)($body['lat']??0);$lng=(float)($body['lng']??0);$startLat=(float)($body['start_lat']??0);$startLng=(float)($body['start_lng']??0);
+foreach (['start_lat'=>90, 'start_lng'=>180] as $field => $limit) {
+    $value = $body[$field] ?? 0;
+    if (!is_numeric($value) || !is_finite((float)$value) || abs((float)$value) > $limit) {
+        api_problem('invalid_coordinates', 'Invalid meeting coordinates.', 422, ['field'=>$field]);
+    }
+}
+$startLat=(float)($body['start_lat']??0);$startLng=(float)($body['start_lng']??0);
 if($placeId===''||$placeTitle===''||$dateTime===''||$meeting==='')api_problem('missing_fields','Place, date, time and meeting point are required.',422);
 if(!ctype_digit($placeId)||(int)$placeId<1)api_problem('place_not_found','Choose a place from the map.',422);
 $placeQuery=MapsDatabaseConnection::get()->prepare('SELECT category,payload FROM places WHERE id=? AND active=1');
@@ -18,7 +37,6 @@ $placeTitle=trim((string)($place['titleGE']??$place['titleEN']??$placeTitle));
 $lat=(float)($place['lat']??0);$lng=(float)($place['lng']??0);
 if(trim((string)($user['phone']??''))==='')api_problem('profile_phone_required','Add a phone number to your profile first.',422);
 if(!in_array($type,['wheelchair','visual','social','mobility','other'],true))$type='other';
-if(mb_strlen($comment)>1000)api_problem('comment_too_long','Comment is too long.',422);
 $when=strtotime($dateTime);if($when===false)api_problem('invalid_date','Invalid date and time.',422);
 $startTime=trim((string)($body['start_time']??date('H:i',$when)));
 $endTime=trim((string)($body['end_time']??date('H:i',$when+3600)));

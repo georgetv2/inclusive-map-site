@@ -26,10 +26,12 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
-$input = json_decode(file_get_contents('php://input'), true);
-$requestId = is_array($input) ? (string)($input['request_id'] ?? '') : '';
-$messageId = is_array($input) ? (string)($input['message_id'] ?? '') : '';
-if ($requestId === '' || $messageId === '' || strlen($requestId) > 128 || strlen($messageId) > 64) {
+maps_security_enforce_json_budget('web-chat-read', 90, 2400, (string)$_SESSION['user_id']);
+
+$input = maps_security_read_web_json(4096);
+$requestId = $input['request_id'] ?? null;
+$messageId = $input['message_id'] ?? null;
+if (!maps_security_mission_id($requestId) || !is_string($messageId) || $messageId === '' || strlen($messageId) > 64) {
     http_response_code(400);
     echo json_encode(['success' => false, 'error' => 'Invalid request']);
     exit;

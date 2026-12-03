@@ -27,11 +27,16 @@ function pw_capacity(array $meta,string $role): ?int {
     return null;
 }
 function pw_normalize(PDO $db,array $input,array $roles,array $previous): array {
-    $raw=$input['workspace']??[];if(is_string($raw))$raw=json_decode($raw,true);
+    $raw=$input['workspace']??[];if(is_string($raw)&&strlen($raw)<=32768)$raw=json_decode($raw,true,16);
     if(!is_array($raw))projects_reply(['success'=>false,'error'=>'პროექტის პირობები არასწორია.'],422);
+    $roleSettings = $raw['roles'] ?? [];
+    $accessSettings = $raw['access'] ?? [];
+    if (!is_array($roleSettings) || count($roleSettings) > 8 || !is_array($accessSettings)) {
+        projects_reply(['success'=>false,'error'=>'როლები ან ადაპტაციის პირობები არასწორია.'],422);
+    }
     $next=$previous;$next['roles']=[];
     foreach($roles as $label){
-        $row=[];foreach(($raw['roles']??[]) as $candidate)if(is_array($candidate)&&($candidate['label']??'')===$label){$row=$candidate;break;}
+        $row=[];foreach($roleSettings as $candidate)if(is_array($candidate)&&($candidate['label']??'')===$label){$row=$candidate;break;}
         $capacity=$row['capacity']??null;
         if($capacity!==null&&$capacity!==''){
             $capacity=filter_var($capacity,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>100]]);
@@ -41,14 +46,18 @@ function pw_normalize(PDO $db,array $input,array $roles,array $previous): array 
     }
     $next['access']=[];
     foreach(['entrance','toilet','interpreter','quiet','companion'] as $key){
-        $value=$raw['access'][$key]??'unknown';if(!in_array($value,['yes','no','unknown'],true))projects_reply(['success'=>false,'error'=>'ადაპტაციის პირობა არასწორია.'],422);
+        $value=$accessSettings[$key]??'unknown';if(!in_array($value,['yes','no','unknown'],true))projects_reply(['success'=>false,'error'=>'ადაპტაციის პირობა არასწორია.'],422);
         $next['access'][$key]=$value;
     }
     $next['access_note']=projects_text($raw['access_note']??'',1000);
-    $next['starts_time']=projects_text($raw['starts_time']??'',5);
+    $next['starts_time']=projects_text($raw['starts_time']??'');
     if($next['starts_time']!==''&&!preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/D',$next['starts_time']))projects_reply(['success'=>false,'error'=>'დაწყების დრო არასწორია.'],422);
     $next['duration']=projects_text($raw['duration']??'',100);
-    $placeId=(int)($raw['place_id']??0);$next['linked_place']=null;
+    $placeId=$raw['place_id']??0;
+    if ((!is_int($placeId) && !is_string($placeId)) || ($placeId !== '' && filter_var($placeId,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]) === false)) {
+        projects_reply(['success'=>false,'error'=>'ობიექტის კოდი არასწორია.'],422);
+    }
+    $placeId=(int)$placeId;$next['linked_place']=null;
     if($placeId){
         $q=$db->prepare('SELECT payload FROM places WHERE id=? AND active=1');$q->execute([$placeId]);$row=$q->fetchColumn();
         if($row===false)projects_reply(['success'=>false,'error'=>'არჩეული ობიექტი ვერ მოიძებნა.'],422);
@@ -82,7 +91,8 @@ function pw_action(PDO $db,array $project,array $input,string $user,bool $owner)
     if(in_array($action,['stage','recruitment','remove_member','task_add','task_remove'],true)&&!$owner)projects_reply(['success'=>false,'error'=>'მოქმედება მხოლოდ პროექტის ავტორს შეუძლია.'],403);
     if(in_array($action,['stage','recruitment','remove_member','task_add','task_remove','task_status'],true)&&!$active)projects_reply(['success'=>false,'error'=>'პროექტი დახურულია.'],409);
     if($action==='recruitment'){
-        $meta['recruitment']=!empty($input['accepting']);pw_save($db,$id,$meta);projects_reply(['success'=>true]);
+        if(!is_bool($input['accepting']??null))projects_reply(['success'=>false,'error'=>'გაწევრიანების პარამეტრი არასწორია.'],422);
+        $meta['recruitment']=$input['accepting'];pw_save($db,$id,$meta);projects_reply(['success'=>true]);
     }
     if($action==='stage'){
         $status=$input['status']??'';

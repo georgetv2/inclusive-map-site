@@ -1,4 +1,10 @@
 <?php
+require_once __DIR__.'/mission-display-title.php';
+
+function imv_notice_mission_body(array $request): string {
+    $place = imv_mission_display_title($request, (string)($request['place_title'] ?? ''));
+    return implode(' · ', array_filter([(string)($request['request_code'] ?? ''), $place], 'strlen'));
+}
 function imv_notice_schema(PDO $db): void {
     static $ready=false;if($ready)return;
     $db->exec("CREATE TABLE IF NOT EXISTS imv_notifications(id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,user_id VARCHAR(128) NOT NULL,event_key VARCHAR(160) NOT NULL,event_type VARCHAR(40) NOT NULL,payload TEXT NOT NULL,is_read TINYINT NOT NULL DEFAULT 0,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE KEY user_event(user_id,event_key),INDEX user_unread(user_id,is_read,id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");$ready=true;
@@ -11,7 +17,7 @@ function imv_notice_add(PDO $db,string $user,string $type,string $title,string $
 function imv_notice_request(PDO $db,array $old,array $request): void {
     $before=$old['status']??'';$status=$request['status']??'cancelled';
     if($before===$status&&($old['volunteer_id']??'')===($request['volunteer_id']??''))return;
-    $id=(string)$request['id'];$body=trim(($request['request_code']??'').' · '.($request['place_title']??''),' ·');
+    $id=(string)$request['id'];$body=imv_notice_mission_body($request);
     $requester=(string)($request['requester_id']??'');$volunteer=(string)($request['volunteer_id']??'');
     $actor=(string)($_SESSION['user_id']??'');
     if($status==='pending'){
@@ -29,7 +35,8 @@ function imv_notice_request(PDO $db,array $old,array $request): void {
 }
 function imv_notice_new_request(PDO $db,array $request,string $excludeUser=''): void {
     $q=$db->query("SELECT id FROM users WHERE JSON_UNQUOTE(JSON_EXTRACT(payload,'$.role'))='volunteer'");
-    foreach($q->fetchAll(PDO::FETCH_COLUMN) as $user)if((string)$user!==(string)($request['requester_id']??'')&&(string)$user!==$excludeUser)imv_notice_add($db,(string)$user,'new_request','ახალი მეგზურის მოთხოვნა',($request['request_code']??'').' · '.($request['place_title']??''),'mission',(string)$request['id']);
+    $body = imv_notice_mission_body($request);
+    foreach($q->fetchAll(PDO::FETCH_COLUMN) as $user)if((string)$user!==(string)($request['requester_id']??'')&&(string)$user!==$excludeUser)imv_notice_add($db,(string)$user,'new_request','ახალი მეგზურის მოთხოვნა',$body,'mission',(string)$request['id']);
 }
 function imv_notice_message(PDO $db,array $message): void {
     // Chat messages use the separate chat unread indicators.

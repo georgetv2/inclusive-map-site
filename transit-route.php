@@ -3,13 +3,15 @@
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 function imv_transit_cache(string $name, int $ttl, callable $load) {
-    $file = sys_get_temp_dir().'/imv-transit-'.hash('sha256', __DIR__.$name).'.json';
+    $id = hash('sha256', $name);
+    $slot = str_starts_with($name, 'plan:') ? 'plan-' . substr($id, 0, 2) : $id;
+    $file = sys_get_temp_dir().'/imv-transit-'.hash('sha256', __DIR__).'-'.$slot.'.json';
     if (is_file($file) && filemtime($file) > time()-$ttl) {
         $value = json_decode((string)file_get_contents($file), true);
-        if (is_array($value)) return $value;
+        if (($value['id'] ?? '') === $id && is_array($value['body'] ?? null)) return $value['body'];
     }
     $value = $load();
-    if (is_array($value)) { file_put_contents($file, json_encode($value), LOCK_EX); @chmod($file, 0600); }
+    if (is_array($value)) { file_put_contents($file, json_encode(['id'=>$id, 'body'=>$value]), LOCK_EX); @chmod($file, 0600); }
     return $value;
 }
 function imv_transit_get(string $path, string $key = ''): string {
@@ -29,6 +31,12 @@ try {
         $lat=(float)$m[1]; $lng=(float)$m[2];
         if ($lat<41.5 || $lat>42 || $lng<44.5 || $lng>45.2) throw new InvalidArgumentException('outside_tbilisi');
         $points[$name] = $lat.','.$lng;
+    }
+    require_once __DIR__ . '/security-controls.php';
+    if (($quota = maps_security_public_budget('transit-route', 20, 180))) {
+        http_response_code($quota);
+        echo json_encode(['success'=>false,'error'=>$quota === 429 ? 'rate_limited' : 'transit_unavailable']);
+        exit;
     }
     $locale = ($_GET['lang'] ?? '') === 'en' ? 'en' : 'ka';
     $walking = ($_GET['mobility'] ?? '') === 'walking';

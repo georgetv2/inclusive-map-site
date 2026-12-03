@@ -35,7 +35,7 @@
     <!-- Focus Area Selection -->
     <div class="drawer-section-card" id="drawer-scanner-focus-section">
       <div class="drawer-section-title">
-        <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 18px; vertical-align: middle; color: #64748b;">center_focus_strong</span>
+        <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 18px; vertical-align: middle; color: #737373;">center_focus_strong</span>
         <h4><?php echo $is_en ? 'Scan Focus Area' : 'რა ობიექტს ამოწმებთ?'; ?></h4>
       </div>
       <div class="drawer-chips-grid">

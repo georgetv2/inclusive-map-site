@@ -912,10 +912,10 @@ function initMap() {
               pulsingEl.innerHTML = `<div style="
                 width: 16px;
                 height: 16px;
-                background: #2563eb;
+                background: #be460a;
                 border: 3px solid white;
                 border-radius: 50%;
-                box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.4);
+                box-shadow: 0 0 0 6px rgba(190,70,10, 0.4);
               "></div>`;
               
               userLocationMarker = new mapboxgl.Marker({ element: pulsingEl })
@@ -961,7 +961,7 @@ function initMap() {
                 source: 'user-circle',
                 layout: {},
                 paint: {
-                  'fill-color': '#2563eb',
+                  'fill-color': '#be460a',
                   'fill-opacity': 0.08
                 }
               });
@@ -972,7 +972,7 @@ function initMap() {
                 source: 'user-circle',
                 layout: {},
                 paint: {
-                  'line-color': '#2563eb',
+                  'line-color': '#be460a',
                   'line-width': 1.5
                 }
               });
@@ -1192,7 +1192,7 @@ function initMap() {
       ` : '';
       
       const distanceHtml = (place.distance !== undefined) ? `
-        <span class="feature-badge" style="background-color: rgba(37, 99, 235, 0.08); border-color: rgba(37, 99, 235, 0.15); color: #2563eb; font-weight: 700;">
+        <span class="feature-badge" style="background-color: rgba(190,70,10, 0.08); border-color: rgba(190,70,10, 0.15); color: #be460a; font-weight: 700;">
           📍 ${place.distance < 1 
             ? Math.round(place.distance * 1000) + (currentLanguage === 'ge' ? ' მეტრი' : ' m')
             : place.distance.toFixed(1) + (currentLanguage === 'ge' ? ' კმ' : ' km')}
@@ -1578,7 +1578,7 @@ function initMap() {
       `).join(' ');
 
       const popupDistanceHtml = (place.distance !== undefined) ? `
-        <span class="popup-feature-badge" style="background-color: rgba(37, 99, 235, 0.08); color: #2563eb; font-weight: 700;">
+        <span class="popup-feature-badge" style="background-color: rgba(190,70,10, 0.08); color: #be460a; font-weight: 700;">
           📍 ${place.distance < 1 
             ? Math.round(place.distance * 1000) + (currentLanguage === 'ge' ? ' მ' : ' m')
             : place.distance.toFixed(1) + (currentLanguage === 'ge' ? ' კმ' : ' km')}
@@ -2875,8 +2875,6 @@ Here is the current language of the conversation: ${currentLanguage === 'ge' ? '
 --- INCLUSION HUB (ORGANIZATION INFO) ---
 - Name: Inclusion Hub (ინკლუზიური ჰაბი).
 - Legal Form: Non-commercial (non-profit) legal entity (ააიპ - არასამეწარმეო არაკომერციული იურიდიული პირი).
-- Director: Giorgi Tavadze (გიორგი თავაძე).
-- Address: 9a Shalva Nutsubidze St, Apt 11, Tbilisi (ქ.თბილისი, შალვა ნუცუბიძის ქუჩა 9ა, ბინა 11).
 - Email: info@inclusivehub.ge.
 - Mission: Raising public awareness about PwD (people with disabilities), breaking stereotypes and stigma, and promoting full social integration.
 - Services & Features:

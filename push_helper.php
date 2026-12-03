@@ -76,6 +76,22 @@ function maps_push_change_token(string $userId, string $role, string $token, boo
     }
 }
 
+function maps_push_current_registration(PDOStatement $lookup, array $target): ?int {
+    $lookup->execute([hash('sha256', $target['token']), $target['user_id'], $target['role']]);
+    $updatedAt = $lookup->fetchColumn();
+    return $updatedAt === false ? null : (int)$updatedAt;
+}
+
+function maps_push_is_unregistered(int $status, string $response): bool {
+    if ($status !== 404) return false;
+    $data = json_decode($response, true, 16);
+    foreach ((array)($data['error']['details'] ?? []) as $detail) {
+        if (($detail['@type'] ?? null) === 'type.googleapis.com/google.firebase.fcm.v1.FcmError' &&
+            ($detail['errorCode'] ?? null) === 'UNREGISTERED') return true;
+    }
+    return false;
+}
+
 function maps_push_access_token(array $credentials): ?string {
     if (empty($credentials['client_email']) || empty($credentials['private_key'])) return null;
     $now = time();
@@ -113,22 +129,47 @@ function maps_push_send(array $targets, string $title, string $body, string $eve
     if (!$accessToken) { error_log('Inclusive Map push: OAuth token unavailable'); return false; }
     $url = 'https://fcm.googleapis.com/v1/projects/' . rawurlencode($credentials['project_id']) . '/messages:send';
     $sent = false;
+    try {
+        $db = maps_push_db();
+        $lookup = $db->prepare('SELECT updated_at FROM push_device_tokens WHERE token_hash=? AND user_id=? AND role=?');
+        $prune = $db->prepare('DELETE FROM push_device_tokens WHERE token_hash=? AND user_id=? AND role=? AND updated_at=?');
+    } catch (Throwable $error) {
+        error_log('Inclusive Map push: device registry unavailable');
+        return false;
+    }
     foreach ($targets as $row) {
+        // A queued notification may outlive logout, erasure or a device account switch.
+        try {
+            $registeredAt = maps_push_current_registration($lookup, $row);
+        } catch (Throwable $error) {
+            error_log('Inclusive Map push: device registration lookup failed');
+            break;
+        }
+        if ($registeredAt === null) continue;
         $payload = ['message' => [
             'token' => $row['token'],
             'notification' => ['title' => $title, 'body' => $body],
-            'data' => ['event' => $event, 'request_id' => $requestId],
-            'android' => ['priority' => 'high']
+            'data' => ['event' => $event, 'request_id' => $requestId, 'recipient_id' => (string)$row['user_id']],
+            'android' => ['priority' => 'high', 'notification' => ['visibility' => 'PRIVATE']]
         ]];
         $curl = curl_init($url);
         curl_setopt_array($curl, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $accessToken, 'Content-Type: application/json'],
             CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 5]);
-        curl_exec($curl);
+        $response = curl_exec($curl);
         $status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
         curl_close($curl);
-        if ($status >= 200 && $status < 300) $sent = true;
-        else error_log('Inclusive Map push failed: HTTP ' . $status);
+        if ($status >= 200 && $status < 300) {
+            $sent = true;
+        } elseif (maps_push_is_unregistered($status, (string)$response)) {
+            try {
+                $prune->execute([hash('sha256', $row['token']), $row['user_id'], $row['role'], $registeredAt]);
+            } catch (Throwable $error) {
+                error_log('Inclusive Map push: expired registration cleanup failed');
+            }
+        } else {
+            error_log('Inclusive Map push failed: HTTP ' . $status);
+        }
     }
     return $sent;
 }

@@ -41,7 +41,8 @@ function place_photo_categories(): array {
     return ['place', 'entrance', 'interior', 'restroom', 'parking'];
 }
 
-function place_photo_save_upload(array $upload, int $placeId, string $category, string $userId, bool $approved, bool $businessAttachment = false): array {
+function place_photo_save_upload(array $upload, int $placeId, string $category, string $userId, bool $approved, bool $businessAttachment = false, ?string $verificationId = null): array {
+    if ($verificationId !== null && (!preg_match('/^[a-f0-9]{32}$/', $verificationId) || $approved)) throw new InvalidArgumentException('Invalid verification.');
     if (!in_array($category, place_photo_categories(), true)) throw new InvalidArgumentException('Invalid photo category.');
     $trustedFile=false;
     if ($businessAttachment && !empty($_SESSION['logged_in'])) {
@@ -101,6 +102,7 @@ function place_photo_save_upload(array $upload, int $placeId, string $category, 
             'status' => $approved ? 'approved' : 'pending', 'user_id' => $userId,
             'extension' => $extension, 'created_at' => gmdate('c')
         ];
+        if ($verificationId !== null) { $record['verification_id'] = $verificationId; $record['status'] = 'verification_pending'; }
         if ($approved) place_photo_publish_to_r2($record, $directory);
         elseif (imv_image_storage_config(true)) {
             foreach (['full', 'thumb'] as $variant) {

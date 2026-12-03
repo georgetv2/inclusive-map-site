@@ -63,7 +63,7 @@
                 <div class="drawer-nav-input-wrap">
                   <input type="text" id="nav-input-origin" class="drawer-nav-input" placeholder="<?php echo $is_en ? 'Starting point or GPS...' : 'საწყისი წერტილი ან ჩემი GPS...'; ?>" oninput="handleNavAutocomplete(this, 'origin')" autocomplete="off">
                   <button type="button" class="drawer-nav-btn-icon" onclick="useCurrentGpsAsOrigin()" title="<?php echo $is_en ? 'Use current GPS location' : 'ჩემი მდებარეობის გამოყენება'; ?>">
-                    <span class="material-symbols-rounded" aria-hidden="true" style="color: #0284c7; font-size: 18px;">my_location</span>
+                    <span class="material-symbols-rounded" aria-hidden="true" style="color: #da500b; font-size: 18px;">my_location</span>
                   </button>
                   <button type="button" class="drawer-nav-btn-clear" onclick="clearNavStop('origin')" title="<?php echo $is_en ? 'Clear' : 'გასუფთავება'; ?>">&times;</button>
                 </div>
@@ -86,7 +86,7 @@
                 <div class="drawer-nav-input-wrap">
                   <input type="text" id="nav-input-destination" class="drawer-nav-input" placeholder="<?php echo $is_en ? 'Where are you going?' : 'სად მიბრძანდებით?'; ?>" oninput="handleNavAutocomplete(this, 'destination')" autocomplete="off">
                   <button type="button" class="drawer-nav-btn-icon" onclick="enablePickOnMap('destination')" title="<?php echo $is_en ? 'Pick on map' : 'რუკაზე მონიშვნა'; ?>">
-                    <span class="material-symbols-rounded" aria-hidden="true" style="color: #64748b; font-size: 18px;">touch_app</span>
+                    <span class="material-symbols-rounded" aria-hidden="true" style="color: #737373; font-size: 18px;">touch_app</span>
                   </button>
                   <button type="button" class="drawer-nav-btn-clear" onclick="clearNavStop('destination')" title="<?php echo $is_en ? 'Clear' : 'გასუფთავება'; ?>">&times;</button>
                 </div>
@@ -201,7 +201,7 @@
 
             <!-- Steps Heading & Container -->
             <div class="drawer-nav-steps-heading">
-              <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 18px; color: #0284c7;">directions</span>
+              <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 18px; color: #da500b;">directions</span>
               <span><?php echo $is_en ? 'Turn-by-turn Directions' : 'ნაბიჯ-ნაბიჯ გზამკვლევი'; ?></span>
             </div>
             <div id="drawer-nav-steps-list" class="drawer-nav-steps-list"></div>
@@ -262,10 +262,10 @@
           <div class="drawer-companion-volunteer-card" id="drawer-companion-volunteer-card" style="display: none;">
             <div class="drawer-comp-vol-box">
               <span class="drawer-comp-card-badge" style="background: rgba(34, 197, 94, 0.12); color: #15803d; border-color: rgba(34, 197, 94, 0.25);"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 14px; vertical-align: middle; color: #16a34a; margin-right: 3px;">check_circle</span> <?php echo $is_en ? 'Volunteer Area' : 'მოხალისის ზონა'; ?></span>
-              <h3 style="margin: 12px 0 6px; font-size: 1.15rem; font-weight: 700; color: var(--text, #0f172a); font-family: var(--font-firago);">
+              <h3 style="margin: 12px 0 6px; font-size: 1.15rem; font-weight: 700; color: var(--text, #171717); font-family: var(--font-firago);">
                 <?php echo $is_en ? 'You are logged in as a Volunteer' : 'თქვენ ავტორიზებული ხართ როგორც მოხალისე'; ?>
               </h3>
-              <p style="font-size: 0.86rem; color: #64748b; line-height: 1.5; margin-bottom: 16px;">
+              <p style="font-size: 0.86rem; color: #737373; line-height: 1.5; margin-bottom: 16px;">
                 <?php echo $is_en 
                   ? 'Volunteer companions fulfill escort requests submitted by members with disabilities. You can browse, accept and manage escort missions directly in your personal Cabinet!' 
                   : 'მოხალისე მეგზურები ასრულებენ შშმ პირების მიერ გამოგზავნილ მოთხოვნებს. თქვენი აქტიური და ახალი მისიების სანახავად გადადით პირად კაბინეტში!'; ?>
@@ -371,12 +371,12 @@
  <div class="drawer-req-icon"><span class="material-symbols-rounded">accessibility_new</span></div><h4><?php echo $is_en?'What should the companion know in advance?':'რა უნდა იცოდეს მეგზურმა წინასწარ?'; ?></h4><p><?php echo $is_en?'These answers help the companion prepare for your needs.':'ეს პასუხები მეგზურს თქვენთვის უკეთ მომზადებაში დაეხმარება.'; ?></p>
  <div class="drawer-req-grid"><label><?php echo $is_en?'Communication language':'კომუნიკაციის ენა'; ?><select id="drawer-req-language" class="drawer-form-select"><option value="ka"><?php echo $is_en?'Georgian':'ქართული'; ?></option><option value="en">English</option><option value="ru"><?php echo $is_en?'Russian':'რუსული'; ?></option><option value="other"><?php echo $is_en?'Other':'სხვა'; ?></option></select></label><label><?php echo $is_en?'Wheelchair type':'ეტლის ტიპი'; ?><div class="a11y-need-select"><span class="a11y-icon" data-a11y-icon="wheelchair" aria-hidden="true"></span><select id="drawer-req-wheelchair" class="drawer-form-select"><option value="none"><?php echo $is_en?'I do not use one':'არ ვიყენებ'; ?></option><option value="manual"><?php echo $is_en?'Manual':'მექანიკური'; ?></option><option value="electric"><?php echo $is_en?'Electric':'ელექტრო'; ?></option></select></div></label><label><span class="companion-vehicle-label"><span class="a11y-icon" data-a11y-icon="wheelchair" aria-hidden="true"></span><?php echo $is_en?'Vehicle':'ავტომობილი'; ?></span><select id="drawer-req-vehicle" class="drawer-form-select"><option value="no"><?php echo $is_en?'Not needed':'არ მჭირდება'; ?></option><option value="yes"><?php echo $is_en?'Needed':'მჭირდება'; ?></option></select></label><label><?php echo $is_en?'Assistance animal':'დამხმარე ცხოველი'; ?><select id="drawer-req-animal" class="drawer-form-select"><option value="no"><?php echo $is_en?'No':'არა'; ?></option><option value="yes"><?php echo $is_en?'Will accompany me':'თან მახლავს'; ?></option></select></label><label class="wide"><?php echo $is_en?'Sign language':'ჟესტური ენის ცოდნა'; ?><div class="a11y-need-select"><span class="a11y-icon" data-a11y-icon="hands-asl-interpreting" aria-hidden="true"></span><select id="drawer-req-sign" class="drawer-form-select"><option value="no"><?php echo $is_en?'Not needed':'არ მჭირდება'; ?></option><option value="preferred"><?php echo $is_en?'Preferred':'სასურველია'; ?></option><option value="required"><?php echo $is_en?'Required':'აუცილებელია'; ?></option></select></div></label></div>
  <fieldset class="drawer-prep-options"><legend><?php echo $is_en?'What should the companion prepare for?':'რაში სჯობს მეგზური მოემზადოს?'; ?></legend><div class="drawer-prep-grid">
-  <label class="drawer-prep-choice"><input type="checkbox" name="drawer-req-prep" value="slow-pace"><span><?php echo $is_en?'Move at a slower pace':'ნელი ტემპით გადაადგილება'; ?></span></label>
-  <label class="drawer-prep-choice"><input type="checkbox" name="drawer-req-prep" value="breaks"><span><?php echo $is_en?'Take breaks along the way':'გზად შესვენებები'; ?></span></label>
-  <label class="drawer-prep-choice"><input type="checkbox" name="drawer-req-prep" value="avoid-stairs"><span><?php echo $is_en?'Avoid stairs':'კიბეების არიდება'; ?></span></label>
-  <label class="drawer-prep-choice"><input type="checkbox" name="drawer-req-prep" value="transport"><span><?php echo $is_en?'Help with public transport':'ტრანსპორტში დახმარება'; ?></span></label>
-  <label class="drawer-prep-choice"><input type="checkbox" name="drawer-req-prep" value="quiet"><span><?php echo $is_en?'Avoid noisy places':'ხმაურიანი ადგილების არიდება'; ?></span></label>
-  <label class="drawer-prep-choice"><input type="checkbox" name="drawer-req-prep" value="contact"><span><?php echo $is_en?'Contact me before meeting':'შეხვედრამდე დაკავშირება'; ?></span></label>
+  <label class="drawer-prep-choice"><input type="checkbox" id="drawer-req-prep-slow-pace" name="drawer-req-prep" value="slow-pace"><span><?php echo $is_en?'Move at a slower pace':'ნელი ტემპით გადაადგილება'; ?></span></label>
+  <label class="drawer-prep-choice"><input type="checkbox" id="drawer-req-prep-breaks" name="drawer-req-prep" value="breaks"><span><?php echo $is_en?'Take breaks along the way':'გზად შესვენებები'; ?></span></label>
+  <label class="drawer-prep-choice"><input type="checkbox" id="drawer-req-prep-avoid-stairs" name="drawer-req-prep" value="avoid-stairs"><span><?php echo $is_en?'Avoid stairs':'კიბეების არიდება'; ?></span></label>
+  <label class="drawer-prep-choice"><input type="checkbox" id="drawer-req-prep-transport" name="drawer-req-prep" value="transport"><span><?php echo $is_en?'Help with public transport':'ტრანსპორტში დახმარება'; ?></span></label>
+  <label class="drawer-prep-choice"><input type="checkbox" id="drawer-req-prep-quiet" name="drawer-req-prep" value="quiet"><span><?php echo $is_en?'Avoid noisy places':'ხმაურიანი ადგილების არიდება'; ?></span></label>
+  <label class="drawer-prep-choice"><input type="checkbox" id="drawer-req-prep-contact" name="drawer-req-prep" value="contact"><span><?php echo $is_en?'Contact me before meeting':'შეხვედრამდე დაკავშირება'; ?></span></label>
  </div></fieldset>
 </section>
 
@@ -386,7 +386,7 @@
 </section>
 
 <section class="drawer-req-step" data-drawer-step="7">
- <div class="drawer-req-icon ok"><span class="material-symbols-rounded">task_alt</span></div><h4><?php echo $is_en?'Does everything look right?':'ყველაფერი სწორია?'; ?></h4><p><?php echo $is_en?'Review the details. You can go back and change any answer.':'გადაამოწმეთ ინფორმაცია. უკან დაბრუნება და პასუხების შეცვლა შეგიძლიათ.'; ?></p><div id="drawer-req-review"></div><div class="drawer-req-private"><span class="material-symbols-rounded">shield_lock</span><?php echo $is_en?'Your phone is shown only to the confirmed companion.':'ტელეფონის ნომერი მხოლოდ დადასტურებულ მეგზურს გამოუჩნდება.'; ?></div>
+ <div class="drawer-req-icon ok"><span class="material-symbols-rounded">task_alt</span></div><h4><?php echo $is_en?'Does everything look right?':'ყველაფერი სწორია?'; ?></h4><p><?php echo $is_en?'Review the details. You can go back and change any answer.':'გადაამოწმეთ ინფორმაცია. უკან დაბრუნება და პასუხების შეცვლა შეგიძლიათ.'; ?></p><div id="drawer-req-review"></div><div class="drawer-req-private"><span class="material-symbols-rounded">shield_lock</span><?php echo $is_en?'If you choose a call or SMS, only the confirmed companion will see your phone number.':'თუ ზარს ან SMS-ს აირჩევთ, ნომერს მხოლოდ დადასტურებული მეგზური დაინახავს.'; ?></div>
 </section>
 
 <div class="drawer-req-actions"><button type="button" class="drawer-btn-secondary" id="drawer-req-back" onclick="changeDrawerCompanionStep(-1)"><?php echo $is_en?'Back':'უკან'; ?></button><button type="button" class="drawer-btn-primary" id="drawer-req-next" onclick="changeDrawerCompanionStep(1)"><?php echo $is_en?'Continue':'შემდეგი'; ?></button><button type="submit" class="drawer-btn-primary" id="drawer-req-submit"><?php echo $is_en?'Send request':'მოთხოვნის გაგზავნა'; ?></button></div>

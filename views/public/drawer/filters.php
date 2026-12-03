@@ -19,29 +19,29 @@
 
           <div class="drawer-section-card">
             <div class="drawer-section-title">
-              <span class="a11y-icon" aria-hidden="true" style="font-size: 20px; vertical-align: middle; color: var(--primary, #0284c7);" data-a11y-icon="wheelchair"></span>
+              <span class="a11y-icon" aria-hidden="true" style="font-size: 20px; vertical-align: middle; color: var(--primary, #da500b);" data-a11y-icon="wheelchair"></span>
               <h4><?php echo $is_en ? 'Accessibility Features' : 'ადაპტაციის ფილტრები'; ?></h4>
             </div>
             <p class="drawer-section-desc"><?php echo $is_en ? 'Select verified accessibility facilities to filter places on the map. You can select multiple.' : 'მონიშნეთ თქვენთვის სასურველი ადაპტაციის ტიპები. შეგიძლიათ მონიშნოთ რამდენიმე ერთდროულად.'; ?></p>
             <div class="drawer-chips-grid">
               <button class="drawer-chip-btn feature-filter-btn" data-feature="wheelchair" onclick="toggleFeatureFilter('wheelchair')">
-                <span class="drawer-chip-label"><span class="a11y-icon" aria-hidden="true" style="font-size: 18px; vertical-align: middle;" data-a11y-icon="wheelchair"></span> <?php echo $is_en ? 'Wheelchair-accessible entrance' : 'ეტლით ხელმისაწვდომი შესასვლელი'; ?></span>
+                <span class="drawer-chip-label"><span class="a11y-icon" aria-hidden="true" style="font-size: 18px; vertical-align: middle;" data-a11y-icon="wheelchair"></span> <?php echo $is_en ? 'Entrance and ramp' : 'შესასვლელი და პანდუსი'; ?></span>
               </button>
-              <button class="drawer-chip-btn feature-filter-btn" data-feature="ramp" onclick="toggleFeatureFilter('ramp')">
-                <span class="drawer-chip-label"><span class="a11y-icon" aria-hidden="true" style="font-size: 18px; vertical-align: middle;" data-a11y-icon="wheelchair"></span> <?php echo $is_en ? 'Wheelchair Ramp' : 'პანდუსი'; ?></span>
+              <button class="drawer-chip-btn feature-filter-btn" data-feature="interior" onclick="toggleFeatureFilter('interior')">
+                <span class="drawer-chip-label"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 18px; vertical-align: middle;" >chair</span> <?php echo $is_en ? 'Indoor space' : 'შიდა სივრცე'; ?></span>
               </button>
               <button class="drawer-chip-btn feature-filter-btn" data-feature="toilet" onclick="toggleFeatureFilter('toilet')">
-                <span class="drawer-chip-label"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 18px; vertical-align: middle;">wc</span> <?php echo $is_en ? 'Accessible restroom' : 'ადაპტირებული საპირფარეშო'; ?></span>
+                <span class="drawer-chip-label"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 18px; vertical-align: middle;">wc</span> <?php echo $is_en ? 'Restroom' : 'სველი წერტილი'; ?></span>
               </button>
               <button class="drawer-chip-btn feature-filter-btn" data-feature="parking" onclick="toggleFeatureFilter('parking')">
-                <span class="drawer-chip-label"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 18px; vertical-align: middle;">local_parking</span> <?php echo $is_en ? 'Wheelchair-accessible car park' : 'შშმპ პარკინგი'; ?></span>
+                <span class="drawer-chip-label"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 18px; vertical-align: middle;">local_parking</span> <?php echo $is_en ? 'Parking' : 'პარკინგი'; ?></span>
               </button>
             </div>
           </div>
 
           <div class="drawer-section-card">
             <div class="drawer-section-title">
-              <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 20px; vertical-align: middle; color: #2563eb;">category</span>
+              <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 20px; vertical-align: middle; color: #be460a;">category</span>
               <h4><?php echo $is_en ? 'Place Categories' : 'ობიექტის კატეგორიები'; ?></h4>
             </div>
             <p class="drawer-section-desc"><?php echo $is_en ? 'Filter places by categories. Select multiple categories at once.' : 'გაფილტრეთ ობიექტები კატეგორიების მიხედვით. შეგიძლიათ ერთდროულად რამდენიმე კატეგორიის მონიშვნა.'; ?></p>

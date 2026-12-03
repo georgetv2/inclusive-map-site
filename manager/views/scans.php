@@ -1,4 +1,5 @@
 <?php if ($active_tab === 'scans' && empty($_GET['edit'])): ?>
+            <?php require_once dirname(__DIR__, 2) . '/scan-photo-storage.php'; ?>
             <div class="content-card">
                 <h2 class="card-title">🤖 AI კამერის სკანირების რეპორტები</h2>
                 <p style="color: var(--text-muted); margin-bottom: 20px; font-size: 0.95rem;">
@@ -29,8 +30,10 @@
                                     <tr>
                                         <td>
                                             <?php if (!empty($scan['photo'])): ?>
-                                                <a href="<?= htmlspecialchars(place_photo_manager_url($scan['photo'])) ?>" target="_blank">
-                                                    <img src="<?= htmlspecialchars(place_photo_manager_url($scan['photo'])) ?>" alt="Scan" style="width: 80px; height: 80px; object-fit: cover; border-radius: 12px; border: 1px solid var(--border);">
+                                                <?php $scanPhoto = imv_scan_legacy_path($scan['photo']) !== null
+                                                    ? 'scan-photo.php?id=' . rawurlencode($scan['id']) : place_photo_manager_url($scan['photo']); ?>
+                                                <a href="<?= htmlspecialchars($scanPhoto) ?>" target="_blank" rel="noopener noreferrer">
+                                                    <img src="<?= htmlspecialchars($scanPhoto) ?>" alt="Scan" style="width: 80px; height: 80px; object-fit: cover; border-radius: 12px; border: 1px solid var(--border);">
                                                 </a>
                                             <?php else: ?>
                                                 <span style="color: var(--text-muted);">ფოტო არ არის</span>
@@ -78,7 +81,7 @@
                                         </td>
                                         <td>
                                             <div style="display: flex; gap: 8px;">
-                                                <button class="btn btn-primary btn-sm" onclick='createPlaceFromScan(<?= json_encode($scan, JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'>დამატება</button>
+                                                <button class="btn btn-primary btn-sm" onclick="createPlaceFromScan(<?= htmlspecialchars(json_encode($scan, JSON_INVALID_UTF8_SUBSTITUTE), ENT_QUOTES, 'UTF-8') ?>)">დამატება</button>
                                                 <a class="btn btn-secondary btn-sm" href="?tab=scans&amp;edit=<?= rawurlencode($scan['id']) ?>">რედაქტირება</a>
 <form method="POST" onsubmit="return confirm('დარწმუნებული ხართ, რომ გსურთ რეპორტის წაშლა?');" style="display:inline;">
                                                     <input type="hidden" name="delete_scan_id" value="<?= htmlspecialchars($scan['id']) ?>">
@@ -96,4 +99,3 @@
         <?php endif; ?>
 
         <!-- TAB: VOLUNTEERS -->
-        

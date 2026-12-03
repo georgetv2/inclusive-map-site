@@ -1,8 +1,26 @@
 <?php
 require_once __DIR__ . '/db_bridge.php';
+require_once __DIR__ . '/document-access.php';
 /**
  * Inclusion Hub - Printable Invoice Generator
  */
+
+$code = isset($_GET['code']) && is_string($_GET['code']) ? trim($_GET['code']) : '';
+$documentId = isset($_GET['id']) && is_string($_GET['id']) ? trim($_GET['id']) : '';
+
+maps_document_require_access(basename(__FILE__), $documentId);
+if (empty($_SESSION['logged_in'])) $code = '';
+
+if ($code === '' && $documentId === '') {
+    die("Error: Invoice code is required.");
+}
+
+$request = maps_document_request(maps_db(), $documentId, $code);
+
+if (!$request) {
+    http_response_code(404);
+    die("Error: Invoice not found.");
+}
 
 require_once __DIR__ . '/app/Support/SiteSettings.php';
 $siteSettings = MapsSiteSettings::all();
@@ -11,29 +29,7 @@ $contactPhone = (string)($siteSettings['contact']['phone_display'] ?? '+995 591 
 $defaultBankName = (string)($siteSettings['business']['bank_name'] ?? '');
 $defaultIban = (string)($siteSettings['business']['iban'] ?? 'GE67TB7947436080100018');
 
-$code = isset($_GET['code']) ? trim($_GET['code']) : '';
-
-if (empty($code)) {
-    die("Error: Invoice code is required.");
-}
-
-$requestsFile = __DIR__ . '/place_requests.json';
-$request = null;
-
-if (MapsStore::supports($requestsFile)) {
-    $requests = json_decode(maps_read($requestsFile), true) ?? [];
-    foreach ($requests as $r) {
-        if (($r['invoice_code'] ?? '') === $code) {
-            $request = $r;
-            break;
-        }
-    }
-}
-
-if (!$request) {
-    die("Error: Invoice not found.");
-}
-
+$code = (string)($request['invoice_code'] ?? '');
 $orgName = $request['org_name'];
 $contactName = $request['contact_name'];
 $contactPhone = $request['contact_phone'];
@@ -42,14 +38,15 @@ $amount = $request['amount'] ?? ($siteSettings['business']['annual_fee'] ?? 35);
 $timestamp = $request['timestamp'] ?? time();
 $addresses = $request['addresses'] ?? [];
 $status = $request['payment_status'] ?? 'pending';
-$bankName = !empty($_GET['bank_name']) ? $_GET['bank_name'] : (!empty($request['bank_name']) ? $request['bank_name'] : $defaultBankName);
-$iban = !empty($_GET['iban']) ? $_GET['iban'] : (!empty($request['iban']) ? $request['iban'] : $defaultIban);
+$bankName = !empty($request['bank_name']) ? $request['bank_name'] : $defaultBankName;
+$iban = !empty($request['iban']) ? $request['iban'] : $defaultIban;
 
 ?>
 <!DOCTYPE html>
 <html lang="ka">
 <head>
     <meta charset="UTF-8">
+    <meta name="referrer" content="no-referrer">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Inclusion Hub - ინვოისი #<?= htmlspecialchars($code) ?></title>
     <style>

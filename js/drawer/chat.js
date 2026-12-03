@@ -103,12 +103,7 @@ async function openDrawerChatThread(requestId, partnerName, placeTitle, partnerA
 
   const container = document.getElementById('drawer-chat-messages-body');
   if (container) {
-    container.innerHTML = `
-      <div style="text-align: center; padding: 40px 20px; color: var(--text-light); font-family: var(--font-firago);">
-        <div class="map-spinner" style="width: 22px; height: 22px; border: 2px solid rgba(2, 105, 153, 0.15); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 8px auto;"></div>
-        <span style="font-size: 0.8rem;">${isEn ? 'Loading messages...' : 'შეტყობინებები იტვირთება...'}</span>
-      </div>
-    `;
+    container.innerHTML = imvLoadingSkeleton('messages', isEn ? 'Loading messages…' : 'შეტყობინებები იტვირთება…');
   }
 
   // Load messages immediately
@@ -168,22 +163,22 @@ async function loadDrawerChatMessages(scrollToBottom = false) {
   if (!container) return;
   const isEn = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
 
+  const loadedId=activeDrawerChatRequestId;
   try {
-    const loadedId=activeDrawerChatRequestId;
     const data=await window.loadIncrementalFeed('/chat.php',{request_id:loadedId,delta:1,lang:currentLanguage},'drawer-thread:'+loadedId);
     if(loadedId!==activeDrawerChatRequestId)return;data.messages=data.rows;
     const roster=document.getElementById('drawer-group-participants');if(roster&&data.group_participants)roster.textContent=data.group_participants.join(' · ');
-    if(!data.changed&&!scrollToBottom)return;
+    if(!data.changed&&!scrollToBottom&&!container.querySelector('.imv-skeleton, .imv-chat-load-error'))return;
 
     if (data.success) {
       if (data.messages.length === 0) {
         container.innerHTML = `
-          <div style="text-align: center; padding: 40px 16px; color: #64748b; font-family: var(--font-firago); font-size: 0.84rem; background: #ffffff; border-radius: 14px; border: 1px solid var(--border, #e2e8f0); margin: 20px 0;">
+          <div style="text-align: center; padding: 40px 16px; color: #737373; font-family: var(--font-firago); font-size: 0.84rem; background: #ffffff; border-radius: 14px; border: 1px solid var(--border, #e7e7e7); margin: 20px 0;">
             <div style="margin-bottom: 6px;"><span class="material-symbols-rounded" style="font-size: 36px; color: #eab308;">waving_hand</span></div>
             <div style="font-weight: 700; color: var(--heading); margin-bottom: 4px;">
               ${isEn ? 'Say hello!' : 'მიესალმეთ ერთმანეთს ჩატში!'}
             </div>
-            <div style="font-size: 0.76rem; color: #94a3b8;">
+            <div style="font-size: 0.76rem; color: #a2a2a2;">
               ${isEn ? 'Discuss meeting place, arrival time, and accessibility needs.' : 'შეათანხმეთ შეხვედრის ადგილი, დრო და დამატებითი დეტალები.'}
             </div>
           </div>
@@ -202,13 +197,14 @@ async function loadDrawerChatMessages(scrollToBottom = false) {
         const timeStr = new Date(msg.timestamp * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         const safeSender = escapeMissionHtml(msg.sender_name || '');
         const safeText = escapeMissionHtml(msg.message || '');
-        const imgHtml = msg.image_url 
-          ? `<img src="${msg.image_url}" class="drawer-chat-photo-preview" onclick="window.open('${msg.image_url}', '_blank')" alt="Photo" title="${isEn ? 'Click to view full size' : 'სრულად ნახვა'}">` 
+        const safeImage = imvChatImage(msg.image_url);
+        const imgHtml = safeImage
+          ? `<img src="${escapeMissionHtml(safeImage)}" class="drawer-chat-photo-preview" onclick="openChatImageLightbox(this.src)" alt="Photo" title="${isEn ? 'Click to view full size' : 'სრულად ნახვა'}">`
           : '';
 
         html += `
           <div class="drawer-chat-msg-row ${isMe ? 'outgoing' : 'incoming'}">
-            <div class="drawer-chat-bubble">
+            <div class="drawer-chat-bubble${msg.sender_is_mission_guide === true ? ' chat-guide-bubble' : ''}"${msg.sender_is_mission_guide === true ? ` role="group" aria-label="${isEn ? 'Volunteer' : 'მოხალისე'}"` : ''}>
               ${!isMe ? `<div style="font-weight: 700; font-size: 0.72rem; margin-bottom: 3px; opacity: 0.85;">${safeSender}</div>` : ''}
               ${imgHtml}
               ${safeText ? `<div style="white-space:pre-wrap;overflow-wrap:anywhere">${safeText}</div>` : ''}
@@ -220,20 +216,23 @@ async function loadDrawerChatMessages(scrollToBottom = false) {
 
       const oldScroll=container.scrollTop,nearBottom=container.scrollHeight-container.clientHeight-oldScroll<80;
       container.innerHTML = html;
+      if (scrollToBottom || nearBottom) {
+        container.scrollTo({top:container.scrollHeight,behavior:'instant'});
+      }
+      if(!scrollToBottom&&!nearBottom){container.scrollTop=oldScroll;window.imvChatNewMessages?.(container,Math.max(0,data.messages.length-drawerChatMessagesSeenCount));}
+      drawerChatMessagesSeenCount = data.messages.length;
 
       if (data.messages.length > 0) {
         const latestByRequest=new Map();data.messages.forEach(msg=>latestByRequest.set(msg.request_id,msg));
         await Promise.all([...latestByRequest].map(([requestId,msg])=>markChatRead(requestId,msg)));
       }
-
-      if (scrollToBottom || nearBottom) {
-        container.scrollTop = container.scrollHeight;
-      }
-      if(!scrollToBottom&&!nearBottom){container.scrollTop=oldScroll;window.imvChatNewMessages?.(container,Math.max(0,data.messages.length-drawerChatMessagesSeenCount));}
-      drawerChatMessagesSeenCount = data.messages.length;
     }
   } catch (err) {
     console.error('Failed to load drawer chat messages:', err);
+    if (loadedId === activeDrawerChatRequestId && container.querySelector('.imv-skeleton')) {
+      container.innerHTML = '<p class="imv-chat-load-error" role="status">' +
+        (isEn ? 'Could not load messages.' : 'შეტყობინებები ვერ ჩაიტვირთა.') + '</p>';
+    }
   }
 }
 window.loadDrawerChatMessages = loadDrawerChatMessages;

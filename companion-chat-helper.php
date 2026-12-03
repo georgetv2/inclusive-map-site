@@ -15,17 +15,36 @@ function companion_friend_request($target, $viewer) {
 }
 // Each confirmed outing group has its own thread, separate from private messages.
 function companion_outing_chat_group(array $request, bool $requireStarted=true): array {
-    if ($requireStarted && empty($request['outing_group_chat_started'])) return [];
+    $started = !empty($request['outing_group_chat_started']);
+    if ($requireStarted && !$started) return [];
     if (empty($request['outing_id']) || empty($request['volunteer_id']) || !in_array($request['status'] ?? '', ['accepted','completed'], true)) return [];
-    $q=maps_db()->prepare("SELECT user_id,status FROM outing_members WHERE plan_id=? AND status<>'withdrawn'");
+    $db = maps_db();
+    $threadId = 'group:' . $request['id'];
+    $q=$db->prepare("SELECT user_id,status,UNIX_TIMESTAMP(updated_at) AS status_time FROM outing_members WHERE plan_id=? AND status<>'withdrawn'");
     $q->execute([$request['outing_id']]);$members=$q->fetchAll(PDO::FETCH_ASSOC);
-    if (!$members) return [];
+    if (!$members && !$started) return [];
+    $originalIds = $request['outing_group_chat_member_ids'] ?? null;
+    $legacyStart = 0;
+    if ($started && !is_array($originalIds)) {
+        // For pre-existing chats, use the original system event as evidence of when access began.
+        $q = $db->prepare("SELECT MIN(sent_at) FROM chat_messages WHERE request_id=?
+            AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.kind'))='companion_event'
+            AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.event_type'))='accepted'");
+        $q->execute([$threadId]);
+        $legacyStart = (int)$q->fetchColumn();
+    }
     $ids=[(string)$request['requester_id'],(string)$request['volunteer_id']];
-    foreach ($members as $member) if ($member['status']==='accepted') $ids[]=(string)$member['user_id'];
+    foreach ($members as $member) {
+        if ($member['status'] !== 'accepted') continue;
+        $id = (string)$member['user_id'];
+        if (!$started || (is_array($originalIds) ? in_array($id, $originalIds, true) : (int)$member['status_time'] < $legacyStart)) {
+            $ids[] = $id;
+        }
+    }
     $ids=array_values(array_unique($ids));$names=[];
     $q=maps_db()->prepare('SELECT id,payload FROM users WHERE id IN ('.implode(',',array_fill(0,count($ids),'?')).')');$q->execute($ids);
     foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $person) {$p=json_decode($person['payload'],true)?:[];$names[(string)$person['id']]=$p['full_name']??$p['username']??'მონაწილე';}
-    return ['id'=>'group:'.$request['id'],'request_id'=>$request['id'],'participant_ids'=>$ids,'participant_names'=>array_map(static function($id)use($names){return $names[$id]??'მონაწილე';},$ids)];
+    return ['id'=>$threadId,'request_id'=>$request['id'],'volunteer_id'=>(string)$request['volunteer_id'],'participant_ids'=>$ids,'participant_names'=>array_map(static function($id)use($names){return $names[$id]??'მონაწილე';},$ids)];
 }
 // A private conversation includes only requests assigned to the same two participants.
 function companion_chat_request_ids(array $requests, $requestId) {
@@ -33,7 +52,11 @@ function companion_chat_request_ids(array $requests, $requestId) {
     $selected = null;
     foreach ($requests as $request) if ((string)$request['id'] === (string)$requestId) { $selected = $request; break; }
     if (!$selected || empty($selected['requester_id']) || empty($selected['volunteer_id'])) return [(string)$requestId];
-    $ids = [companion_chat_pair_id($selected['requester_id'],$selected['volunteer_id'])];
+    $pairId = companion_chat_pair_id($selected['requester_id'], $selected['volunteer_id']);
+    $ids = [];
+    if (strpos((string)$requestId, 'friend:') === 0 || companion_friend_request((string)$selected['volunteer_id'], (string)$selected['requester_id'])) {
+        $ids[] = $pairId;
+    }
     foreach ($requests as $request) {
         if (!empty($request['volunteer_id']) && companion_chat_pair_id($request['requester_id'],$request['volunteer_id']) ===
             companion_chat_pair_id($selected['requester_id'],$selected['volunteer_id'])) $ids[] = (string)$request['id'];

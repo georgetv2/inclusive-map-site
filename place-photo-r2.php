@@ -33,3 +33,19 @@ function place_photo_publish_to_r2(array &$record, string $directory): void {
     $record['storage'] = 'r2';
     unset($record['pending_storage']);
 }
+
+function place_photo_remove_pending_r2_copies(array $records): void {
+    foreach ($records as $record) {
+        if (($record['pending_storage'] ?? '') !== 'r2-private') continue;
+        $id = (string)($record['id'] ?? '');
+        $extension = (string)($record['extension'] ?? '');
+        if (!preg_match('/\A[a-f0-9]{32}\z/', $id) || !in_array($extension, ['jpg','webp'], true)) continue;
+        foreach (['full', 'thumb'] as $variant) {
+            try {
+                imv_image_storage_request('DELETE', "pending/place-photos/$id-$variant.$extension", '', true);
+            } catch (Throwable $error) {
+                error_log('Verification pending photo copy cleanup failed: ' . $id . '-' . $variant);
+            }
+        }
+    }
+}

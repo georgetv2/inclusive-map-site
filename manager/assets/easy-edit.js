@@ -8,7 +8,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const data=JSON.parse(document.getElementById('manager-easy-data')?.textContent||'{"places":[]}');
   const note=(parent,text)=>{const el=document.createElement('small');el.className='easy-note';el.textContent=text;parent.append(el);return el};
   const notify=input=>input.dispatchEvent(new Event('change',{bubbles:true}));
-  const help=document.createElement('div');help.className='easy-help';help.textContent='აირჩიეთ ჩანაწერი, შეასწორეთ საჭირო ველები და დააჭირეთ „შენახვას“. ვარსკვლავით მონიშნული ველები აუცილებელია.';root.prepend(help);
+  if (!root.querySelector('.manager-outings')) {
+    const help=document.createElement('div');help.className='easy-help';help.textContent='აირჩიეთ ჩანაწერი, შეასწორეთ საჭირო ველები და დააჭირეთ „შენახვას“. ვარსკვლავით მონიშნული ველები აუცილებელია.';root.prepend(help);
+  }
   const simpleLabels={'ავატარის ბმული':'პროფილის ფოტო','სიდბარის სათაური':'გვერდითი მენიუს სათაური','საიტის პასუხისმგებლობის უარყოფა (Disclaimer)':'საიტის გამოყენების მნიშვნელოვანი განმარტება','Accordion title (GE)':'სექციის სათაური ქართულად','Accordion title (EN)':'სექციის სათაური ინგლისურად','Site description (GE)':'საიტის აღწერა ქართულად','Site description (EN)':'საიტის აღწერა ინგლისურად','Save translations':'თარგმანების შენახვა'};
   root.querySelectorAll('label,button').forEach(element=>{if(!element.children.length&&simpleLabels[element.textContent.trim()])element.textContent=simpleLabels[element.textContent.trim()]});
   function placePicker(input,multiple=false,onSelect){
@@ -40,8 +42,21 @@ document.addEventListener('DOMContentLoaded', () => {
     const wrap=document.createElement('div');wrap.className='easy-color';input.after(wrap);input.type='hidden';const color=document.createElement('input');color.type='color';color.setAttribute('aria-label','ფერის არჩევა');const valid=/^#[\da-f]{6}$/i.test(input.value);color.value=valid?input.value:'#009bdb';const status=document.createElement('span');status.textContent=input.value?'არჩეული ფერი':'საიტის არსებული ფერი';const reset=document.createElement('button');reset.type='button';reset.className='btn btn-secondary btn-sm';reset.textContent='საწყისი ფერი';color.oninput=()=>{input.value=color.value;status.textContent='არჩეული ფერი';notify(input)};reset.onclick=()=>{input.value='';status.textContent='საიტის არსებული ფერი';notify(input)};wrap.append(color,status,reset);
   });
   root.querySelectorAll('input[name="profile[avatar]"],input[name=info_logo],input[name=info_banner],input[name=photo],input[name=photo_path],input[name$="[desktop_image]"],input[name$="[mobile_image]"]').forEach(input=>{
-    const wrap=document.createElement('div');wrap.className='easy-image';input.after(wrap);const preview=document.createElement('img');preview.alt='არჩეული ფოტო';preview.addEventListener('error',()=>preview.hidden=true);const show=()=>{const value=input.value.trim();preview.hidden=!/^(https:\/\/|\/(?!\/)|(?:assets|images|uploads)\/)/.test(value);if(!preview.hidden)preview.src=value.startsWith('http')||value.startsWith('/')?value:'/'+value};show();
-    const file=document.createElement('input');file.type='file';file.hidden=true;const choose=document.createElement('button');choose.type='button';choose.className='btn btn-secondary';choose.textContent='ფოტოს არჩევა';choose.onclick=()=>file.click();file.accept='image/jpeg,image/png,image/webp';file.setAttribute('aria-label','ახალი ფოტოს ატვირთვა');const status=note(wrap,'აირჩიეთ ან ჩააგდეთ ფოტო. მაქსიმუმ 5 მბ. ცვლილების გამოსაქვეყნებლად დააჭირეთ „შენახვას“.');status.setAttribute('role','status');const raw=document.createElement('details');raw.className='easy-raw';const summary=document.createElement('summary');summary.textContent='არსებული ფოტოს ბმული';raw.append(summary,input);wrap.prepend(preview,choose,file);wrap.append(raw);input.addEventListener('change',show);
+    const wrap=document.createElement('div');wrap.className='easy-image';input.after(wrap);
+    const preview=document.createElement('img');
+    preview.alt='არჩეული ფოტო';
+    preview.addEventListener('error',()=>preview.remove());
+    const show=()=>{
+      const value=input.value.trim();
+      if (!/^(https:\/\/|\/(?!\/)|(?:assets|images|uploads)\/)/.test(value)) {
+        preview.remove();
+        preview.removeAttribute('src');
+        return;
+      }
+      preview.src=value.startsWith('https://')||value.startsWith('/')?value:'/'+value;
+      wrap.prepend(preview);
+    };
+    const file=document.createElement('input');file.type='file';file.hidden=true;const choose=document.createElement('button');choose.type='button';choose.className='btn btn-secondary';choose.textContent='ფოტოს არჩევა';choose.onclick=()=>file.click();file.accept='image/jpeg,image/png,image/webp';file.setAttribute('aria-label','ახალი ფოტოს ატვირთვა');const status=note(wrap,'აირჩიეთ ან ჩააგდეთ ფოტო. მაქსიმუმ 5 მბ. ცვლილების გამოსაქვეყნებლად დააჭირეთ „შენახვას“.');status.setAttribute('role','status');const raw=document.createElement('details');raw.className='easy-raw';const summary=document.createElement('summary');summary.textContent='არსებული ფოტოს ბმული';raw.append(summary,input);wrap.prepend(choose,file);wrap.append(raw);input.addEventListener('change',show);show();
     file.addEventListener('change',async()=>{const image=file.files[0];if(!image)return;if(image.size>5*1024*1024||!['image/jpeg','image/png','image/webp'].includes(image.type)){status.textContent='აირჩიეთ JPG, PNG ან WebP ფოტო, მაქსიმუმ 5 მბ.';return}file.disabled=true;wrap.dataset.uploading='1';status.textContent='ფოტო იტვირთება…';try{const body=new FormData();body.append('file',image);const response=await fetch('../upload_email_image.php',{method:'POST',body,credentials:'same-origin'});const result=await response.json();if(!response.ok||!result.location)throw Error();input.value=result.location;show();notify(input);status.textContent='ფოტო აიტვირთა. ცვლილების გამოსაქვეყნებლად დააჭირეთ „შენახვას“.'}catch{status.textContent='ფოტო ვერ აიტვირთა. სცადეთ ხელახლა.'}finally{file.disabled=false;delete wrap.dataset.uploading}});
   });
   // Technical values remain available and are still submitted unchanged.

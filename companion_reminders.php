@@ -16,6 +16,18 @@ catch (Throwable $error) { error_log('Daily full backup: ' . $error->getMessage(
 $lock = fopen(sys_get_temp_dir() . '/inclusive_map_companion_reminders.lock', 'c');
 if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) exit;
 
+require_once __DIR__ . '/security-controls.php';
+try { maps_security_prune_password_resets(maps_db(), time()); }
+catch (Throwable $error) { error_log('Password reset retention cleanup failed'); }
+
+require_once __DIR__ . '/account-data-erasure.php';
+try {
+    imv_account_photo_erasure_schema(maps_db());
+    imv_run_account_photo_erasure(maps_db(), time());
+} catch (Throwable $error) {
+    error_log('Account photo erasure worker failed');
+}
+
 $zone = new DateTimeZone('Asia/Tbilisi');
 $now = new DateTimeImmutable('now', $zone);
 $requestsFile = __DIR__ . '/volunteer_requests.json';

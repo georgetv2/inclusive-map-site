@@ -90,6 +90,7 @@ function retakeScannerPhoto() {
 }
 
 async function analyzeScannerPhoto() {
+  if (!window.imvConfirmAIProvider?.()) return;
   document.getElementById('scanner-btn-retake').style.display = 'none';
   document.getElementById('scanner-btn-analyze').style.display = 'none';
   
@@ -201,7 +202,8 @@ function showScannerResult(data) {
   
   resultCard.style.display = 'block';
   
-  const status = data.ai_status;
+  const status = ['accessible', 'partially_accessible', 'inaccessible'].includes(data.ai_status)
+    ? data.ai_status : 'inaccessible';
   badge.className = 'scanner-status-badge ' + status;
   
   if (status === 'accessible') {
@@ -216,7 +218,12 @@ function showScannerResult(data) {
   const analysis = currentLanguage === 'ge' ? data.ai_analysis : (data.ai_analysis_en || data.ai_analysis);
   const address = currentLanguage === 'ge' ? data.ai_address : (data.ai_address_en || data.ai_address);
   
-  text.innerHTML = `<strong>${title}</strong><br><small>${address}</small><br><br>${analysis}`;
+  const titleElement = document.createElement('strong');
+  titleElement.textContent = title ?? '';
+  const addressElement = document.createElement('small');
+  addressElement.textContent = address ?? '';
+  text.replaceChildren(titleElement, document.createElement('br'), addressElement,
+    document.createElement('br'), document.createElement('br'), analysis ?? '');
 }
 
 async function submitScannerReport() {

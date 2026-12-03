@@ -14,7 +14,7 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
   <meta name="theme-color" content="#f4f8f8">
   <title><?= $t('ინკლუზიური ტურიზმი', 'Inclusive Tourism') ?> | Inclusive Map</title>
   <meta name="description" content="<?= $t('აღმოაჩინე საქართველოს ტურისტული ადგილები რუკაზე.', 'Explore tourist places across Georgia on a dedicated map.') ?>">
-  <link rel="icon" href="/favicon.ico?v=20261014">
+  <link rel="icon" href="/favicon.ico?v=20261112">
   <link rel="stylesheet" href="/assets/css/local-fonts-v2.css">
   <link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.4.0/mapbox-gl.css">
   <link rel="stylesheet" href="/assets/css/tourism.css?v=<?= filemtime(__DIR__ . '/assets/css/tourism.css') ?>">

@@ -5,14 +5,20 @@ require_once __DIR__ . '/profile-social.php';
 require_once __DIR__ . '/app/Support/SiteSettings.php';
 header("Content-Type: application/json; charset=utf-8");
 header('Cache-Control: private, no-store');
-header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: GET, POST, OPTIONS");
+header('X-Content-Type-Options: nosniff');
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit(0);
 }
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_SESSION['user_id'])) profile_social_error('Authentication required',401);
+$method = $_SERVER['REQUEST_METHOD'];
+$activity = null;
+if ($method === 'POST') {
+    if (empty($_SESSION['user_id'])) profile_social_error('Authentication required',401);
+    $activity = profile_social_read_activity();
+} elseif ($method !== 'GET') {
+    header('Allow: GET, POST, OPTIONS');
+    profile_social_error('Method not allowed',405);
+}
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['friend_notifications'])) {
     $viewer = (string)($_SESSION['user_id'] ?? ''); $count = 0; $events = [];
     if ($viewer !== '') {
@@ -29,7 +35,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['friend_notifications'])
     echo json_encode(['success'=>true,'incoming'=>$count,'events'=>$events]); exit;
 }
 
-$code = trim($_GET['code'] ?? $_GET['id'] ?? ($_SERVER['REQUEST_METHOD'] === 'POST' ? ($_SESSION['user_id'] ?? '') : ''));
+$code = $activity === null ? ($_GET['code'] ?? $_GET['id'] ?? '') : (string)$_SESSION['user_id'];
+if (!is_string($code) || strlen($code) > 260) profile_social_error('Invalid profile code');
+$code = trim($code);
 
 if (empty($code)) {
     echo json_encode(["success" => false, "error" => "პროფილის ID ან კოდი სავალდებულოა (Code or ID required)"]);
@@ -48,8 +56,7 @@ if (!MapsStore::supports($usersFile)) {
 }
 
 $users = json_decode(maps_read($usersFile), true) ?? [];
-if ($_SERVER['REQUEST_METHOD'] === 'POST') profile_social_post(MapsDatabaseConnection::get(), $users);
-if ($_SERVER['REQUEST_METHOD'] !== 'GET') profile_social_error('Method not allowed',405);
+if ($activity !== null) profile_social_post(MapsDatabaseConnection::get(), $users, $activity);
 $foundUser = null;
 
 foreach ($users as $u) {
@@ -93,24 +100,10 @@ $reviewsList=$reviewSummary['reviews'];$avgRating=$reviewSummary['average_rating
 require_once __DIR__.'/app/Support/VolunteerTraining.php';
 $trainingCompleted=$role==='volunteer'&&MapsVolunteerTraining::progress($foundUser)['completed'];
 
-// Compute total completed missions count
-$completedCount = intval($foundUser['completed_missions'] ?? 0);
-$requestsFile = $dataDir . '/volunteer_requests.json';
-if ($role === 'volunteer' && MapsStore::supports($requestsFile)) {
-    $allReqs = json_decode(maps_read($requestsFile), true) ?? [];
-    $reqCount = 0;
-    foreach ($allReqs as $r) {
-        if (($role === 'volunteer' && ($r['volunteer_id'] ?? '') === $foundUser['id']) ||
-            ($role === 'requester' && ($r['requester_id'] ?? '') === $foundUser['id'])) {
-            if (($r['status'] ?? '') === 'completed') {
-                $reqCount++;
-            }
-        }
-    }
-    if ($reqCount > $completedCount) {
-        $completedCount = $reqCount;
-    }
-}
+require_once __DIR__.'/app/Support/VolunteerStatistics.php';
+$completedCount = $role === 'volunteer'
+    ? imv_completed_volunteer_missions(maps_db(), (string)$foundUser['id'])
+    : (int)($foundUser['completed_missions'] ?? 0);
 
 $projectsEnabled = (bool)MapsSiteSettings::get('features.projects', true);
 $projects = [];

@@ -17,11 +17,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
     $body = api_read_json();
-    if (!isset($body['ids']) || !is_array($body['ids']) || count($body['ids']) > 1000) {
+    $singlePlace = array_key_exists('place_id', $body);
+    $merge = array_key_exists('add_ids', $body);
+    $values = $singlePlace ? [$body['place_id']] : ($merge ? $body['add_ids'] : ($body['ids'] ?? null));
+    if (!is_array($values) || count($values) > 1000 || ($singlePlace && !is_bool($body['saved'] ?? null))) {
         api_problem('invalid_ids', 'Invalid saved places.', 422);
     }
     $ids = [];
-    foreach ($body['ids'] as $value) {
+    foreach ($values as $value) {
         $id = filter_var($value, FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]);
         if ($id === false) api_problem('invalid_ids', 'Invalid place identifier.', 422);
         $ids[$id] = $id;
@@ -37,6 +40,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             api_problem('user_missing', 'Account unavailable.', 404);
         }
         $record = json_decode((string)$raw, true, 512, JSON_THROW_ON_ERROR);
+        if ($singlePlace || $merge) {
+            $current = array_values(array_unique(array_filter(array_map('intval', $record['saved_places'] ?? []), static fn($id) => $id > 0)));
+            if ($singlePlace && !$body['saved']) {
+                $ids = array_values(array_diff($current, $ids));
+            } else {
+                $ids = array_values(array_unique(array_merge($current, $ids)));
+            }
+            if (count($ids) > 1000) {
+                $db->rollBack();
+                api_problem('invalid_ids', 'Too many saved places.', 422);
+            }
+        }
         $record['saved_places'] = $ids;
         $update = $db->prepare('UPDATE users SET payload=? WHERE id=?');
         $update->execute([json_encode($record, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR), $userId]);

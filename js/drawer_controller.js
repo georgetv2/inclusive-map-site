@@ -4,9 +4,10 @@ window.togglePasswordVisibility = function(inputId, btnEl) {
   if (!input) return;
   const isPass = (input.type === 'password');
   input.type = isPass ? 'text' : 'password';
+  if (btnEl) btnEl.setAttribute('aria-pressed', String(isPass));
   const icon = btnEl ? btnEl.querySelector('.material-symbols-rounded') : null;
   if (icon) {
-    icon.textContent = isPass ? 'visibility_off' : 'visibility';
+    icon.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>' + (isPass ? '<path d="M3 3l18 18"/>' : '') + '</svg>';
   }
 };
 
@@ -487,6 +488,7 @@ async function submitCompanionRequestFromDrawer(e) {
  * Populates drawer cabinet view with current user's profile and missions
  */
 function populateDrawerCabinet() {
+  if(typeof window.loadAccessibilityContributions==='function')window.loadAccessibilityContributions();
   if (typeof currentUser === 'undefined' || !currentUser || !currentUser.id) {
     switchDrawerView('auth');
     return;
@@ -1060,7 +1062,7 @@ async function loadDrawerMissions(statusFilter) {
     if (filteredList.length === 0) {
       container.innerHTML = `
         <div class="drawer-missions-empty">
-          <div style="margin-bottom: 6px;"><span class="material-symbols-rounded" style="font-size: 36px; color: #94a3b8;">folder_open</span></div>
+          <div style="margin-bottom: 6px;"><span class="material-symbols-rounded" style="font-size: 36px; color: #a2a2a2;">folder_open</span></div>
           <div style="font-weight: 600; font-size: 0.88rem; color: var(--heading); margin-bottom: 4px;">
             ${isEn ? 'No missions in this section' : 'ამ სტატუსით მისიები არ არის'}
           </div>
@@ -1229,7 +1231,7 @@ async function loadDrawerMissions(statusFilter) {
           ${isReqCompleted ? `
             <div class="drawer-mission-completed-box">
               <div class="drawer-mission-completed-text">
-                <span class="material-symbols-rounded" style="font-size: 15px; color: #64748b; vertical-align: middle;">task_alt</span> ${isEn ? 'Mission completed' : 'მისია დასრულებულია'}
+                <span class="material-symbols-rounded" style="font-size: 15px; color: #737373; vertical-align: middle;">task_alt</span> ${isEn ? 'Mission completed' : 'მისია დასრულებულია'}
               </div>
               ${(!isVolunteer && (!req.rating || req.rating === 0) && typeof openVolunteerReviewModal === 'function') ? `
                 <button type="button" class="drawer-action-btn review full-width" onclick="openVolunteerReviewModal('${req.id}', '${req.volunteer_id}')">
@@ -1351,7 +1353,8 @@ async function handleDrawerRegister(e) {
         password: pass,
         phone: phone || '599000000',
         age: 25,
-        role: role
+        role: role,
+        verification_program_interest: !!document.getElementById('drawer-reg-verification')?.checked
       })
     });
     const data = await res.json();
@@ -1630,10 +1633,9 @@ Current language: ${isEn ? 'English' : 'Georgian (ქართული)'}. Alwa
 
 === ABOUT THE PLATFORM & ORGANIZATION ===
 - Platform: Inclusive Hub Maps (ინკლუზიური რუკა).
-- Operator: N(N)LE "Inclusive International Hub" (ააიპ „ინკლუზიური საერთაშორისო ჰაბი“, ს/კ 405626248).
-- Founders: George Tavadze (გიორგი თავაძე - Executive Director) & Leila Khatchapuridze (ლეილა ხაჭაპურიძე - Co-founder & Legal Advisor).
+- Operator: Inclusive International Hub.
 - Nature: Non-commercial, 100% free community platform empowering Persons with Disabilities (PWDs) through digital accessibility (WCAG), adapted spaces mapping, and social companion support.
-- Contact: info@inclusivehub.ge | Shalva Nutsubidze St, Tbilisi, Georgia.
+- Contact: info@inclusivehub.ge.
 
 === COMPLETE SITE FEATURES & USER INSTRUCTIONS ===
 1. SEARCH & FILTERS:
@@ -2073,7 +2075,7 @@ async function loadDrawerChatList() {
 
   container.innerHTML = `
     <div style="text-align: center; padding: 30px 20px; color: var(--text-light); font-family: var(--font-firago);">
-      <div class="map-spinner" style="width: 24px; height: 24px; border: 2px solid rgba(2, 105, 153, 0.15); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 10px auto;"></div>
+      <div class="map-spinner" style="width: 24px; height: 24px; border: 2px solid rgba(172,63,9, 0.15); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 10px auto;"></div>
       <span style="font-size: 0.82rem;">${isEn ? 'Loading conversations...' : 'ჩატები იტვირთება...'}</span>
     </div>
   `;
@@ -2088,12 +2090,12 @@ async function loadDrawerChatList() {
 
     if (activeChats.length === 0) {
       container.innerHTML = `
-        <div style="text-align: center; padding: 40px 20px; color: var(--text-light); font-family: var(--font-firago); background: #ffffff; border-radius: 18px; border: 1.5px dashed var(--border, #e2e8f0); margin-top: 10px;">
-          <div style="margin-bottom: 10px;"><span class="material-symbols-rounded" style="font-size: 40px; color: #94a3b8;">chat</span></div>
+        <div style="text-align: center; padding: 40px 20px; color: var(--text-light); font-family: var(--font-firago); background: #ffffff; border-radius: 18px; border: 1.5px dashed var(--border, #e7e7e7); margin-top: 10px;">
+          <div style="margin-bottom: 10px;"><span class="material-symbols-rounded" style="font-size: 40px; color: #a2a2a2;">chat</span></div>
           <div style="font-size: 0.92rem; font-weight: 700; color: var(--heading); margin-bottom: 6px;">
             ${isEn ? 'No Active Conversations' : 'აქტიური მიმოწერა არ გაქვთ'}
           </div>
-          <div style="font-size: 0.78rem; line-height: 1.45; color: #64748b;">
+          <div style="font-size: 0.78rem; line-height: 1.45; color: #737373;">
             ${isEn ? 'Active chats appear here once a companion request is accepted and confirmed.' : 'ჩატი ხელმისაწვდომი გახდება მაშინ, როდესაც მოხალისე დაადასტურებს მეგზურობის მოთხოვნას.'}
           </div>
         </div>
@@ -2147,7 +2149,7 @@ async function loadDrawerChatList() {
             </div>
             <div class="drawer-chat-card-bottom">
               <span class="drawer-chat-card-msg">${truncatedPreview}</span>
-              <span style="font-size: 0.68rem; color: #94a3b8; white-space: nowrap; flex-shrink: 0;">${statusText}</span>
+              <span style="font-size: 0.68rem; color: #a2a2a2; white-space: nowrap; flex-shrink: 0;">${statusText}</span>
               ${isUnread ? '<span style="width: 8px; height: 8px; border-radius: 50%; background-color: var(--primary); box-shadow: 0 0 6px var(--primary); flex-shrink: 0;"></span>' : ''}
             </div>
           </div>
@@ -2234,7 +2236,7 @@ async function openDrawerChatThread(requestId, partnerName, placeTitle, partnerA
   if (container) {
     container.innerHTML = `
       <div style="text-align: center; padding: 40px 20px; color: var(--text-light); font-family: var(--font-firago);">
-        <div class="map-spinner" style="width: 22px; height: 22px; border: 2px solid rgba(2, 105, 153, 0.15); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 8px auto;"></div>
+        <div class="map-spinner" style="width: 22px; height: 22px; border: 2px solid rgba(172,63,9, 0.15); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 8px auto;"></div>
         <span style="font-size: 0.8rem;">${isEn ? 'Loading messages...' : 'შეტყობინებები იტვირთება...'}</span>
       </div>
     `;
@@ -2303,12 +2305,12 @@ async function loadDrawerChatMessages(scrollToBottom = false) {
     if (data.success) {
       if (data.messages.length === 0) {
         container.innerHTML = `
-          <div style="text-align: center; padding: 40px 16px; color: #64748b; font-family: var(--font-firago); font-size: 0.84rem; background: #ffffff; border-radius: 14px; border: 1px solid var(--border, #e2e8f0); margin: 20px 0;">
+          <div style="text-align: center; padding: 40px 16px; color: #737373; font-family: var(--font-firago); font-size: 0.84rem; background: #ffffff; border-radius: 14px; border: 1px solid var(--border, #e7e7e7); margin: 20px 0;">
             <div style="margin-bottom: 6px;"><span class="material-symbols-rounded" style="font-size: 36px; color: #eab308;">waving_hand</span></div>
             <div style="font-weight: 700; color: var(--heading); margin-bottom: 4px;">
               ${isEn ? 'Say hello!' : 'მიესალმეთ ერთმანეთს ჩატში!'}
             </div>
-            <div style="font-size: 0.76rem; color: #94a3b8;">
+            <div style="font-size: 0.76rem; color: #a2a2a2;">
               ${isEn ? 'Discuss meeting place, arrival time, and accessibility needs.' : 'შეათანხმეთ შეხვედრის ადგილი, დრო და დამატებითი დეტალები.'}
             </div>
           </div>
@@ -3518,7 +3520,7 @@ function copyNavigatorRouteUrl() {
       inlineBtn.style.background = '#16a34a';
       setTimeout(() => {
         inlineBtn.textContent = isEn ? 'Copy' : 'კოპირება';
-        inlineBtn.style.background = '#0284c7';
+        inlineBtn.style.background = '#da500b';
       }, 2000);
     }
     const lbl = document.getElementById('txt-share-copy-label');
@@ -3758,7 +3760,7 @@ function renderNavHistoryAndSavedLists() {
   if (savedRoutes.length > 0) {
     html += `
       <div class="drawer-nav-section-title">
-        <span class="material-symbols-rounded" style="font-size: 16px; color: #0284c7;">bookmark</span>
+        <span class="material-symbols-rounded" style="font-size: 16px; color: #da500b;">bookmark</span>
         <span>${isEn ? 'Saved Routes' : 'შენახული მარშრუტები'}</span>
       </div>
       <div class="drawer-nav-history-list">
@@ -3804,7 +3806,7 @@ function renderNavHistoryAndSavedLists() {
   if (recentRoutes.length > 0) {
     html += `
       <div class="drawer-nav-section-title" style="margin-top: ${savedRoutes.length > 0 ? '10px' : '0'};">
-        <span class="material-symbols-rounded" style="font-size: 16px; color: #64748b;">history</span>
+        <span class="material-symbols-rounded" style="font-size: 16px; color: #737373;">history</span>
         <span>${isEn ? 'Recent Searches' : 'ბოლოს მოძებნილი'}</span>
       </div>
       <div class="drawer-nav-history-list">

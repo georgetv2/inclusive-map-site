@@ -4,9 +4,10 @@ window.togglePasswordVisibility = function(inputId, btnEl) {
   if (!input) return;
   const isPass = (input.type === 'password');
   input.type = isPass ? 'text' : 'password';
+  if (btnEl) btnEl.setAttribute('aria-pressed', String(isPass));
   const icon = btnEl ? btnEl.querySelector('.material-symbols-rounded') : null;
   if (icon) {
-    icon.textContent = isPass ? 'visibility_off' : 'visibility';
+    icon.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>' + (isPass ? '<path d="M3 3l18 18"/>' : '') + '</svg>';
   }
 };
 
@@ -72,8 +73,8 @@ function showLiveNotificationToast(title, body, actionLabel = null, onAction = n
   toast.className = 'live-notification-toast';
   toast.style.cssText = `
     background: var(--card-bg, #ffffff);
-    color: var(--heading, #0f172a);
-    border: 1px solid var(--border, #e2e8f0);
+    color: var(--heading, #171717);
+    border: 1px solid var(--border, #e7e7e7);
     border-radius: 18px;
     padding: 14px 18px;
     box-shadow: 0 12px 35px rgba(0,0,0,0.15);
@@ -91,21 +92,24 @@ function showLiveNotificationToast(title, body, actionLabel = null, onAction = n
     <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;">
       <div style="display: flex; align-items: center; gap: 8px;">
         <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 20px; vertical-align: middle;">notifications</span>
-        <strong style="font-size: 0.92rem; color: var(--primary, #0284c7); font-weight: 600;">${title}</strong>
+        <strong style="font-size: 0.92rem; color: var(--primary, #da500b); font-weight: 600;" data-notification-title></strong>
       </div>
-      <button onclick="this.closest('.live-notification-toast').remove()" style="background: none; border: none; font-size: 1.2rem; cursor: pointer; color: var(--text-light, #94a3b8); line-height: 1;">&times;</button>
+      <button onclick="this.closest('.live-notification-toast').remove()" style="background: none; border: none; font-size: 1.2rem; cursor: pointer; color: var(--text-light, #a2a2a2); line-height: 1;">&times;</button>
     </div>
-    <p style="margin: 0; font-size: 0.84rem; color: var(--text, #334155); line-height: 1.4;">${body}</p>
+    <p style="margin: 0; font-size: 0.84rem; color: var(--text, #404040); line-height: 1.4;" data-notification-body></p>
     ${actionLabel ? `
       <div style="margin-top: 4px; display: flex; justify-content: flex-end;">
-        <button class="toast-action-btn" style="background: var(--primary, #0284c7); color: white; border: none; padding: 6px 14px; border-radius: 10px; font-size: 0.8rem; font-weight: 600; cursor: pointer;">${actionLabel}</button>
+        <button class="toast-action-btn" style="background: var(--primary, #da500b); color: white; border: none; padding: 6px 14px; border-radius: 10px; font-size: 0.8rem; font-weight: 600; cursor: pointer;"></button>
       </div>
     ` : ''}
   `;
   
-  if (actionLabel && onAction) {
-    const btn = toast.querySelector('.toast-action-btn');
-    if (btn) {
+  toast.querySelector('[data-notification-title]').textContent = title;
+  toast.querySelector('[data-notification-body]').textContent = body;
+  const btn = toast.querySelector('.toast-action-btn');
+  if (btn) {
+    btn.textContent = actionLabel;
+    if (onAction) {
       btn.addEventListener('click', () => {
         onAction();
         toast.remove();
@@ -253,12 +257,12 @@ function updateAuthProfileUI() {
     if (currentUser) {
       area.innerHTML = `
         <div style="display: flex; gap: 6px; align-items: center; box-sizing: border-box;">
-          <button onclick="openChatListModal()" class="btn-back" style="cursor: pointer; height: 38px; font-family: var(--font-firago); font-weight: 500; display: inline-flex; align-items: center; gap: 6px; position: relative; color: var(--primary); border-color: rgba(0, 172, 236, 0.2);" title="${currentLanguage === 'ge' ? 'ჩატი' : 'Chat'}">
+          <button onclick="openChatListModal()" class="btn-back" style="cursor: pointer; height: 38px; font-family: var(--font-firago); font-weight: 500; display: inline-flex; align-items: center; gap: 6px; position: relative; color: var(--primary); border-color: rgba(245,129,71, 0.2);" title="${currentLanguage === 'ge' ? 'ჩატი' : 'Chat'}">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
             <span class="btn-auth-text" style="color: var(--primary);">${currentLanguage === 'ge' ? 'ჩატი' : 'Chat'}</span>
             <span class="notification-dot" id="chat-dot-desktop" style="display: none;"></span>
           </button>
-          <button onclick="openCabinetModal()" class="btn-back" style="cursor: pointer; height: 38px; font-family: var(--font-firago); font-weight: 600; display: inline-flex; align-items: center; gap: 8px; position: relative; padding: 0 14px; border-radius: 20px; background: rgba(0, 172, 236, 0.08); border: 1.5px solid var(--primary); color: var(--primary);">
+          <button onclick="openCabinetModal()" class="btn-back" style="cursor: pointer; height: 38px; font-family: var(--font-firago); font-weight: 600; display: inline-flex; align-items: center; gap: 8px; position: relative; padding: 0 14px; border-radius: 20px; background: rgba(245,129,71, 0.08); border: 1.5px solid var(--primary); color: var(--primary);">
             <img src="${currentUser.avatar || 'https://www.w3schools.com/howto/img_avatar.png'}" style="width: 20px; height: 20px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--primary); flex-shrink: 0;">
             <span class="btn-auth-text">${currentLanguage === 'ge' ? 'კაბინეტი' : 'Profile'}</span>
             <span class="notification-dot" id="cabinet-dot-desktop" style="top: -2px; right: -2px;"></span>
@@ -287,7 +291,7 @@ function updateAuthProfileUI() {
             <span class="notification-dot" id="dock-chat-dot" style="display: none; top: -2px; right: -2px;"></span>
           </button>
           <button onclick="openCabinetModal()" class="dock-btn-secondary" title="${currentLanguage === 'ge' ? 'კაბინეტი' : 'Profile'}" style="padding: 3px; border-radius: 9999px; display: flex; align-items: center; justify-content: center;">
-            <img src="${currentUser.avatar || 'https://www.w3schools.com/howto/img_avatar.png'}" class="dock-avatar" referrerpolicy="no-referrer" onerror="this.onerror=null; this.src='/hub_logo.png';" style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 2px solid var(--primary, #0284c7); box-shadow: 0 2px 8px rgba(2, 132, 199, 0.25);">
+            <img src="${currentUser.avatar || 'https://www.w3schools.com/howto/img_avatar.png'}" class="dock-avatar" referrerpolicy="no-referrer" onerror="this.onerror=null; this.src='/hub_logo.png';" style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 2px solid var(--primary, #da500b); box-shadow: 0 2px 8px rgba(218,80,11, 0.25);">
             <span class="notification-dot" id="dock-cabinet-dot" style="top: -2px; right: -2px;"></span>
           </button>
           <button onclick="logoutUser()" class="dock-btn-logout" title="${currentLanguage === 'ge' ? 'გასვლა' : 'Logout'}" style="padding: 6px; display: flex; align-items: center; justify-content: center;">
@@ -336,6 +340,7 @@ function updateAuthProfileUI() {
 }
 
 function updateAuthModalLanguage(lang) {
+  document.querySelectorAll('[data-verification-interest]').forEach(el => { el.textContent = lang === 'en' ? 'I would like to take part in the venue accessibility verification programme (optional)' : 'მსურს მონაწილეობა მივიღო ობიექტების ხელმისაწვდომობის გადამოწმების პროგრამაში (არასავალდებულო)'; });
   const isEn = lang === 'en';
   
   const modalTitle = document.getElementById('txt-auth-title');
@@ -513,14 +518,14 @@ function switchAuthTab(tab) {
   if (tabLogin) {
     tabLogin.className = isLogin ? 'auth-tab-btn active' : 'auth-tab-btn';
     tabLogin.style.background = isLogin ? '#ffffff' : 'transparent';
-    tabLogin.style.color = isLogin ? '#0284c7' : '#64748b';
+    tabLogin.style.color = isLogin ? '#da500b' : '#737373';
     tabLogin.style.boxShadow = isLogin ? '0 2px 6px rgba(0,0,0,0.08)' : 'none';
   }
 
   if (tabRegister) {
     tabRegister.className = isLogin ? 'auth-tab-btn' : 'auth-tab-btn active';
     tabRegister.style.background = isLogin ? 'transparent' : '#ffffff';
-    tabRegister.style.color = isLogin ? '#64748b' : '#0284c7';
+    tabRegister.style.color = isLogin ? '#737373' : '#da500b';
     tabRegister.style.boxShadow = isLogin ? 'none' : '0 2px 6px rgba(0,0,0,0.08)';
   }
 
@@ -604,18 +609,18 @@ function selectGoogleRole(role) {
       volCard.style.background = 'rgba(34, 197, 94, 0.05)';
     }
     if (reqCard) {
-      reqCard.style.borderColor = 'var(--border, #e2e8f0)';
+      reqCard.style.borderColor = 'var(--border, #e7e7e7)';
       reqCard.style.background = '#ffffff';
     }
     if (volCheck) volCheck.style.display = 'block';
     if (reqCheck) reqCheck.style.display = 'none';
   } else {
     if (reqCard) {
-      reqCard.style.borderColor = 'var(--primary, #0284c7)';
+      reqCard.style.borderColor = 'var(--primary, #da500b)';
       reqCard.style.background = 'rgba(2, 132, 199, 0.05)';
     }
     if (volCard) {
-      volCard.style.borderColor = 'var(--border, #e2e8f0)';
+      volCard.style.borderColor = 'var(--border, #e7e7e7)';
       volCard.style.background = '#ffffff';
     }
     if (reqCheck) reqCheck.style.display = 'block';
@@ -653,7 +658,8 @@ async function handleGoogleRoleSubmit(e) {
         full_name: pendingGooglePayload.full_name,
         picture: pendingGooglePayload.picture,
         role: role,
-        phone: phone
+        phone: phone,
+        verification_program_interest: !!document.getElementById('google-reg-verification')?.checked
       })
     });
     const data = await res.json();
@@ -778,7 +784,8 @@ async function handleRegisterSubmit(e) {
         age: age,
         username: username,
         password: password,
-        role: role
+        role: role,
+        verification_program_interest: !!document.getElementById('reg-verification')?.checked
       })
     });
     const data = await res.json();
@@ -819,12 +826,6 @@ async function logoutUser() {
     currentUser = null;
     localStorage.removeItem('inclusivehub_user');
     
-    // Clear remember_user_id and session cookies in browser JS
-    document.cookie = "remember_user_id=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=.inclusivehub.ge;";
-    document.cookie = "remember_user_id=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
-    document.cookie = "PHPSESSID=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=.inclusivehub.ge;";
-    document.cookie = "PHPSESSID=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
-
     await fetch(getAuthEndpoint('logout'));
     
     if (notificationPollInterval) {
@@ -985,7 +986,7 @@ function updateCabinetLanguage(lang = currentLanguage) {
   if (sidebarTxtPending) sidebarTxtPending.textContent = isGe ? '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #f59e0b; vertical-align: middle;">schedule</span> მოლოდინში' : '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #f59e0b; vertical-align: middle;">schedule</span> Pending';
 
   const sidebarTxtCompleted = document.getElementById('sidebar-txt-completed');
-  if (sidebarTxtCompleted) sidebarTxtCompleted.textContent = isGe ? '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #64748b; vertical-align: middle;">task_alt</span> შესრულებული' : '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #64748b; vertical-align: middle;">task_alt</span> Completed';
+  if (sidebarTxtCompleted) sidebarTxtCompleted.textContent = isGe ? '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #737373; vertical-align: middle;">task_alt</span> შესრულებული' : '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #737373; vertical-align: middle;">task_alt</span> Completed';
 
   const txtSubfilterOffered = document.getElementById('txt-subfilter-offered');
   if (txtSubfilterOffered) {
@@ -1009,7 +1010,7 @@ function updateCabinetLanguage(lang = currentLanguage) {
   if (txtSubfilterPending) txtSubfilterPending.textContent = isGe ? '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #f59e0b; vertical-align: middle;">schedule</span> მოლოდინში' : '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #f59e0b; vertical-align: middle;">schedule</span> Pending';
 
   const txtSubfilterCompleted = document.getElementById('txt-subfilter-completed');
-  if (txtSubfilterCompleted) txtSubfilterCompleted.textContent = isGe ? '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #64748b; vertical-align: middle;">task_alt</span> შესრულებული' : '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #64748b; vertical-align: middle;">task_alt</span> Completed';
+  if (txtSubfilterCompleted) txtSubfilterCompleted.textContent = isGe ? '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #737373; vertical-align: middle;">task_alt</span> შესრულებული' : '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #737373; vertical-align: middle;">task_alt</span> Completed';
 
   // Profile View Card Title & Edit Button
   const txtCabinetPersonalInfo = document.getElementById('txt-cabinet-personal-info');
@@ -1109,7 +1110,7 @@ async function renderCabinet() {
     const isVol = currentUser.role === 'volunteer';
     sidebarUserRole.innerHTML = isVol
       ? `<span style="padding: 3px 10px; border-radius: 10px; font-size: 0.72rem; font-weight: 600; background: rgba(16, 185, 129, 0.12); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.25); display: inline-flex; align-items: center; gap: 4px;">${currentLanguage === 'ge' ? '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #16a34a; vertical-align: middle;">volunteer_activism</span> მოხალისე' : '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #16a34a; vertical-align: middle;">volunteer_activism</span> Volunteer'}</span>`
-      : `<span style="padding: 3px 10px; border-radius: 10px; font-size: 0.72rem; font-weight: 600; background: rgba(2, 132, 199, 0.12); color: #0284c7; border: 1px solid rgba(2, 132, 199, 0.25); display: inline-flex; align-items: center; gap: 4px;">${currentLanguage === 'ge' ? '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #0284c7; vertical-align: middle;">person</span> ბენეფიციარი' : '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #0284c7; vertical-align: middle;">person</span> Beneficiary'}</span>`;
+      : `<span style="padding: 3px 10px; border-radius: 10px; font-size: 0.72rem; font-weight: 600; background: rgba(218,80,11, 0.12); color: #da500b; border: 1px solid rgba(218,80,11, 0.25); display: inline-flex; align-items: center; gap: 4px;">${currentLanguage === 'ge' ? '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #da500b; vertical-align: middle;">person</span> ბენეფიციარი' : '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #da500b; vertical-align: middle;">person</span> Beneficiary'}</span>`;
   }
 
   if (nameEl) nameEl.textContent = currentUser.full_name || currentUser.name || '';
@@ -1130,20 +1131,20 @@ async function renderCabinet() {
     let html = `
       <div style="display: flex; flex-direction: column; gap: 10px; font-family: var(--font-firago); font-size: 0.86rem; box-sizing: border-box; padding: 4px 0;">
         <div style="display: flex; align-items: center; border: none; padding: 2px 0;">
-          <span style="width: 140px; font-weight: 600; color: #64748b; flex-shrink: 0;">${isGe ? 'ელ-ფოსტა:' : 'Email:'}</span>
-          <span style="font-weight: 500; color: var(--heading, #0f172a); word-break: break-all;">${userObj.email || '-'}</span>
+          <span style="width: 140px; font-weight: 600; color: #737373; flex-shrink: 0;">${isGe ? 'ელ-ფოსტა:' : 'Email:'}</span>
+          <span style="font-weight: 500; color: var(--heading, #171717); word-break: break-all;">${userObj.email || '-'}</span>
         </div>
         <div style="display: flex; align-items: center; border: none; padding: 2px 0;">
-          <span style="width: 140px; font-weight: 600; color: #64748b; flex-shrink: 0;">${isGe ? 'ტელეფონი:' : 'Phone:'}</span>
-          <span style="font-weight: 500; color: var(--heading, #0f172a);">${userObj.phone || '-'}</span>
+          <span style="width: 140px; font-weight: 600; color: #737373; flex-shrink: 0;">${isGe ? 'ტელეფონი:' : 'Phone:'}</span>
+          <span style="font-weight: 500; color: var(--heading, #171717);">${userObj.phone || '-'}</span>
         </div>
         <div style="display: flex; align-items: center; border: none; padding: 2px 0;">
-          <span style="width: 140px; font-weight: 600; color: #64748b; flex-shrink: 0;">${isGe ? 'ასაკი:' : 'Age:'}</span>
-          <span style="font-weight: 500; color: var(--heading, #0f172a);">${userObj.age ? userObj.age + (isGe ? ' წლის' : ' yrs') : '-'}</span>
+          <span style="width: 140px; font-weight: 600; color: #737373; flex-shrink: 0;">${isGe ? 'ასაკი:' : 'Age:'}</span>
+          <span style="font-weight: 500; color: var(--heading, #171717);">${userObj.age ? userObj.age + (isGe ? ' წლის' : ' yrs') : '-'}</span>
         </div>
         <div style="display: flex; align-items: flex-start; border: none; padding: 2px 0;">
-          <span style="width: 140px; font-weight: 600; color: #64748b; flex-shrink: 0;">${isGe ? 'ჩემს შესახებ:' : 'About me:'}</span>
-          <span style="font-weight: 500; color: var(--heading, #0f172a); flex: 1; line-height: 1.45;">${userObj.bio || '-'}</span>
+          <span style="width: 140px; font-weight: 600; color: #737373; flex-shrink: 0;">${isGe ? 'ჩემს შესახებ:' : 'About me:'}</span>
+          <span style="font-weight: 500; color: var(--heading, #171717); flex: 1; line-height: 1.45;">${userObj.bio || '-'}</span>
         </div>
       </div>
     `;
@@ -1157,11 +1158,11 @@ async function renderCabinet() {
           <div style="display: flex; gap: 12px;">
             <div style="flex: 1; padding: 10px 12px; border-radius: 12px; background: rgba(34, 197, 94, 0.06); text-align: center; border: 1px solid rgba(34, 197, 94, 0.15);">
               <div style="font-size: 1.2rem; font-weight: 800; color: #16a34a;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 16px; vertical-align: middle; margin-right: 2px;">schedule</span> ${volHours} ${isGe ? 'სთ' : 'hrs'}</div>
-              <div style="font-size: 0.74rem; color: #64748b; font-weight: 600; margin-top: 2px;">${isGe ? 'გატარებული დრო' : 'Time spent'}</div>
+              <div style="font-size: 0.74rem; color: #737373; font-weight: 600; margin-top: 2px;">${isGe ? 'გატარებული დრო' : 'Time spent'}</div>
             </div>
-            <div style="flex: 1; padding: 10px 12px; border-radius: 12px; background: rgba(2, 132, 199, 0.06); text-align: center; border: 1px solid rgba(2, 132, 199, 0.15);">
-              <div style="font-size: 1.2rem; font-weight: 800; color: #0284c7;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 16px; vertical-align: middle; margin-right: 2px;">task_alt</span> ${missions}</div>
-              <div style="font-size: 0.74rem; color: #64748b; font-weight: 600; margin-top: 2px;">${isGe ? 'შესრულებული მისია' : 'Completed missions'}</div>
+            <div style="flex: 1; padding: 10px 12px; border-radius: 12px; background: rgba(218,80,11, 0.06); text-align: center; border: 1px solid rgba(218,80,11, 0.15);">
+              <div style="font-size: 1.2rem; font-weight: 800; color: #da500b;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 16px; vertical-align: middle; margin-right: 2px;">task_alt</span> ${missions}</div>
+              <div style="font-size: 0.74rem; color: #737373; font-weight: 600; margin-top: 2px;">${isGe ? 'შესრულებული მისია' : 'Completed missions'}</div>
             </div>
           </div>
         </div>
@@ -1257,7 +1258,7 @@ async function renderCabinet() {
 
     const activeOfferedBg = '#eab308';
     const activeActiveBg = '#22c55e';
-    const activePendingBg = '#2563eb';
+    const activePendingBg = '#be460a';
     const activeCompletedBg = '#6b7280';
     const activeColor = '#ffffff';
     const inactiveBg = 'rgba(0,0,0,0.04)';
@@ -1352,11 +1353,11 @@ async function renderCabinet() {
       if (req.status === 'pending') {
         statusBadge = `<span style="padding: 2px 6px; border-radius: 10px; background: rgba(234, 179, 8, 0.1); color: #eab308; font-size: 0.7rem; font-weight: 700;">${isGe ? 'მოლოდინში' : 'Pending'}</span>`;
       } else if (req.status === 'offered') {
-        statusBadge = `<span style="padding: 2px 6px; border-radius: 10px; background: rgba(0, 172, 236, 0.1); color: var(--primary); font-size: 0.7rem; font-weight: 700;">${isGe ? 'შეთავაზებული' : 'Offered'}</span>`;
+        statusBadge = `<span style="padding: 2px 6px; border-radius: 10px; background: rgba(245,129,71, 0.1); color: var(--primary); font-size: 0.7rem; font-weight: 700;">${isGe ? 'შეთავაზებული' : 'Offered'}</span>`;
       } else if (req.status === 'accepted') {
         statusBadge = `<span style="padding: 2px 6px; border-radius: 10px; background: rgba(34, 197, 94, 0.1); color: #22c55e; font-size: 0.7rem; font-weight: 700;">${isGe ? 'მიღებული' : 'Accepted'}</span>`;
       } else if (req.status === 'completed') {
-        statusBadge = `<span style="padding: 2px 6px; border-radius: 10px; background: rgba(148, 163, 184, 0.1); color: #94a3b8; font-size: 0.7rem; font-weight: 700;">${isGe ? 'დასრულებული' : 'Completed'}</span>`;
+        statusBadge = `<span style="padding: 2px 6px; border-radius: 10px; background: rgba(162,162,162, 0.1); color: #a2a2a2; font-size: 0.7rem; font-weight: 700;">${isGe ? 'დასრულებული' : 'Completed'}</span>`;
       }
 
       let chatButtonHtml = '';
@@ -1381,14 +1382,14 @@ async function renderCabinet() {
       if (req.status === 'offered') {
         if (currentUser.role === 'requester') {
           statusHtml = `
-            <div style="padding: 10px 12px; border-radius: 12px; background: rgba(0, 172, 236, 0.06); border: 1px solid rgba(0, 172, 236, 0.18); margin-bottom: 8px;">
+            <div style="padding: 10px 12px; border-radius: 12px; background: rgba(245,129,71, 0.06); border: 1px solid rgba(245,129,71, 0.18); margin-bottom: 8px;">
               <div style="font-size: 0.72rem; font-weight: 700; color: var(--primary); margin-bottom: 6px; font-family: var(--font-firago);">
                 ${isGe ? 'მოხალისემ შემოგთავაზათ დახმარება:' : 'Volunteer offered help:'}
               </div>
               <div style="display: flex; align-items: center; gap: 10px; cursor: pointer;" onclick="openPublicProfile('${req.volunteer_id}')">
                 <img src="${(typeof currentUser !== 'undefined' && currentUser && (currentUser.id === req.volunteer_id || currentUser.username === req.volunteer_id || currentUser.full_name === req.volunteer_name) && currentUser.avatar) ? currentUser.avatar : (req.volunteer_avatar || '/hub_logo.png')}" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid #22c55e; background: white;" onerror="this.onerror=null; this.src='/hub_logo.png';" />
                 <div>
-                  <div style="font-weight: 800; font-size: 0.88rem; color: #0f172a; font-family: var(--font-firago);">${req.volunteer_name || (isGe ? 'ვერიფიცირებული მოხალისე' : 'Volunteer')}</div>
+                  <div style="font-weight: 800; font-size: 0.88rem; color: #171717; font-family: var(--font-firago);">${req.volunteer_name || (isGe ? 'ვერიფიცირებული მოხალისე' : 'Volunteer')}</div>
                   <div style="font-size: 0.72rem; color: #16a34a; font-weight: 700;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 14px; vertical-align: middle; color: #16a34a; margin-right: 2px;">verified</span> ${isGe ? 'ვერიფიცირებული მოხალისე (ნახე პროფილი)' : 'Verified Volunteer (View Profile)'}</div>
                 </div>
               </div>
@@ -1409,10 +1410,10 @@ async function renderCabinet() {
                 ${isGe ? 'თქვენ შესთავაზეთ დახმარება მომხმარებელს:' : 'You offered help to:'}
               </div>
               <div style="display: flex; align-items: center; gap: 10px; cursor: pointer;" onclick="openPublicProfile('${req.requester_id}')">
-                <img src="${(typeof currentUser !== 'undefined' && currentUser && (currentUser.id === req.requester_id || currentUser.username === req.requester_id || currentUser.full_name === req.user_name) && currentUser.avatar) ? currentUser.avatar : (req.user_avatar || '/hub_logo.png')}" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid #0284c7; background: white;" onerror="this.onerror=null; this.src='/hub_logo.png';" />
+                <img src="${(typeof currentUser !== 'undefined' && currentUser && (currentUser.id === req.requester_id || currentUser.username === req.requester_id || currentUser.full_name === req.user_name) && currentUser.avatar) ? currentUser.avatar : (req.user_avatar || '/hub_logo.png')}" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid #da500b; background: white;" onerror="this.onerror=null; this.src='/hub_logo.png';" />
                 <div>
-                  <div style="font-weight: 800; font-size: 0.88rem; color: #0f172a;">${req.user_name || (isGe ? 'მომხმარებელი' : 'User')}</div>
-                  <div style="font-size: 0.72rem; color: #0284c7; font-weight: 700;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 14px; vertical-align: middle; color: #f59e0b; margin-right: 2px;">hourglass_empty</span> ${isGe ? 'ველოდებით ბენეფიციარის დასტურს' : 'Awaiting confirmation'}</div>
+                  <div style="font-weight: 800; font-size: 0.88rem; color: #171717;">${req.user_name || (isGe ? 'მომხმარებელი' : 'User')}</div>
+                  <div style="font-size: 0.72rem; color: #da500b; font-weight: 700;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 14px; vertical-align: middle; color: #f59e0b; margin-right: 2px;">hourglass_empty</span> ${isGe ? 'ველოდებით ბენეფიციარის დასტურს' : 'Awaiting confirmation'}</div>
                 </div>
               </div>
             </div>
@@ -1428,16 +1429,16 @@ async function renderCabinet() {
               <div style="display: flex; align-items: center; gap: 10px; cursor: pointer; margin-bottom: 6px;" onclick="openPublicProfile('${req.volunteer_id}')">
                 <img src="${(typeof currentUser !== 'undefined' && currentUser && (currentUser.id === req.volunteer_id || currentUser.username === req.volunteer_id || currentUser.full_name === req.volunteer_name) && currentUser.avatar) ? currentUser.avatar : (req.volunteer_avatar || '/hub_logo.png')}" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid #22c55e; background: white;" onerror="this.onerror=null; this.src='/hub_logo.png';" />
                 <div>
-                  <div style="font-weight: 800; font-size: 0.88rem; color: #0f172a;">${req.volunteer_name || ''}</div>
+                  <div style="font-weight: 800; font-size: 0.88rem; color: #171717;">${req.volunteer_name || ''}</div>
                   <div style="font-size: 0.72rem; color: #16a34a; font-weight: 700;"><img src="/assets/fci/phone.svg" style="width: 18px; height: 18px; vertical-align: sub; display: inline-block;"> ${req.volunteer_phone || (isGe ? 'ნომერი მითითებულია' : 'Phone available')}</div>
                 </div>
               </div>
               ${req.comment ? `
-                <div style="margin-top: 8px; background: rgba(2, 132, 199, 0.08); border: 1px solid rgba(2, 132, 199, 0.25); border-left: 4px solid #0284c7; padding: 8px 12px; border-radius: 10px; font-size: 0.82rem; line-height: 1.45; color: #0f172a; font-family: var(--font-firago);">
-                  <div style="font-weight: 700; color: #0284c7; font-size: 0.75rem; margin-bottom: 3px; display: flex; align-items: center; gap: 4px;">
+                <div style="margin-top: 8px; background: rgba(218,80,11, 0.08); border: 1px solid rgba(218,80,11, 0.25); border-left: 4px solid #da500b; padding: 8px 12px; border-radius: 10px; font-size: 0.82rem; line-height: 1.45; color: #171717; font-family: var(--font-firago);">
+                  <div style="font-weight: 700; color: #da500b; font-size: 0.75rem; margin-bottom: 3px; display: flex; align-items: center; gap: 4px;">
                     <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; vertical-align: middle; margin-right: 3px;">edit_note</span> ${isGe ? 'შშმ პირის დამატებითი შენიშვნა / კომენტარი:' : 'Requester Note / Special Instructions:'}
                   </div>
-                  <div style="color: var(--text, #334155); font-weight: 500;">${req.comment}</div>
+                  <div style="color: var(--text, #404040); font-weight: 500;">${req.comment}</div>
                 </div>
               ` : ''}
             </div>
@@ -1451,18 +1452,18 @@ async function renderCabinet() {
                 ${isGe ? 'დახმარება დადასტურებულია! ბენეფიციარი:' : 'Assistance confirmed! Requester:'}
               </div>
               <div style="display: flex; align-items: center; gap: 10px; cursor: pointer; margin-bottom: 6px;" onclick="openPublicProfile('${req.requester_id}')">
-                <img src="${(typeof currentUser !== 'undefined' && currentUser && (currentUser.id === req.requester_id || currentUser.username === req.requester_id || currentUser.full_name === req.user_name) && currentUser.avatar) ? currentUser.avatar : (req.user_avatar || '/hub_logo.png')}" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid #0284c7; background: white;" onerror="this.onerror=null; this.src='/hub_logo.png';" />
+                <img src="${(typeof currentUser !== 'undefined' && currentUser && (currentUser.id === req.requester_id || currentUser.username === req.requester_id || currentUser.full_name === req.user_name) && currentUser.avatar) ? currentUser.avatar : (req.user_avatar || '/hub_logo.png')}" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid #da500b; background: white;" onerror="this.onerror=null; this.src='/hub_logo.png';" />
                 <div>
-                  <div style="font-weight: 800; font-size: 0.88rem; color: #0f172a;">${req.user_name || ''}</div>
-                  <div style="font-size: 0.72rem; color: #0284c7; font-weight: 700;"><img src="/assets/fci/phone.svg" style="width: 18px; height: 18px; vertical-align: sub; display: inline-block;"> ${req.user_phone || (isGe ? 'ნომერი მითითებულია' : 'Phone available')}</div>
+                  <div style="font-weight: 800; font-size: 0.88rem; color: #171717;">${req.user_name || ''}</div>
+                  <div style="font-size: 0.72rem; color: #da500b; font-weight: 700;"><img src="/assets/fci/phone.svg" style="width: 18px; height: 18px; vertical-align: sub; display: inline-block;"> ${req.user_phone || (isGe ? 'ნომერი მითითებულია' : 'Phone available')}</div>
                 </div>
               </div>
               ${req.comment ? `
-                <div style="margin-top: 8px; background: rgba(2, 132, 199, 0.08); border: 1px solid rgba(2, 132, 199, 0.25); border-left: 4px solid #0284c7; padding: 8px 12px; border-radius: 10px; font-size: 0.82rem; line-height: 1.45; color: #0f172a; font-family: var(--font-firago);">
-                  <div style="font-weight: 700; color: #0284c7; font-size: 0.75rem; margin-bottom: 3px; display: flex; align-items: center; gap: 4px;">
+                <div style="margin-top: 8px; background: rgba(218,80,11, 0.08); border: 1px solid rgba(218,80,11, 0.25); border-left: 4px solid #da500b; padding: 8px 12px; border-radius: 10px; font-size: 0.82rem; line-height: 1.45; color: #171717; font-family: var(--font-firago);">
+                  <div style="font-weight: 700; color: #da500b; font-size: 0.75rem; margin-bottom: 3px; display: flex; align-items: center; gap: 4px;">
                     <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; vertical-align: middle; margin-right: 3px;">edit_note</span> ${isGe ? 'შშმ პირის დამატებითი შენიშვნა / კომენტარი:' : 'Requester Note / Special Instructions:'}
                   </div>
-                  <div style="color: var(--text, #334155); font-weight: 500;">${req.comment}</div>
+                  <div style="color: var(--text, #404040); font-weight: 500;">${req.comment}</div>
                 </div>
               ` : ''}
             </div>
@@ -1524,7 +1525,7 @@ async function renderCabinet() {
       } else if (req.status === 'accepted') {
         cardBorderLeft = '3px solid #22c55e';
       } else if (req.status === 'completed') {
-        cardBorderLeft = '3px solid #94a3b8';
+        cardBorderLeft = '3px solid #a2a2a2';
       }
  
       let deleteBtnHtml = '';
@@ -1805,7 +1806,7 @@ function showCustomConfirm(message, confirmBtnText, onConfirm, onCancel) {
   
   const box = document.createElement('div');
   box.style.background = 'var(--card-bg, #ffffff)';
-  box.style.color = 'var(--text, #1e293b)';
+  box.style.color = 'var(--text, #292929)';
   box.style.padding = '24px';
   box.style.borderRadius = '20px';
   box.style.boxShadow = '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)';
@@ -1989,7 +1990,7 @@ window.setVolunteerRatingStars = function(rating) {
     if (val <= rating) {
       star.style.color = '#fbbf24'; // Active star (Gold)
     } else {
-      star.style.color = '#cbd5e1'; // Inactive star (Slate)
+      star.style.color = '#d4d4d4'; // Inactive star (Slate)
     }
   });
 };
@@ -2191,14 +2192,15 @@ async function openChatModal(requestId, requesterName, volunteerName) {
     const isGeLang = typeof currentLanguage !== 'undefined' ? currentLanguage === 'ge' : true;
     const noteStrip = document.createElement('div');
     noteStrip.id = 'chat-mission-note-strip';
-    noteStrip.style.cssText = 'background: rgba(2, 132, 199, 0.08); border-bottom: 1px solid rgba(2, 132, 199, 0.2); padding: 8px 16px; font-size: 0.78rem; display: flex; align-items: flex-start; gap: 8px; color: var(--heading, #0f172a); font-family: var(--font-firago, sans-serif);';
+    noteStrip.style.cssText = 'background: rgba(218,80,11, 0.08); border-bottom: 1px solid rgba(218,80,11, 0.2); padding: 8px 16px; font-size: 0.78rem; display: flex; align-items: flex-start; gap: 8px; color: var(--heading, #171717); font-family: var(--font-firago, sans-serif);';
     noteStrip.innerHTML = `
       <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 18px; vertical-align: middle;">edit_note</span>
       <div style="flex: 1; min-width: 0;">
-        <strong style="color: var(--primary, #0284c7); font-size: 0.72rem; display: block; font-weight: 700;">${isGeLang ? 'შშმ პირის დამატებითი შენიშვნა / კომენტარი:' : 'Requester Note / Special Instructions:'}</strong>
-        <span style="display: block; font-weight: 500; color: var(--text, #334155); line-height: 1.35; margin-top: 2px;">${associatedReq.comment}</span>
+        <strong style="color: var(--primary, #da500b); font-size: 0.72rem; display: block; font-weight: 700;">${isGeLang ? 'შშმ პირის დამატებითი შენიშვნა / კომენტარი:' : 'Requester Note / Special Instructions:'}</strong>
+        <span style="display: block; font-weight: 500; color: var(--text, #404040); line-height: 1.35; margin-top: 2px;" data-mission-note></span>
       </div>
     `;
+    noteStrip.querySelector('[data-mission-note]').textContent = associatedReq.comment;
     const chatModalContent = document.querySelector('#chat-modal .scanner-modal-content');
     if (chatModalContent) {
       const chatMessages = document.getElementById('chat-messages-container');
@@ -2246,7 +2248,7 @@ async function loadChatMessages(scrollToBottom = false) {
       const container = document.getElementById('chat-messages-container');
       if (!container) return;
       if (data.messages.length === 0) {
-        container.innerHTML = `<div style="text-align:center; padding:40px 20px; color:var(--text-light); font-family:var(--font-firago); font-size:0.84rem;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 20px; vertical-align: middle; color: #3b82f6; margin-right: 4px;">waving_hand</span> ${currentLanguage === 'ge' ? 'მიესალმეთ ერთმანეთს ჩატში!' : 'Say hello to each other in chat!'}</div>`;
+        container.innerHTML = `<div style="text-align:center; padding:40px 20px; color:var(--text-light); font-family:var(--font-firago); font-size:0.84rem;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 20px; vertical-align: middle; color: #e7550c; margin-right: 4px;">waving_hand</span> ${currentLanguage === 'ge' ? 'მიესალმეთ ერთმანეთს ჩატში!' : 'Say hello to each other in chat!'}</div>`;
         return;
       }
       
@@ -2477,7 +2479,7 @@ async function renderChatList() {
         const avatarChar = otherName ? otherName.charAt(0).toUpperCase() : 'U';
         avatarHtml = `
           <div style="position: relative; flex-shrink: 0;">
-            <div style="width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(135deg, #00acec, #2563eb); color: white; font-weight: 700; font-size: 1.05rem; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0, 172, 236, 0.25);">
+            <div style="width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(135deg, #f58147, #be460a); color: white; font-weight: 700; font-size: 1.05rem; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(245,129,71, 0.25);">
               ${avatarChar}
             </div>
             <span style="position: absolute; bottom: 1px; right: 1px; width: 10px; height: 10px; border-radius: 50%; background-color: #22c55e; border: 2px solid var(--card-bg);"></span>
@@ -2517,7 +2519,7 @@ async function renderChatList() {
                 ${truncatedPreview}
               </span>
               <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
-                <span style="font-size: 0.7rem; padding: 2px 6px; border-radius: 6px; background: rgba(0, 172, 236, 0.08); color: var(--primary); font-weight: 600; max-width: 110px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                <span style="font-size: 0.7rem; padding: 2px 6px; border-radius: 6px; background: rgba(245,129,71, 0.08); color: var(--primary); font-weight: 600; max-width: 110px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                   <img src="/assets/fci/radar.svg" style="width: 16px; height: 16px; vertical-align: middle; display: inline-block; " alt="" /> ${chat.place_title}
                 </span>
                 ${unreadBadgeHtml}
@@ -2993,18 +2995,18 @@ function renderPublicProfile(p) {
 
   let roleBadge = isVolunteer 
     ? `<span style="display: inline-block; padding: 4px 10px; border-radius: 12px; background: rgba(34, 197, 94, 0.12); color: #16a34a; font-weight: 800; font-size: 0.78rem; font-family: var(--font-firago); border: 1px solid rgba(34, 197, 94, 0.3);"><img src="/assets/fci/approval.svg" style="width: 18px; height: 18px; vertical-align: sub; display: inline-block;"> ${isGe ? 'ვერიფიცირებული მოხალისე' : 'Verified Volunteer'}</span>`
-    : `<span style="display: inline-block; padding: 4px 10px; border-radius: 12px; background: rgba(2, 132, 199, 0.12); color: #0284c7; font-weight: 800; font-size: 0.78rem; font-family: var(--font-firago); border: 1px solid rgba(2, 132, 199, 0.3);"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; vertical-align: middle; margin-right: 3px;">accessible</span> ${isGe ? 'შშმ პირი / მომხმარებელი' : 'Requester'}</span>`;
+    : `<span style="display: inline-block; padding: 4px 10px; border-radius: 12px; background: rgba(218,80,11, 0.12); color: #da500b; font-weight: 800; font-size: 0.78rem; font-family: var(--font-firago); border: 1px solid rgba(218,80,11, 0.3);"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; vertical-align: middle; margin-right: 3px;">accessible</span> ${isGe ? 'შშმ პირი / მომხმარებელი' : 'Requester'}</span>`;
 
   let avatarUrl = p.avatar || 'assets/hub_logo.png';
 
   // 1. Profile Header Card - Full Width 100%
   let html = `
-    <div style="width: 100%; box-sizing: border-box; padding: 16px; border-radius: 20px; background: #f8fafc; border: 1px solid #e2e8f0; display: flex; align-items: center; gap: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.02);">
-      <img src="${avatarUrl}" style="width: 76px; height: 76px; border-radius: 18px; object-fit: cover; border: 3px solid var(--primary, #0284c7); background: white; flex-shrink: 0; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.15);" onerror="this.src='assets/hub_logo.png'" />
+    <div style="width: 100%; box-sizing: border-box; padding: 16px; border-radius: 20px; background: #fafafa; border: 1px solid #e7e7e7; display: flex; align-items: center; gap: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.02);">
+      <img src="${avatarUrl}" style="width: 76px; height: 76px; border-radius: 18px; object-fit: cover; border: 3px solid var(--primary, #da500b); background: white; flex-shrink: 0; box-shadow: 0 4px 12px rgba(218,80,11, 0.15);" onerror="this.src='assets/hub_logo.png'" />
       <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px;">
-        <h3 style="margin: 0; font-size: 1.18rem; font-weight: 800; color: #0f172a; font-family: var(--font-firago); line-height: 1.25; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">${p.full_name || p.username}</h3>
+        <h3 style="margin: 0; font-size: 1.18rem; font-weight: 800; color: #171717; font-family: var(--font-firago); line-height: 1.25; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">${p.full_name || p.username}</h3>
         <div>${roleBadge}</div>
-        <div style="font-size: 0.74rem; color: #64748b; font-family: monospace; font-weight: 400;">ID: ${p.full_code}</div>
+        <div style="font-size: 0.74rem; color: #737373; font-family: monospace; font-weight: 400;">ID: ${p.full_code}</div>
       </div>
     </div>
   `;
@@ -3012,7 +3014,7 @@ function renderPublicProfile(p) {
   // 2. BIO SECTION (Full Width 100% - DIRECT TEXT, NO HEADING)
   if (p.bio && p.bio.trim().length > 0) {
     html += `
-      <div style="width: 100%; box-sizing: border-box; padding: 14px; border-radius: 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid var(--primary, #0284c7); color: #0f172a; font-style: italic; font-weight: 400; font-size: 0.88rem; line-height: 1.45;">
+      <div style="width: 100%; box-sizing: border-box; padding: 14px; border-radius: 16px; background: #fafafa; border: 1px solid #e7e7e7; border-left: 4px solid var(--primary, #da500b); color: #171717; font-style: italic; font-weight: 400; font-size: 0.88rem; line-height: 1.45;">
         "${p.bio}"
       </div>
     `;
@@ -3022,21 +3024,21 @@ function renderPublicProfile(p) {
   if (isVolunteer) {
     html += `
       <div style="width: 100%; box-sizing: border-box; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
-        <div style="background: #f8fafc; padding: 12px 6px; border-radius: 16px; text-align: center; border: 1px solid #e2e8f0;">
+        <div style="background: #fafafa; padding: 12px 6px; border-radius: 16px; text-align: center; border: 1px solid #e7e7e7;">
           <div style="font-size: 1.15rem; font-weight: 800; color: #16a34a;"><img src="/assets/fci/clock.svg" style="width: 18px; height: 18px; vertical-align: sub; display: inline-block;"> ${p.volunteer_hours} სთ</div>
-          <div style="font-size: 0.70rem; color: #64748b; font-weight: 700; margin-top: 2px;">გატარებული დრო</div>
+          <div style="font-size: 0.70rem; color: #737373; font-weight: 700; margin-top: 2px;">გატარებული დრო</div>
         </div>
-        <div style="background: #f8fafc; padding: 12px 6px; border-radius: 16px; text-align: center; border: 1px solid #e2e8f0;">
-          <div style="font-size: 1.15rem; font-weight: 800; color: #0284c7;"><img src="/assets/fci/collaboration.svg" style="width: 18px; height: 18px; vertical-align: sub; display: inline-block;"> ${p.completed_missions}</div>
-          <div style="font-size: 0.70rem; color: #64748b; font-weight: 700; margin-top: 2px;">მისია</div>
+        <div style="background: #fafafa; padding: 12px 6px; border-radius: 16px; text-align: center; border: 1px solid #e7e7e7;">
+          <div style="font-size: 1.15rem; font-weight: 800; color: #da500b;"><img src="/assets/fci/collaboration.svg" style="width: 18px; height: 18px; vertical-align: sub; display: inline-block;"> ${p.completed_missions}</div>
+          <div style="font-size: 0.70rem; color: #737373; font-weight: 700; margin-top: 2px;">მისია</div>
         </div>
-        <div style="background: #f8fafc; padding: 12px 6px; border-radius: 16px; text-align: center; border: 1px solid #e2e8f0;">
+        <div style="background: #fafafa; padding: 12px 6px; border-radius: 16px; text-align: center; border: 1px solid #e7e7e7;">
           <div style="font-size: 1.15rem; font-weight: 800; color: #eab308;"><img src="/assets/fci/rating.svg" style="width: 18px; height: 18px; vertical-align: sub; display: inline-block;"> ${p.avg_rating}</div>
-          <div style="font-size: 0.70rem; color: #64748b; font-weight: 700; margin-top: 2px;">(${p.total_reviews} შეფასება)</div>
+          <div style="font-size: 0.70rem; color: #737373; font-weight: 700; margin-top: 2px;">(${p.total_reviews} შეფასება)</div>
         </div>
       </div>
 
-      <div style="width: 100%; box-sizing: border-box; padding: 14px 16px; border-radius: 18px; background: #f8fafc; border: 1px solid #e2e8f0; font-size: 0.84rem; display: flex; flex-direction: column; gap: 8px; font-family: var(--font-firago);">
+      <div style="width: 100%; box-sizing: border-box; padding: 14px 16px; border-radius: 18px; background: #fafafa; border: 1px solid #e7e7e7; font-size: 0.84rem; display: flex; flex-direction: column; gap: 8px; font-family: var(--font-firago);">
         ${p.languages ? `<div><strong><img src="/assets/fci/globe.svg" style="width: 18px; height: 18px; vertical-align: sub; display: inline-block;"> ენები:</strong> ${p.languages}</div>` : ''}
         ${p.transport_type ? `<div><strong><img src="/assets/fci/automotive.svg" style="width: 18px; height: 18px; vertical-align: sub; display: inline-block;"> ტრანსპორტი:</strong> ${p.transport_type}</div>` : ''}
         ${p.availability_schedule ? `<div><strong><img src="/assets/fci/calendar.svg" style="width: 18px; height: 18px; vertical-align: sub; display: inline-block;"> გრაფიკი:</strong> ${p.availability_schedule}</div>` : ''}
@@ -3046,16 +3048,16 @@ function renderPublicProfile(p) {
     if (p.reviews && p.reviews.length > 0) {
       html += `
         <div style="width: 100%; box-sizing: border-box;">
-          <h4 style="margin: 0 0 8px 0; font-size: 0.88rem; font-weight: 800; color: #0f172a; font-family: var(--font-firago);"><img src="/assets/fci/comments.svg" style="width: 18px; height: 18px; vertical-align: sub; display: inline-block;"> შშმ პირების მადლობის კომენტარები (${p.reviews.length})</h4>
+          <h4 style="margin: 0 0 8px 0; font-size: 0.88rem; font-weight: 800; color: #171717; font-family: var(--font-firago);"><img src="/assets/fci/comments.svg" style="width: 18px; height: 18px; vertical-align: sub; display: inline-block;"> შშმ პირების მადლობის კომენტარები (${p.reviews.length})</h4>
           <div style="display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto;">
             ${p.reviews.map(r => `
-              <div style="padding: 10px 12px; border-radius: 14px; background: #ffffff; border: 1px solid #e2e8f0; font-size: 0.78rem; font-family: var(--font-firago);">
+              <div style="padding: 10px 12px; border-radius: 14px; background: #ffffff; border: 1px solid #e7e7e7; font-size: 0.78rem; font-family: var(--font-firago);">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px;">
-                  <span style="font-weight: 700; color: #0f172a;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; vertical-align: middle; margin-right: 3px;">person</span> ${r.requester_name}</span>
+                  <span style="font-weight: 700; color: #171717;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; vertical-align: middle; margin-right: 3px;">person</span> ${r.requester_name}</span>
                   <span style="color: #eab308; font-weight: 800;">${'★'.repeat(r.rating)}</span>
                 </div>
-                ${r.place_title ? `<div style="font-size: 0.72rem; color: #0284c7; font-weight: 600; margin-bottom: 2px;"><img src="/assets/fci/radar.svg" style="width: 16px; height: 16px; vertical-align: middle; display: inline-block; " alt="" /> ${r.place_title}</div>` : ''}
-                ${r.comment ? `<div style="color: #334155; font-style: italic;">"${r.comment}"</div>` : ''}
+                ${r.place_title ? `<div style="font-size: 0.72rem; color: #da500b; font-weight: 600; margin-bottom: 2px;"><img src="/assets/fci/radar.svg" style="width: 16px; height: 16px; vertical-align: middle; display: inline-block; " alt="" /> ${r.place_title}</div>` : ''}
+                ${r.comment ? `<div style="color: #404040; font-style: italic;">"${r.comment}"</div>` : ''}
               </div>
             `).join('')}
           </div>
@@ -3075,7 +3077,7 @@ function renderPublicProfile(p) {
                   p.blind_sub_type === 'guide_dog' ? '<img src="/assets/fci/search.svg" style="width: 18px; height: 18px; vertical-align: middle; display: inline-block; " alt="" /> მყავს გიდი ძაღლი' : '<img src="/assets/fci/search.svg" style="width: 18px; height: 18px; vertical-align: sub; display: inline-block;"> ვიყენებ თეთრ ხელჯოხს';
       mainCategoryHeader = `<img src="/assets/fci/search.svg" style="width: 18px; height: 18px; vertical-align: sub; display: inline-block;"> უსინათლო / მცირემხედველი`;
       subCategoryContent += `
-        <div style="background: #ffffff; padding: 10px 12px; border-radius: 12px; border: 1px solid #e2e8f0; font-weight: 700; color: #0f172a; font-size: 0.82rem;">
+        <div style="background: #ffffff; padding: 10px 12px; border-radius: 12px; border: 1px solid #e7e7e7; font-weight: 700; color: #171717; font-size: 0.82rem;">
           გადაადგილება: ${sub}
         </div>
       `;
@@ -3085,7 +3087,7 @@ function renderPublicProfile(p) {
       mainCategoryHeader = `<img src="/assets/fci/faq.svg" style="width: 18px; height: 18px; vertical-align: sub; display: inline-block;"> სხვა საჭიროება`;
       if (p.other_disability_text) {
         subCategoryContent += `
-          <div style="background: #ffffff; padding: 10px 12px; border-radius: 12px; border: 1px solid #e2e8f0; color: #0f172a; font-size: 0.82rem;">
+          <div style="background: #ffffff; padding: 10px 12px; border-radius: 12px; border: 1px solid #e7e7e7; color: #171717; font-size: 0.82rem;">
             <strong>სტატუსი:</strong> ${p.other_disability_text}
           </div>
         `;
@@ -3096,25 +3098,25 @@ function renderPublicProfile(p) {
       const subWheel = p.wheelchair_sub_type === 'electric' ? 'ელექტრო ეტლი' :
                        p.wheelchair_sub_type === 'scooter' ? 'ელექტრო სკუტერი' : 'მექანიკური ეტლი';
       subCategoryContent += `
-        <div style="background: #ffffff; padding: 12px; border-radius: 14px; border: 1px solid #e2e8f0; margin-top: 4px;">
-          <div style="font-weight: 800; color: #0284c7; font-size: 0.84rem; margin-bottom: 6px;">ეტლის მონაცემები (${subWheel}):</div>
+        <div style="background: #ffffff; padding: 12px; border-radius: 14px; border: 1px solid #e7e7e7; margin-top: 4px;">
+          <div style="font-weight: 800; color: #da500b; font-size: 0.84rem; margin-bottom: 6px;">ეტლის მონაცემები (${subWheel}):</div>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-            <div style="font-size: 0.78rem; color: #64748b;">სიგანე: <strong style="color: #0f172a;">${p.wheelchair_width ? p.wheelchair_width + ' სმ' : '-'}</strong></div>
-            <div style="font-size: 0.78rem; color: #64748b;">სიგრძე / წონა: <strong style="color: #0f172a;">${p.wheelchair_length || '-'}სმ / ${p.wheelchair_weight || '-'}კგ</strong></div>
-            <div style="font-size: 0.78rem; color: #64748b;">მაქს. პანდუსი: <strong style="color: #0f172a;">${p.wheelchair_max_ramp ? p.wheelchair_max_ramp + '°' : '-'}</strong></div>
+            <div style="font-size: 0.78rem; color: #737373;">სიგანე: <strong style="color: #171717;">${p.wheelchair_width ? p.wheelchair_width + ' სმ' : '-'}</strong></div>
+            <div style="font-size: 0.78rem; color: #737373;">სიგრძე / წონა: <strong style="color: #171717;">${p.wheelchair_length || '-'}სმ / ${p.wheelchair_weight || '-'}კგ</strong></div>
+            <div style="font-size: 0.78rem; color: #737373;">მაქს. პანდუსი: <strong style="color: #171717;">${p.wheelchair_max_ramp ? p.wheelchair_max_ramp + '°' : '-'}</strong></div>
           </div>
         </div>
       `;
     }
 
     html += `
-      <div style="width: 100%; box-sizing: border-box; padding: 14px 16px; border-radius: 18px; background: #f8fafc; border: 1px solid #e2e8f0; font-size: 0.84rem; display: flex; flex-direction: column; gap: 8px; font-family: var(--font-firago);">
-        <div style="font-weight: 800; color: #0284c7; font-size: 0.98rem;">${mainCategoryHeader}</div>
+      <div style="width: 100%; box-sizing: border-box; padding: 14px 16px; border-radius: 18px; background: #fafafa; border: 1px solid #e7e7e7; font-size: 0.84rem; display: flex; flex-direction: column; gap: 8px; font-family: var(--font-firago);">
+        <div style="font-weight: 800; color: #da500b; font-size: 0.98rem;">${mainCategoryHeader}</div>
         ${subCategoryContent}
         ${p.special_notes ? `
-          <div style="background: #ffffff; padding: 10px 12px; border-radius: 12px; border: 1px solid #e2e8f0; margin-top: 4px;">
-            <div style="font-size: 0.72rem; color: #64748b; font-weight: 700; margin-bottom: 2px;"><img src="/assets/fci/document.svg" style="width: 18px; height: 18px; vertical-align: sub; display: inline-block;"> დამატებითი ინფორმაცია მეგზურისთვის:</div>
-            <div style="color: #334155; font-weight: 600; line-height: 1.4;">"${p.special_notes}"</div>
+          <div style="background: #ffffff; padding: 10px 12px; border-radius: 12px; border: 1px solid #e7e7e7; margin-top: 4px;">
+            <div style="font-size: 0.72rem; color: #737373; font-weight: 700; margin-bottom: 2px;"><img src="/assets/fci/document.svg" style="width: 18px; height: 18px; vertical-align: sub; display: inline-block;"> დამატებითი ინფორმაცია მეგზურისთვის:</div>
+            <div style="color: #404040; font-weight: 600; line-height: 1.4;">"${p.special_notes}"</div>
           </div>
         ` : ''}
       </div>
@@ -3220,7 +3222,7 @@ function initPasswordStrengthMeter() {
     if (/\d/.test(val)) score++;
     if (/[^A-Za-z0-9]/.test(val)) score++;
     
-    const colors = ['#ef4444', '#f59e0b', '#3b82f6', '#10b981'];
+    const colors = ['#ef4444', '#f59e0b', '#e7550c', '#10b981'];
     const labelsGE = ['ძალიან სუსტი', 'სუსტი', 'საშუალო', 'ძლიერი'];
     const labelsEN = ['Very Weak', 'Weak', 'Medium', 'Strong'];
     
@@ -3228,7 +3230,7 @@ function initPasswordStrengthMeter() {
       if (idx < score) {
         b.style.background = colors[score - 1];
       } else {
-        b.style.background = '#e2e8f0';
+        b.style.background = '#e7e7e7';
       }
     });
     

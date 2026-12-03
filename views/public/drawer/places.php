@@ -7,7 +7,7 @@
             <div id="search-box-wrapper" class="search-box" style="position: relative; width: 100%; display: flex; flex-direction: column; justify-content: center; min-height: 42px;">
               <div style="position: relative; width: 100%; display: flex; align-items: center; height: 42px;">
                 <svg aria-hidden="true" class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                <input type="text" id="search-input" class="search-input" placeholder="<?php echo $is_en ? 'Search' : 'ძიება'; ?>" oninput="handleSearch()" style="padding-right: 215px; width: 100%; height: 42px; box-sizing: border-box; font-size: 0.82rem !important;" aria-label="<?php echo $is_en ? 'Search' : 'ძიება'; ?>">
+                <input type="text" id="search-input" class="search-input" placeholder="<?php echo $is_en ? 'Search' : 'ძიება'; ?>" oninput="handleSearch()" style="padding-right: 215px; width: 100%; height: 42px; box-sizing: border-box; font-size: 0.82rem;" aria-label="<?php echo $is_en ? 'Search' : 'ძიება'; ?>">
                 <div style="position: absolute; right: 6px; display: flex; gap: 6px; align-items: center; height: 32px;">
                   <button id="btn-near-me" class="btn-near-me" onclick="toggleNearMe()" title="<?php echo $is_en ? 'Near Me' : 'ჩემთან ახლოს'; ?>" aria-label="<?php echo $is_en ? 'Near Me' : 'ჩემთან ახლოს'; ?>">
                     <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
@@ -57,17 +57,17 @@
                 <div style="margin-bottom: 12px; width: 100%;">
                   <div id="txt-filter-features-label" style="font-size: 0.74rem; color: var(--text-light); text-transform: uppercase; font-family: var(--font-firago); font-weight: 500; margin-bottom: 8px;"><?php echo $is_en ? "Accessibility Filters:" : "ადაპტაციის ფილტრები:"; ?></div>
                   <div class="features-filter-container" id="features-filter-list" style="display: flex; flex-wrap: wrap; gap: 8px; width: 100%;">
-                    <button class="feature-filter-btn" data-feature="wheelchair" onclick="toggleFeatureFilter('wheelchair')" aria-label="<?php echo $is_en ? 'Wheelchair accessible' : 'ეტლით ხელმისაწვდომი'; ?>" style="margin-right: 2px;">
-                      <span><span class="a11y-icon" aria-hidden="true" style="font-size: 17px; vertical-align: middle;" data-a11y-icon="wheelchair"></span> <?php echo $is_en ? 'Wheelchair accessible' : 'ეტლით ხელმისაწვდომი'; ?></span>
+                    <button class="feature-filter-btn" data-feature="wheelchair" onclick="toggleFeatureFilter('wheelchair')" aria-label="<?php echo $is_en ? 'Entrance and ramp' : 'შესასვლელი და პანდუსი'; ?>" style="margin-right: 2px;">
+                      <span><span class="a11y-icon" aria-hidden="true" style="font-size: 17px; vertical-align: middle;" data-a11y-icon="wheelchair"></span> <?php echo $is_en ? 'Entrance and ramp' : 'შესასვლელი და პანდუსი'; ?></span>
                     </button>
-                    <button class="feature-filter-btn" data-feature="ramp" onclick="toggleFeatureFilter('ramp')" aria-label="<?php echo $is_en ? 'Wheelchair Ramp' : 'პანდუსი'; ?>" style="margin-right: 2px;">
-                      <span><span class="a11y-icon" aria-hidden="true" style="font-size: 17px; vertical-align: middle;" data-a11y-icon="wheelchair"></span> <?php echo $is_en ? 'Ramp' : 'პანდუსი'; ?></span>
+                    <button class="feature-filter-btn" data-feature="interior" onclick="toggleFeatureFilter('interior')" aria-label="<?php echo $is_en ? 'Indoor space' : 'შიდა სივრცე'; ?>" style="margin-right: 2px;">
+                      <span><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 17px; vertical-align: middle;" >chair</span> <?php echo $is_en ? 'Indoor space' : 'შიდა სივრცე'; ?></span>
                     </button>
-                    <button class="feature-filter-btn" data-feature="toilet" onclick="toggleFeatureFilter('toilet')" aria-label="<?php echo $is_en ? 'Accessible Restroom' : 'ადაპტირებული საპირფარეშო'; ?>" style="margin-right: 2px;">
-                      <span><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 17px; vertical-align: middle;">wc</span> <?php echo $is_en ? 'Accessible Restroom' : 'ადაპტირებული საპირფარეშო'; ?></span>
+                    <button class="feature-filter-btn" data-feature="toilet" onclick="toggleFeatureFilter('toilet')" aria-label="<?php echo $is_en ? 'Restroom' : 'სველი წერტილი'; ?>" style="margin-right: 2px;">
+                      <span><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 17px; vertical-align: middle;">wc</span> <?php echo $is_en ? 'Restroom' : 'სველი წერტილი'; ?></span>
                     </button>
-                    <button class="feature-filter-btn" data-feature="parking" onclick="toggleFeatureFilter('parking')" aria-label="<?php echo $is_en ? 'Accessible Parking' : 'შშმ პარკინგი'; ?>" style="margin-right: 2px;">
-                      <span><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 17px; vertical-align: middle;">local_parking</span> <?php echo $is_en ? 'PWD Parking' : 'შშმ პარკინგი'; ?></span>
+                    <button class="feature-filter-btn" data-feature="parking" onclick="toggleFeatureFilter('parking')" aria-label="<?php echo $is_en ? 'Parking' : 'პარკინგი'; ?>" style="margin-right: 2px;">
+                      <span><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 17px; vertical-align: middle;">local_parking</span> <?php echo $is_en ? 'Parking' : 'პარკინგი'; ?></span>
                     </button>
                   </div>
                 </div>
@@ -95,7 +95,7 @@
 
 
         <!-- Collapsible Site Description Accordion (Visible only on mobile) -->
-        <div id="site-description-accordion" class="mobile-only-desc" style="margin-top: 8px; border: none; border-radius: 14px; background-color: #f1f5f9; overflow: hidden; box-sizing: border-box;">
+        <div id="site-description-accordion" class="mobile-only-desc" style="margin-top: 8px; border: none; border-radius: 14px; background-color: var(--palette-surface, #f8f8f8); overflow: hidden; box-sizing: border-box;">
           <button id="btn-toggle-description" onclick="toggleDescriptionAccordion()" style="width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: none; border: none; font-size: 0.76rem; font-weight: 400; color: var(--secondary); cursor: pointer; font-family: var(--font-firago); outline: none; box-sizing: border-box;">
             <span id="txt-accordion-title"><?php echo $is_en ? 'Quick Guide & Info' : 'მოკლე გზამკვლევი და ინფორმაცია'; ?></span>
             <span id="accordion-arrow" style="transition: transform 0.2s; font-size: 0.6rem; color: var(--text-light); display: inline-block;">▼</span>
@@ -122,6 +122,10 @@
         </div>
       </div>
 
+
+      <?php if (!empty($placeRoute)): ?>
+        <?php require __DIR__ . '/place-permalink-content.php'; ?>
+      <?php endif; ?>
 
       <!-- Sidebar -->
       <div class="sidebar maps-hidden" id="sidebar">

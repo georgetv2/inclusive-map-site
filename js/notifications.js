@@ -22,42 +22,33 @@ function startLegacyMissionNotificationPolling() {
   if (notificationPollInterval) clearInterval(notificationPollInterval);
   volunteerNotificationSnapshot = '';
   if (!currentUser) return;
-  
-  // Initial fetch to populate starting state
-  const nowSec = Math.floor(Date.now() / 1000);
-  fetch('/get_requests.php?t=' + Date.now())
-    .then(res => res.json())
-    .then(requests => {
-      requests.forEach(r => {
-        if (r.status === 'accepted') {
-          chatMessagesLastTimestamp[r.id] = nowSec;
-        }
-      });
-      if (currentUser.role === 'requester') {
-        pendingRequestsIds = requests
-          .filter(r => r.requester_id === currentUser.id && r.status === 'pending')
-          .map(r => r.id);
-      } else if (currentUser.role === 'volunteer') {
-        knownRequestIds = requests
-          .filter(r => r.status === 'pending')
-          .map(r => r.id);
-        offeredRequestIds = requests
-          .filter(r => r.volunteer_id === currentUser.id && r.status === 'offered')
-          .map(r => r.id);
-      }
-    })
-    .catch(err => console.error("Initial requests fetch failed:", err));
-    
-  notificationPollInterval = setInterval(async () => {
-    if (!currentUser) {
-      clearInterval(notificationPollInterval);
-      return;
-    }
-    
+  const owner = String(currentUser.id);
+  let initialized = false;
+  let busy = false;
+
+  async function poll() {
+    if (busy || String(currentUser?.id) !== owner) return;
+    busy = true;
     try {
+      if (!await reserveMissionPoll(owner, 'legacy') || String(currentUser?.id) !== owner) return;
       const res = await fetch('/get_requests.php?t=' + Date.now());
+      if (res.status === 429) rememberMissionRateLimit(res, owner);
+      if (!res.ok) return;
       const requests = await res.json();
+      if (!Array.isArray(requests) || String(currentUser?.id) !== owner) return;
       if (typeof window.refreshMobileMissionsFromRequests === 'function') window.refreshMobileMissionsFromRequests(requests);
+
+      if (!initialized) {
+        const now = Math.floor(Date.now() / 1000);
+        for (const request of requests) {
+          if (request.status === 'accepted') chatMessagesLastTimestamp[request.id] = now;
+        }
+        pendingRequestsIds = requests.filter(r => r.requester_id === currentUser.id && r.status === 'pending').map(r => r.id);
+        knownRequestIds = requests.filter(r => r.status === 'pending').map(r => r.id);
+        offeredRequestIds = requests.filter(r => r.volunteer_id === currentUser.id && r.status === 'offered').map(r => r.id);
+        initialized = true;
+        return;
+      }
       
       if (currentUser.role === 'requester') {
         const myRequests = requests.filter(r => r.requester_id === currentUser.id);
@@ -69,8 +60,8 @@ function startLegacyMissionNotificationPolling() {
             if (req.status === 'offered') {
               const title = currentLanguage === 'ge' ? 'მოხალისის შემოთავაზება!' : 'Volunteer Help Offered!';
               const desc = currentLanguage === 'ge' 
-                ? `მოხალისემ ${req.volunteer_name} (${req.volunteer_age} წლის) შემოგთავაზათ დახმარება: ${req.place_title}. გთხოვთ დაადასტუროთ კაბინეტიდან.`
-                : `Volunteer ${req.volunteer_name} (${req.volunteer_age} yrs) offered to help: ${req.place_title}. Please confirm from your profile.`;
+                ? `მოხალისემ ${req.volunteer_name} შემოგთავაზათ დახმარება: ${req.place_title}. გთხოვთ დაადასტუროთ კაბინეტიდან.`
+                : `Volunteer ${req.volunteer_name} offered to help: ${req.place_title}. Please confirm from your profile.`;
               
               showNotificationToast(title, desc, 'success');
               playNotificationSound();
@@ -80,7 +71,7 @@ function startLegacyMissionNotificationPolling() {
               
               // Refresh cabinet if open
               if (document.getElementById('cabinet-modal') && document.getElementById('cabinet-modal').classList.contains('active')) {
-                renderCabinet();
+                renderCabinet(false, true);
               }
             }
           } else {
@@ -166,8 +157,12 @@ function startLegacyMissionNotificationPolling() {
       
     } catch (err) {
       console.error("Notification polling failed:", err);
+    } finally {
+      busy = false;
     }
-  }, 3000); // 3 seconds interval for real-time live polling!
+  }
+  notificationPollInterval = setInterval(poll, missionPollIntervalMs);
+  void poll();
 }
 
 // Play notification alert chime

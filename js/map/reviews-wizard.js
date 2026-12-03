@@ -87,7 +87,6 @@
     async function openReviewModal(placeId,missionPlaces=null){
       const place=reviewPlace(placeId);if(!place){showToast(prText('ობიექტი ვერ მოიძებნა.','Place not found.'),'error');return;}
       if(typeof currentUser==='undefined'||!currentUser){
-        if(window.innerWidth<=768)window.closePlaceDetails?.();
         showToast(prText('შეფასებისთვის გაიარე ავტორიზაცია.','Please sign in to leave a review.'),'info');
         window.openAuthModal?.();return;
       }
@@ -138,7 +137,7 @@
     document.addEventListener('keydown',event=>{const modal=document.getElementById('review-modal');if(!modal?.classList.contains('active'))return;if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();closeReviewModal();return;}if(event.key==='Tab'){const items=[...modal.querySelectorAll('button,input,select,textarea,summary,[tabindex="0"]')].filter(el=>!el.disabled&&el.getClientRects().length);const first=items[0],last=items[items.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}}},true);
 
     const placeReviewMissions=new Map();
-    function renderMissionPlaceReviewButton(req,classes='btn-action btn-action-secondary'){const stops=req.outing_plan?.stops||req.outing_stops||[];if(!Number(req.place_id)&&!stops.some(s=>Number(s.place_id)>0))return '';placeReviewMissions.set(String(req.id),req);return '<button type="button" class="'+classes+'" data-mission-place-review="'+encodeURIComponent(String(req.id)).replace(/'/g,'%27')+'">'+prText(stops.length>1?'ობიექტების შეფასება':'ობიექტის შეფასება',stops.length>1?'Rate places':'Rate place')+'</button>';}
+    function renderMissionPlaceReviewButton(req,classes='btn-action btn-action-secondary'){if(req.completion_reason==='no_volunteer')return '';const stops=req.outing_plan?.stops||req.outing_stops||[];if(!Number(req.place_id)&&!stops.some(s=>Number(s.place_id)>0))return '';placeReviewMissions.set(String(req.id),req);return '<button type="button" class="'+classes+'" data-mission-place-review="'+encodeURIComponent(String(req.id)).replace(/'/g,'%27')+'">'+prText(stops.length>1?'ობიექტების შეფასება':'ობიექტის შეფასება',stops.length>1?'Rate places':'Rate place')+'</button>';}
     async function openMissionPlaceReview(id){try{let req=placeReviewMissions.get(String(id));if(!req)throw Error('missing');if(req.outing_id&&!req.outing_plan?.stops?.length&&!req.outing_stops?.length&&!String(id).startsWith('plan_')){const response=await fetch('/get_requests.php?feed=detail&id='+encodeURIComponent(id),{cache:'no-store'}),data=await response.json();if(response.ok&&data.request)req={...req,...data.request};}const stops=req.outing_plan?.stops||req.outing_stops||[];const ids=[...new Set(stops.length?stops.map(s=>Number(s.place_id)):[Number(req.place_id)])];if(ids.some(placeId=>placeId>=1800000000)&&!window.imvTourismReviewPlaces){const response=await fetch('/tourism-data.php',{cache:'no-store'}),data=await response.json();if(response.ok&&data.ok)window.imvTourismReviewPlaces=data.places;}const venues=[...new Map(ids.map(placeId=>reviewPlace(placeId)).filter(Boolean).map(place=>[Number(place.id),place])).values()];if(!venues.length)throw Error('missing');await openReviewModal(venues[0].id,venues);}catch(error){showToast(prText('ობიექტი ვერ ჩაიტვირთა. სცადე ხელახლა.','Could not load this place. Please try again.'),'error');}}
     document.addEventListener('click',event=>{const button=event.target.closest('[data-mission-place-review]');if(button){event.preventDefault();openMissionPlaceReview(decodeURIComponent(button.dataset.missionPlaceReview));}});
 
@@ -269,7 +268,7 @@
             </p>
 
             <div class="form-actions" style="margin-top: 20px; border-top: 1px solid var(--border); padding-top: 16px; justify-content: center; gap: 12px;">
-              <a href="#" id="btn-download-invoice" target="_blank" class="btn-action btn-action-secondary" style="display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-weight: 500; background: #2563eb; color: white; border: none; padding: 10px 20px; border-radius: 8px; font-family: var(--font-firago);">
+              <a href="#" id="btn-download-invoice" target="_blank" class="btn-action btn-action-secondary" style="display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-weight: 500; background: #be460a; color: white; border: none; padding: 10px 20px; border-radius: 8px; font-family: var(--font-firago);">
                 📥 ${wizardText('ინვოისის ჩამოტვირთვა / ბეჭდვა', 'Download / print invoice')}
               </a>
               <button type="button" class="btn-action btn-action-primary" onclick="closeAddPlaceModal(event)" style="padding: 10px 30px; margin: 0;">${wizardText('დასრულება', 'Done')}</button>

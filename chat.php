@@ -4,6 +4,7 @@ require_once __DIR__ . '/session_helper.php';
 require_once __DIR__ . '/companion-chat-helper.php';
 require_once __DIR__ . '/image-storage.php';
 header("Content-Type: application/json");
+header('Cache-Control: private, no-store');
 header("Access-Control-Allow-Headers: Content-Type");
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_SERVER['HTTP_ORIGIN'])) {
     $originHost = parse_url($_SERVER['HTTP_ORIGIN'], PHP_URL_HOST);
@@ -24,9 +25,24 @@ if (!isset($_SESSION['user_id'])) {
     echo json_encode(["success" => false, "error" => "ავტორიზაცია აუცილებელია (Unauthorized)"]);
     exit;
 }
+maps_security_enforce_json_budget('web-chat', 120, 3600, (string)($_SESSION['user_id'] ?? ''));
 // A permanent private announcement thread; users cannot post or remove it.
-$adminChatInput=$_SERVER['REQUEST_METHOD']==='POST'?json_decode(file_get_contents('php://input'),true):null;
-if ((string)($_GET['request_id']??($adminChatInput['request_id']??''))==='administration') {
+$input = null;
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $raw = file_get_contents('php://input', false, null, 0, 32769);
+    if ($raw === false || strlen($raw) > 32768) {
+        http_response_code(413);
+        exit(json_encode(['success'=>false,'error'=>'Chat request is too large']));
+    }
+    $input = json_decode($raw, true);
+    if (!is_array($input) || !is_string($input['request_id'] ?? '') || strlen($input['request_id'] ?? '') > 160
+        || !is_string($input['message'] ?? '') || mb_strlen($input['message'] ?? '', 'UTF-8') > 2000
+        || !is_string($input['image_url'] ?? '') || strlen($input['image_url'] ?? '') > 512) {
+        http_response_code(422);
+        exit(json_encode(['success'=>false,'error'=>'შეტყობინება უნდა შეიცავდეს მაქსიმუმ 2000 სიმბოლოს. / Use up to 2000 characters.'], JSON_UNESCAPED_UNICODE));
+    }
+}
+if (($_GET['request_id']??($input['request_id']??''))==='administration') {
     if ($_SERVER['REQUEST_METHOD']!=='GET') {http_response_code(403);echo json_encode(['success'=>false,'error'=>'Administration announcements are read-only.']);exit;}
     require_once __DIR__.'/admin-chat-service.php';
     try{$messages=ac_messages(maps_db(),(string)$_SESSION['user_id'],($_GET['lang']??'')==='en'?'en':'ge');header('Cache-Control: private, no-store');if(!empty($_GET['delta'])){require_once __DIR__.'/incremental-feed.php';echo json_encode(incremental_feed($messages,'admin-thread:'.($_GET['lang']??'ge')),JSON_UNESCAPED_UNICODE);}else echo json_encode(['success'=>true,'messages'=>$messages],JSON_UNESCAPED_UNICODE);}catch(Throwable $e){error_log('Administration chat: '.$e->getMessage());http_response_code(503);echo json_encode(['success'=>false,'error'=>'Chat unavailable']);}exit;
@@ -46,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD']==='GET' && isset($_GET['friend_list'])) {
             $other=(string)($pair['user_a']===$viewer?$pair['user_b']:$pair['user_a']); $u=$known[$other]??null; if(!$u)continue;
             $id=companion_chat_pair_id($viewer,$other);
             if (!isset($last[$id])) continue;
-            $friends[]=['id'=>'friend:'.$other,'requester_id'=>$viewer,'volunteer_id'=>$other,'status'=>'accepted','user_name'=>$known[$viewer]['full_name']??'','volunteer_name'=>$u['full_name']??'','volunteer_avatar'=>$u['avatar']??'','volunteer_last_active'=>$u['last_active']??0,'place_title'=>'','last_message'=>$last[$id]??null,'last_read_message_id'=>$read[$id]??''];
+            $friends[]=['id'=>'friend:'.$other,'requester_id'=>$viewer,'volunteer_id'=>$other,'status'=>'accepted','user_name'=>$known[$viewer]['full_name']??'','volunteer_name'=>$u['full_name']??'','volunteer_avatar'=>$u['avatar']??'','volunteer_last_active'=>$u['last_active']??0,'place_title'=>'','last_message'=>imv_chat_message_attachment($last[$id]),'last_read_message_id'=>$read[$id]??''];
         }
     } catch(PDOException $e) {}
     header('Cache-Control: private, no-store'); echo json_encode(['success'=>true,'chats'=>$friends]); exit;
@@ -68,20 +84,23 @@ if ($_SERVER['REQUEST_METHOD']==='GET' && (isset($_GET['group_list']) || isset($
         if (isset($_GET['group_for']) && (string)$request['id']!==(string)$_GET['group_for']) continue;
         $group=companion_outing_chat_group($request);
         if (!$group || !in_array($viewer,$group['participant_ids'],true)) continue;
-        $groups[]=['id'=>$group['id'],'group_request_id'=>$request['id'],'is_group_chat'=>true,'group_participants'=>$group['participant_names'],'requester_id'=>$request['requester_id'],'volunteer_id'=>$request['volunteer_id'],'user_name'=>'მისიის ჯგუფური ჩატი','volunteer_name'=>'მისიის ჯგუფური ჩატი','place_title'=>htmlspecialchars($request['outing_title']??$request['place_title']??'',ENT_QUOTES,'UTF-8'),'status'=>$request['status'],'timestamp'=>$request['timestamp']??0,'last_message'=>$last[$group['id']]??null,'last_read_message_id'=>$read[$group['id']]??'','chat_hidden'=>false];
+        if (isset($last[$group['id']])) $last[$group['id']] = imv_chat_message_attachment($last[$group['id']]);
+        $groups[]=['id'=>$group['id'],'group_request_id'=>$request['id'],'is_group_chat'=>true,'group_participants'=>$group['participant_names'],'requester_id'=>$request['requester_id'],'volunteer_id'=>$request['volunteer_id'],'user_name'=>'მისიის ჯგუფური ჩატი','volunteer_name'=>'მისიის ჯგუფური ჩატი','place_title'=>(string)($request['outing_title']??$request['place_title']??''),'status'=>$request['status'],'timestamp'=>$request['timestamp']??0,'last_message'=>$last[$group['id']]??null,'last_read_message_id'=>$read[$group['id']]??'','chat_hidden'=>false];
     }
     if(isset($_GET['group_list'])){require_once __DIR__.'/admin-chat-service.php';try{$groups[]=ac_chat(maps_db(),$viewer);}catch(Throwable $e){error_log('Administration chat list: '.$e->getMessage());}}
     header('Cache-Control: private, no-store');echo json_encode(['success'=>true,'chats'=>$groups,'group'=>isset($_GET['group_for'])?($groups[0]??null):null],JSON_UNESCAPED_UNICODE);exit;
 }
-$input = $_SERVER['REQUEST_METHOD'] === 'POST' ? json_decode(file_get_contents('php://input'),true) : null;
 if ($_SERVER['REQUEST_METHOD']==='POST' && ($input['action']??'')==='start_group') {
     $selected=null;foreach($requests as $request)if((string)$request['id']===(string)($input['request_id']??'')){$selected=$request;break;}
     if(!$selected||(string)$selected['requester_id']!==(string)$_SESSION['user_id']||($_SESSION['role']??'')!=='requester') {http_response_code(403);echo json_encode(['success'=>false,'error'=>'ჯგუფური ჩატის დაწყება მხოლოდ მისიის შემქმნელს შეუძლია.']);exit;}
     $group=companion_outing_chat_group($selected,false);
     if(($selected['status']??'')!=='accepted'||!$group){http_response_code(409);echo json_encode(['success'=>false,'error'=>'ჯგუფური ჩატი ხელმისაწვდომია ორივე მხარის დადასტურების შემდეგ.']);exit;}
-    $q=maps_db()->prepare("UPDATE volunteer_requests SET payload=JSON_SET(payload,'$.outing_group_chat_started',true) WHERE id=? AND requester_id=? AND status='accepted'");$q->execute([$selected['id'],$_SESSION['user_id']]);
-    if(!$q->rowCount()&&empty($selected['outing_group_chat_started'])){http_response_code(409);echo json_encode(['success'=>false,'error'=>'მისიის სტატუსი შეიცვალა. განაახლეთ გვერდი.']);exit;}
     if(empty($selected['outing_group_chat_started'])){
+        $q=maps_db()->prepare("UPDATE volunteer_requests SET payload=JSON_SET(payload,'$.outing_group_chat_started',true,
+            '$.outing_group_chat_member_ids',CAST(? AS JSON)) WHERE id=? AND requester_id=? AND status='accepted'
+            AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(payload,'$.outing_group_chat_started')), 'false') IN ('false','0','null','')");
+        $q->execute([json_encode($group['participant_ids'], JSON_THROW_ON_ERROR),$selected['id'],$_SESSION['user_id']]);
+        if(!$q->rowCount()){http_response_code(409);echo json_encode(['success'=>false,'error'=>'მისიის სტატუსი შეიცვალა. განაახლეთ გვერდი.']);exit;}
         require_once __DIR__.'/notification-center-helper.php';imv_notice_schema(maps_db());foreach($group['participant_ids'] as $recipient)if($recipient!==(string)$_SESSION['user_id'])imv_notice_add(maps_db(),$recipient,'group_started','მისიის ჯგუფური ჩატი გაიხსნა','შემქმნელმა ჯგუფური საუბარი დაიწყო.','chat',$group['id']);
         $event=$selected;$event['mission_id']=$selected['id'];$event['id']=$group['id'];companion_chat_event($event,'accepted',$_SESSION['user_id']);
         require_once __DIR__.'/push_helper.php';foreach($group['participant_ids'] as $recipient)if($recipient!==(string)$_SESSION['user_id'])maps_push_notify(['user_id'=>$recipient],'მისიის ჯგუფური ჩატი გაიხსნა','შემქმნელმა ჯგუფური საუბარი დაიწყო.','chat',$group['id']);
@@ -170,7 +189,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                 $senderId = $msg['sender_id'] ?? '';
                 if (strpos((string)$msg['request_id'],'dm:') === 0 && $friendChat) $msg['request_id']=$requestedChat;
                 $msg['sender_avatar'] = $userAvatarMap[$senderId] ?? '';
-                $messages[] = $msg;
+                if ($outingGroup && (string)$senderId === $outingGroup['volunteer_id']) {
+                    $msg['sender_is_mission_guide'] = true;
+                }
+                $messages[] = imv_chat_message_attachment($msg);
             }
         }
     }
@@ -184,14 +206,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 
     $requestId = $input['request_id'] ?? '';
     $messageText = trim($input['message'] ?? '');
-    $imageUrl = trim($input['image_url'] ?? '');
-    $privatePhoto = imv_private_image_name($imageUrl);
-    if ($privatePhoto !== '') {
-        $metadata = imv_private_image_metadata($privatePhoto);
-        if (!$metadata || ($metadata['kind'] ?? '') !== 'chat' || ($metadata['owner'] ?? '') !== (string)$_SESSION['user_id']) {
-            http_response_code(403); echo json_encode(['success'=>false,'error'=>'Photo does not belong to this account']); exit;
-        }
-        $imageUrl = '/private-image.php?file=' . rawurlencode($privatePhoto);
+    $attachment = $input['image_url'] ?? '';
+    $imageUrl = imv_chat_attachment_url($attachment, (string)$_SESSION['user_id']);
+    if ($attachment !== '' && $imageUrl === '') {
+        http_response_code(422);
+        echo json_encode(['success'=>false,'error'=>'ჩატში ფოტოს დასამატებლად ატვირთეთ ფაილი.'], JSON_UNESCAPED_UNICODE);
+        exit;
     }
 
     if (empty($requestId) || (empty($messageText) && empty($imageUrl))) {

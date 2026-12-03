@@ -9,6 +9,16 @@ function imv_image_storage_config(bool $private = false): ?array {
         $file = dirname(__DIR__) . ($private ? '/.maps_private_photo_r2.php' : '/.maps_photo_r2.php');
         $config = is_file($file) ? require $file : null;
         $configs[$key] = is_array($config) && !empty($config['enabled']) ? $config : null;
+        if ($private && $configs[$key] !== null) {
+            $public = imv_image_storage_config();
+            if (!empty($config['public_base']) || ($public !== null && (
+                ($config['bucket'] ?? null) === ($public['bucket'] ?? null) ||
+                ($config['access_key_id'] ?? null) === ($public['access_key_id'] ?? null)
+            ))) {
+                error_log('Private image storage must have a separate bucket and credentials');
+                $configs[$key] = null;
+            }
+        }
     }
     return $configs[$key];
 }
@@ -35,7 +45,9 @@ function imv_image_storage_request(string $method, string $key, string $body = '
         $mime = (new finfo(FILEINFO_MIME_TYPE))->buffer($body);
         if (!in_array($mime, ['image/jpeg','image/png','image/webp','image/gif'], true) || strlen($body) > 15 * 1024 * 1024) throw new RuntimeException('Invalid image data.');
         $headers['content-type'] = $mime;
-        $headers['cache-control'] = $private ? 'private, no-store' : 'public, max-age=31536000, immutable';
+        $headers['cache-control'] = $private ? 'private, no-store' : (
+            str_starts_with($key, 'uploads/avatars/') ? 'no-store' : 'public, max-age=31536000, immutable'
+        );
         $headers['x-amz-meta-sha256'] = $hash;
     }
     ksort($headers); $canonicalHeaders = ''; foreach ($headers as $name=>$value) $canonicalHeaders .= $name . ':' . $value . "\n";
@@ -68,8 +80,12 @@ function imv_image_storage_private_url(string $key, string $method = 'GET'): str
     return rtrim($config['endpoint'],'/') . $path . '?' . $qs . '&X-Amz-Signature=' . $signature;
 }
 
+function imv_private_image_name_valid(mixed $name): bool {
+    return is_string($name) && preg_match('/\A[a-zA-Z0-9_.-]{1,190}\z/', $name) === 1 && !str_contains($name, '..');
+}
+
 function imv_private_image_metadata(string $name, ?array $metadata = null): ?array {
-    if (!preg_match('/^[a-zA-Z0-9_.-]{1,190}$/', $name) || strpos($name,'..')!==false) throw new RuntimeException('Invalid image name.');
+    if (!imv_private_image_name_valid($name)) throw new RuntimeException('Invalid image name.');
     $dir = dirname(__DIR__) . '/.maps_private_images'; $path = $dir . '/' . hash('sha256',$name) . '.json';
     if ($metadata !== null) {
         if (!is_dir($dir) && !mkdir($dir,0750,true) && !is_dir($dir)) throw new RuntimeException('Private image registry unavailable.');
@@ -87,34 +103,75 @@ function imv_store_public_image(string $key, string $body): string {
     return rtrim(imv_image_storage_config()['public_base'],'/') . '/' . $key;
 }
 
+function imv_owned_avatar_object($url): ?array {
+    if (!is_string($url)) return null;
+    $prefix = rtrim((string)(imv_image_storage_config()['public_base'] ?? ''), '/');
+    $remote = $prefix !== '' && str_starts_with($url, $prefix . '/');
+    if ($remote) {
+        $url = substr($url, strlen($prefix) + 1);
+    } elseif (str_starts_with($url, '/uploads/')) {
+        $url = substr($url, 1);
+    }
+    if (!preg_match('#\Auploads/avatars/avatar_(?:[a-f0-9]{32}|[a-zA-Z0-9_-]{1,128}_[a-f0-9]{16})\.(?:jpg|png|webp)\z#', $url)) {
+        return null;
+    }
+    return ['key'=>$url,'remote'=>$remote];
+}
+
 function imv_store_private_image(string $name, string $key, string $body, string $kind, string $owner = ''): string {
     imv_image_storage_request('PUT',$key,$body,true);
     imv_private_image_metadata($name,['key'=>$key,'kind'=>$kind,'owner'=>$owner,'created_at'=>gmdate('c')]);
     return '/private-image.php?file=' . rawurlencode($name);
 }
 
-function imv_private_image_name(string $url): string {
-    $host=parse_url($url,PHP_URL_HOST);if($host && !in_array(strtolower($host),['inclusivemap.app','www.inclusivemap.app'],true))return '';
-    $path=(string)parse_url($url,PHP_URL_PATH);
-    if (strpos($path,'..')===false && preg_match('#^/?uploads/chat/(chat_[A-Za-z0-9_.-]{1,160}\.(jpg|jpeg|png|gif|webp))$#',$path,$match)) {
-        $metadata=imv_private_image_metadata($match[1]);
-        return ($metadata['kind']??'')==='chat'?$match[1]:'';
-    }
-    if ($path!=='/private-image.php') return '';
-    parse_str((string)parse_url($url,PHP_URL_QUERY),$query);$name=$query['file']??'';
-    if(!is_string($name)||strpos($name,'..')!==false||!preg_match('/^chat_[A-Za-z0-9_.-]{1,160}\.(jpg|jpeg|png|gif|webp)$/',$name))return '';
-    $metadata=imv_private_image_metadata($name);return ($metadata['kind']??'')==='chat'?$name:'';
+function imv_chat_attachment_url(mixed $url, string $owner): string {
+    if (!is_string($url) || $owner === '') return '';
+    // Old chat paths are usable once their files have been migrated into private storage.
+    $pattern = '#\A(?:(?:https://(?:www\.)?inclusivemap\.app)?/private-image\.php\?file=|(?:https://(?:www\.)?inclusivemap\.app/|/?)uploads/chat/)(chat_[a-zA-Z0-9_.-]{1,160}\.(?:jpg|jpeg|png|webp|gif))\z#';
+    if (!preg_match($pattern, $url, $match) || str_contains($match[1], '..')) return '';
+    $name = $match[1];
+    $metadata = imv_private_image_metadata($name);
+    if (($metadata['kind'] ?? '') !== 'chat' || ($metadata['owner'] ?? '') !== $owner) return '';
+    return '/private-image.php?file=' . rawurlencode($name);
 }
 
-function imv_store_place_request_photo(string $data, string $owner): string {
-    if (!imv_image_storage_config(true) || strpos($data, 'data:image/') !== 0) return $data;
-    if (!preg_match('#^data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$#', $data, $match)) throw new RuntimeException('Invalid request photo.');
-    $body=base64_decode($match[2],true);
-    if($body===false||strlen($body)>5*1024*1024||!@getimagesizefromstring($body))throw new RuntimeException('Invalid request photo.');
-    $extension=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'][(new finfo(FILEINFO_MIME_TYPE))->buffer($body)]??null;
-    if(!$extension)throw new RuntimeException('Invalid request photo.');
-    $name='request_'.bin2hex(random_bytes(16)).'.'.$extension;
-    return imv_store_private_image($name,'uploads/place-requests/'.$name,$body,'place-request',$owner);
+function imv_chat_message_attachment(array $message): array {
+    if (!empty($message['image_url'])) {
+        $message['image_url'] = imv_chat_attachment_url($message['image_url'], (string)($message['sender_id'] ?? ''));
+    }
+    return $message;
+}
+
+function imv_store_place_request_photo(string $data, string $owner, array &$staged): string {
+    require_once __DIR__.'/chat-image-privacy.php';
+    if (!preg_match('#\Adata:(image/(?:jpeg|png|webp));base64,#', $data, $match)) {
+        throw new InvalidArgumentException('Invalid request photo.');
+    }
+    $body = base64_decode(substr($data, strlen($match[0])), true);
+    if (!$body || strlen($body) > 5 * 1024 * 1024) throw new InvalidArgumentException('Invalid request photo size.');
+    $temporary = tmpfile();
+    if (!$temporary) throw new RuntimeException('Temporary image file unavailable.');
+    try {
+        if (fwrite($temporary, $body) !== strlen($body)) throw new RuntimeException('Could not stage request photo.');
+        $body = imv_chat_image_without_metadata(stream_get_meta_data($temporary)['uri'], $match[1]);
+    } finally {
+        fclose($temporary);
+    }
+    if (!imv_image_storage_config(true)) throw new RuntimeException('Private photo storage unavailable.');
+    $extension = ['image/jpeg'=>'jpg', 'image/png'=>'png', 'image/webp'=>'webp'][$match[1]];
+    $name = 'request_' . bin2hex(random_bytes(16)) . '.' . $extension;
+    $staged[] = $name;
+    return imv_store_private_image($name, 'uploads/place-requests/' . $name, $body, 'place-request', $owner);
+}
+
+function imv_discard_unsubmitted_place_request_photos(array $names): void {
+    foreach ($names as $name) {
+        try {
+            imv_image_storage_request('DELETE', 'uploads/place-requests/' . $name, '', true);
+            $path = dirname(__DIR__) . '/.maps_private_images/' . hash('sha256', $name) . '.json';
+            if (is_file($path) && !@unlink($path)) throw new RuntimeException('Private registry cleanup failed.');
+        } catch (Throwable $error) { error_log('Unsubmitted place request photo cleanup failed'); }
+    }
 }
 
 function imv_publish_place_request_photo(?string $url): ?string {

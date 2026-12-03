@@ -6,7 +6,7 @@
         <!-- LEFT COLUMN: FORMS & GOOGLE SIGN-IN -->
         <div class="auth-left-form">
           <div class="scanner-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-            <h3 class="scanner-title" id="txt-auth-title" style="margin: 0; font-size: 1.1rem; font-weight: 700; color: #0f172a; font-family: var(--font-firago);"><?php echo $is_en ? 'Authorization' : 'ავტორიზაცია'; ?></h3>
+            <h3 class="scanner-title" id="txt-auth-title" style="margin: 0; font-size: 1.1rem; font-weight: 700; color: #171717; font-family: var(--font-firago);"><?php echo $is_en ? 'Authorization' : 'ავტორიზაცია'; ?></h3>
             <button class="scanner-close" onclick="closeAuthModal()" style="font-size: 1.5rem; background: none; border: none; cursor: pointer; color: var(--text-light); line-height: 1;">&times;</button>
           </div>
           
@@ -33,7 +33,6 @@
             </div>
           </div>
 
-          <?php if (!empty($facebookLoginEnabled)): ?><a class="facebook-login-button" href="/facebook-auth.php?start=1"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#1877f2" d="M24 12a12 12 0 1 0-13.875 11.854v-8.385H7.078V12h3.047V9.356c0-3.007 1.792-4.669 4.533-4.669 1.313 0 2.686.235 2.686.235v2.953h-1.513c-1.49 0-1.956.925-1.956 1.874V12h3.328l-.532 3.469h-2.796v8.385A12 12 0 0 0 24 12z"/></svg><span><?php echo $is_en ? 'Continue with Facebook' : 'Facebook-ით გაგრძელება'; ?></span></a><?php endif; ?>
 
           <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
             <div style="flex: 1; height: 1px; background: var(--border);"></div>
@@ -42,11 +41,11 @@
           </div>
 
           <!-- Tab Selectors -->
-          <div class="auth-tab-bar" style="display: flex; background: #f1f5f9; padding: 4px; border-radius: 12px; margin-bottom: 16px;">
-            <button type="button" onclick="switchAuthTab('login')" id="tab-auth-login" class="auth-tab-btn active" style="flex: 1; padding: 8px 12px; background: #ffffff; color: #0284c7; border: none; border-radius: 9px; cursor: pointer; font-size: 0.8rem; box-shadow: 0 2px 6px rgba(0,0,0,0.08); transition: all 0.2s ease;">
+          <div class="auth-tab-bar" style="display: flex; background: var(--palette-surface, #f8f8f8); padding: 4px; border-radius: 12px; margin-bottom: 16px;">
+            <button type="button" onclick="switchAuthTab('login')" id="tab-auth-login" class="auth-tab-btn active" style="flex: 1; padding: 8px 12px; background: #ffffff; color: #da500b; border: none; border-radius: 9px; cursor: pointer; font-size: 0.8rem; box-shadow: 0 2px 6px rgba(0,0,0,0.08); transition: all 0.2s ease;">
               <?php echo $is_en ? 'Login' : 'შესვლა'; ?>
             </button>
-            <button type="button" onclick="switchAuthTab('register')" id="tab-auth-register" class="auth-tab-btn" style="flex: 1; padding: 8px 12px; background: transparent; color: #64748b; border: none; border-radius: 9px; cursor: pointer; font-size: 0.8rem; box-shadow: none; transition: all 0.2s ease;">
+            <button type="button" onclick="switchAuthTab('register')" id="tab-auth-register" class="auth-tab-btn" style="flex: 1; padding: 8px 12px; background: transparent; color: #737373; border: none; border-radius: 9px; cursor: pointer; font-size: 0.8rem; box-shadow: none; transition: all 0.2s ease;">
               <?php echo $is_en ? 'Register' : 'რეგისტრაცია'; ?>
             </button>
           </div>
@@ -67,7 +66,7 @@
                 <?php echo $is_en ? 'Remember me' : 'დამახსოვრება'; ?>
               </label>
             </div>
-            <button type="submit" id="btn-login-submit" class="scanner-btn scanner-btn-primary" style="margin: 0; width: 100%; height: 44px; font-size: 0.84rem; font-weight: 600; border-radius: 12px; border: none !important; font-family: var(--font-firago); background: var(--primary, #0284c7); color: #ffffff; cursor: pointer;"><?php echo $is_en ? 'Sign In' : 'შესვლა'; ?></button>
+            <button type="submit" id="btn-login-submit" class="scanner-btn scanner-btn-primary" style="margin: 0; width: 100%; height: 44px; font-size: 0.84rem; font-weight: 600; border-radius: 12px; border: none !important; font-family: var(--font-firago); background: var(--primary, #da500b); color: #ffffff; cursor: pointer;"><?php echo $is_en ? 'Sign In' : 'შესვლა'; ?></button>
           </form>
 
           <!-- REGISTER FORM -->
@@ -98,10 +97,10 @@
             </div>
             <div id="password-strength-container" style="margin-top: 6px; margin-bottom: 12px; display: none;">
               <div style="display: flex; gap: 4px; height: 4px; margin-bottom: 4px;">
-                <div id="pass-bar-1" style="flex: 1; height: 100%; border-radius: 2px; background: #e2e8f0; transition: background 0.2s;"></div>
-                <div id="pass-bar-2" style="flex: 1; height: 100%; border-radius: 2px; background: #e2e8f0; transition: background 0.2s;"></div>
-                <div id="pass-bar-3" style="flex: 1; height: 100%; border-radius: 2px; background: #e2e8f0; transition: background 0.2s;"></div>
-                <div id="pass-bar-4" style="flex: 1; height: 100%; border-radius: 2px; background: #e2e8f0; transition: background 0.2s;"></div>
+                <div id="pass-bar-1" style="flex: 1; height: 100%; border-radius: 2px; background: #e7e7e7; transition: background 0.2s;"></div>
+                <div id="pass-bar-2" style="flex: 1; height: 100%; border-radius: 2px; background: #e7e7e7; transition: background 0.2s;"></div>
+                <div id="pass-bar-3" style="flex: 1; height: 100%; border-radius: 2px; background: #e7e7e7; transition: background 0.2s;"></div>
+                <div id="pass-bar-4" style="flex: 1; height: 100%; border-radius: 2px; background: #e7e7e7; transition: background 0.2s;"></div>
               </div>
               <div id="pass-strength-text" style="font-size: 0.72rem; color: var(--text-light); font-family: var(--font-firago);"></div>
               <div id="pass-breached-warning" style="display: none; font-size: 0.72rem; color: #ef4444; margin-top: 2px; font-family: var(--font-firago);"></div>
@@ -126,7 +125,11 @@
                 <?php echo $is_en ? 'I explicitly consent to the processing of my health and accessibility data for service delivery.' : 'ვაცხადებ თანხმობას ჯანმრთელობისა და ადაპტაციის საჭიროებების შესახებ ჩემი მონაცემების დამუშავებაზე მომსახურების მიღების მიზნით.'; ?>
               </label>
             </div>
-            <button type="submit" id="btn-register-submit" class="scanner-btn scanner-btn-primary" style="margin: 0; width: 100%; height: 44px; font-size: 0.84rem; font-weight: 600; border-radius: 12px; border: none !important; font-family: var(--font-firago); background: var(--primary, #0284c7); color: #ffffff; cursor: pointer;"><?php echo $is_en ? 'Sign Up' : 'რეგისტრაცია'; ?></button>
+            <div class="form-group verification-program-optin" style="margin-bottom: 16px; display: flex; align-items: flex-start; gap: 8px;">
+              <input type="checkbox" id="reg-verification" style="margin-top: 3px; cursor: pointer; width: 16px; height: 16px; accent-color: var(--primary);">
+              <label for="reg-verification" data-verification-interest style="font-size: 0.76rem; color: var(--text); cursor: pointer; line-height: 1.4; font-family: var(--font-firago);"><span data-verification-prefix><?php echo $is_en ? 'I would like to take part in the venue' : 'მსურს მონაწილეობა მივიღო ობიექტების'; ?></span> <a data-verification-program href="https://verify.inclusivemap.app/" target="_blank" rel="noopener noreferrer" style="color:var(--primary,#da500b);text-decoration:underline;"><?php echo $is_en ? 'accessibility verification programme' : 'ხელმისაწვდომობის გადამოწმების პროგრამაში'; ?></a> <span data-verification-optional><?php echo $is_en ? '(optional)' : '(არასავალდებულო)'; ?></span></label>
+            </div>
+            <button type="submit" id="btn-register-submit" class="scanner-btn scanner-btn-primary" style="margin: 0; width: 100%; height: 44px; font-size: 0.84rem; font-weight: 600; border-radius: 12px; border: none !important; font-family: var(--font-firago); background: var(--primary, #da500b); color: #ffffff; cursor: pointer;"><?php echo $is_en ? 'Sign Up' : 'რეგისტრაცია'; ?></button>
           </form>
         </div>
 
@@ -134,52 +137,52 @@
         <div class="auth-right-info">
           <div>
             <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
-              <div style="width: 38px; height: 38px; border-radius: 12px; background: rgba(2, 132, 199, 0.1); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+              <div style="width: 38px; height: 38px; border-radius: 12px; background: rgba(218,80,11, 0.1); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
                 <img src="assets/fci/approval.svg" style="width: 20px; height: 20px;" alt="" />
               </div>
               <div>
-                <h4 id="txt-auth-right-title" style="margin: 0; font-size: 1.02rem; font-weight: 700; color: #0f172a; font-family: var(--font-firago);"><?php echo $is_en ? 'Who can register?' : 'ვის შეუძლია რეგისტრაცია?'; ?></h4>
-                <p id="txt-auth-right-subtitle" style="margin: 2px 0 0 0; font-size: 0.76rem; color: #64748b; font-family: var(--font-firago);"><?php echo $is_en ? 'Platform registration is open to all' : 'პლატფორმაზე რეგისტრაცია ღიაა ყველასთვის'; ?></p>
+                <h4 id="txt-auth-right-title" style="margin: 0; font-size: 1.02rem; font-weight: 700; color: #171717; font-family: var(--font-firago);"><?php echo $is_en ? 'Who can register?' : 'ვის შეუძლია რეგისტრაცია?'; ?></h4>
+                <p id="txt-auth-right-subtitle" style="margin: 2px 0 0 0; font-size: 0.76rem; color: #737373; font-family: var(--font-firago);"><?php echo $is_en ? 'Platform registration is open to all' : 'პლატფორმაზე რეგისტრაცია ღიაა ყველასთვის'; ?></p>
               </div>
             </div>
 
             <!-- Role 1: PWD / Requester -->
-            <div style="background: #ffffff; border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.03); border: 1px solid #f1f5f9;">
+            <div style="background: #ffffff; border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.03); border: 1px solid #f4f4f4;">
               <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
-                <span class="a11y-icon" aria-hidden="true" style="font-size: 24px; color: var(--primary, #0284c7);" data-a11y-icon="universal-access"></span>
-                <h5 id="txt-auth-role1-title" style="margin: 0; font-size: 0.86rem; font-weight: 700; color: #0f172a; font-family: var(--font-firago);"><?php echo $is_en ? 'For PWD Users' : 'შშმ პირებისთვის'; ?></h5>
+                <span class="a11y-icon" aria-hidden="true" style="font-size: 24px; color: var(--primary, #da500b);" data-a11y-icon="universal-access"></span>
+                <h5 id="txt-auth-role1-title" style="margin: 0; font-size: 0.86rem; font-weight: 700; color: #171717; font-family: var(--font-firago);"><?php echo $is_en ? 'For PWD Users' : 'შშმ პირებისთვის'; ?></h5>
               </div>
-              <p id="txt-auth-role1-desc" style="margin: 0; font-size: 0.75rem; color: #64748b; line-height: 1.45; font-family: var(--font-firago);">
+              <p id="txt-auth-role1-desc" style="margin: 0; font-size: 0.75rem; color: #737373; line-height: 1.45; font-family: var(--font-firago);">
                 <?php echo $is_en ? '• Discover accessible venues tailored to your needs.<br>• Request a personal volunteer companion for mobility.<br>• Leave reviews and share your feedback.' : '• იპოვეთ თქვენზე მორგებული ადაპტირებული ობიექტები.<br>• მოითხოვეთ პირადი მოხალისე მეგზური გადაადგილებისთვის.<br>• დატოვეთ შეფასებები და გაუზიარეთ გამოცდილება.'; ?>
               </p>
             </div>
 
             <!-- Role 2: Volunteer -->
-            <div style="background: #ffffff; border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.03); border: 1px solid #f1f5f9;">
+            <div style="background: #ffffff; border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.03); border: 1px solid #f4f4f4;">
               <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
-                <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 24px; color: #2563eb;">volunteer_activism</span>
-                <h5 id="txt-auth-role2-title" style="margin: 0; font-size: 0.86rem; font-weight: 700; color: #0f172a; font-family: var(--font-firago);"><?php echo $is_en ? 'For Volunteers' : 'მოხალისეებისთვის'; ?></h5>
+                <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 24px; color: #be460a;">volunteer_activism</span>
+                <h5 id="txt-auth-role2-title" style="margin: 0; font-size: 0.86rem; font-weight: 700; color: #171717; font-family: var(--font-firago);"><?php echo $is_en ? 'For Volunteers' : 'მოხალისეებისთვის'; ?></h5>
               </div>
-              <p id="txt-auth-role2-desc" style="margin: 0; font-size: 0.75rem; color: #64748b; line-height: 1.45; font-family: var(--font-firago);">
+              <p id="txt-auth-role2-desc" style="margin: 0; font-size: 0.75rem; color: #737373; line-height: 1.45; font-family: var(--font-firago);">
                 <?php echo $is_en ? '• Provide real, impactful assistance in the city.<br>• Earn verified volunteer status and badges.<br>• Contribute directly to an inclusive society.' : '• გაუწიეთ რეალური დახმარება შშმ პირებს ქალაქში.<br>• მიიღეთ მოხალისის სტატუსი და აქტიური ნიშნული.<br>• შეიტანეთ წვლილი თანაბარი გარემოს შექმნაში.'; ?>
               </p>
             </div>
 
             <!-- Why Register Summary -->
-            <div style="background: rgba(2, 132, 199, 0.06); border-radius: 12px; padding: 10px 12px; border: 1px solid rgba(2, 132, 199, 0.15);">
+            <div style="background: rgba(218,80,11, 0.06); border-radius: 12px; padding: 10px 12px; border: 1px solid rgba(218,80,11, 0.15);">
               <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 4px;">
                 <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 18px; color: #f59e0b;">star</span>
-                <strong id="txt-auth-summary-title" style="font-size: 0.78rem; color: #0284c7; font-family: var(--font-firago);"><?php echo $is_en ? 'Why register?' : 'რატომ უნდა დარეგისტრირდეთ?'; ?></strong>
+                <strong id="txt-auth-summary-title" style="font-size: 0.78rem; color: #da500b; font-family: var(--font-firago);"><?php echo $is_en ? 'Why register?' : 'რატომ უნდა დარეგისტრირდეთ?'; ?></strong>
               </div>
-              <p id="txt-auth-summary-desc" style="margin: 0; font-size: 0.73rem; color: #334155; line-height: 1.35; font-family: var(--font-firago);">
+              <p id="txt-auth-summary-desc" style="margin: 0; font-size: 0.73rem; color: #404040; line-height: 1.35; font-family: var(--font-firago);">
                 <?php echo $is_en ? 'Registration gives you access to online chat, AI Assistant, adding venues, and the companion ecosystem.' : 'რეგისტრაცია გაძლევთ წვდომას ონლაინ ჩატზე, AI ასისტენტზე, ობიექტების დამატებაზე და მოხალისეთა სისტემაზე.'; ?>
               </p>
             </div>
           </div>
 
-          <div style="margin-top: 14px; padding-top: 10px; border-top: 1px dashed #cbd5e1; display: flex; align-items: center; gap: 8px;">
+          <div style="margin-top: 14px; padding-top: 10px; border-top: 1px dashed #d4d4d4; display: flex; align-items: center; gap: 8px;">
             <img src="/hub_logo.png" style="height: 20px; width: auto; opacity: 0.85;" alt="" onerror="this.style.display='none';" />
-            <span id="txt-auth-footer-watermark" style="font-size: 0.68rem; color: #64748b; font-weight: 500; font-family: var(--font-firago);"><?php echo $is_en ? 'InclusiveHub — Built for equal opportunities' : 'InclusiveHub — შექმნილია თანაბარი შესაძლებლობებისთვის'; ?></span>
+            <span id="txt-auth-footer-watermark" style="font-size: 0.68rem; color: #737373; font-weight: 500; font-family: var(--font-firago);"><?php echo $is_en ? 'InclusiveHub — Built for equal opportunities' : 'InclusiveHub — შექმნილია თანაბარი შესაძლებლობებისთვის'; ?></span>
           </div>
         </div>
       </div>

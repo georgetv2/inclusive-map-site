@@ -2,15 +2,25 @@
 require_once __DIR__ . '/db_bridge.php';
 require_once __DIR__ . '/session_helper.php';
 require_once __DIR__ . '/request-code-helper.php';
-if(isset($_GET['mission_link'])&&empty($_SESSION['user_id'])){http_response_code(401);echo json_encode(['success'=>false,'error'=>'ავტორიზაცია აუცილებელია']);exit;}
+require_once __DIR__ . '/mission-display-title.php';
+require_once __DIR__ . '/mission-expiry.php';
+require_once __DIR__ . '/image-storage.php';
+header("Content-Type: application/json");
+header('Cache-Control: private, no-store');
+
+maps_security_enforce_json_budget('web-mission-feed', 120, 3600, (string)($_SESSION['user_id'] ?? ''));
+$feedMode = (string)($_GET['feed'] ?? '');
+if (($feedMode === 'detail' || isset($_GET['mission_link'])) && empty($_SESSION['user_id'])) {
+    http_response_code(401);
+    echo json_encode(['success'=>false,'error'=>'ავტორიზაცია აუცილებელია']);
+    exit;
+}
 if(isset($_GET['mission_link'])&&((string)($_GET['feed']??'')!=='detail'||empty($_GET['id']))){http_response_code(422);echo json_encode(['success'=>false,'error'=>'მისიის ბმული არასწორია']);exit;}
 imv_request_codes_ensure(maps_db());
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: *");
+if ($feedMode !== 'chat') imv_archive_unassigned_missions(maps_db());
 
-$feedMode = (string)($_GET['feed'] ?? '');
 $feedEnabled = in_array($feedMode, ['map','list','mine','chat','detail'], true);
-if ($feedEnabled) { require_once __DIR__ . '/incremental-feed.php'; header('Cache-Control: private, no-store'); }
+if ($feedEnabled) { require_once __DIR__ . '/incremental-feed.php'; }
 
 $usersFile = get_data_dir() . '/users.json';
 $users = [];
@@ -76,43 +86,107 @@ if ($feedEnabled) {
         $params[] = $viewer;
     }
     if(in_array($feedMode,['map','list'],true))$where[]="NOT (r.status='pending' AND EXISTS (SELECT 1 FROM outing_guides og JOIN outing_members om ON om.plan_id=og.plan_id AND om.status='pending' WHERE og.request_id COLLATE utf8mb4_unicode_ci=r.id))";
+    if (in_array($feedMode, ['map','list'], true)) $where[] = "r.status <> 'expired_unassigned'";
     if ($feedMode === 'detail') { $where[] = 'r.id=?'; $params[] = (string)($_GET['id'] ?? ''); }
     if ($feedMode === 'mine' || $feedMode === 'chat') {
         $where[] = '(r.requester_id=? OR r.volunteer_id=?)'; $params[]=$viewer; $params[]=$viewer;
         if ($viewer === '') $where[] = '1=0';
         if ($feedMode === 'chat') $where[] = "r.status IN ('accepted','completed')";
+        if ($feedMode === 'mine') { $where[] = "(r.status <> 'expired_unassigned' OR r.requester_id=?)"; $params[] = $viewer; }
     }
     if ($feedMode === 'map') {
         $bounds = array_map('floatval', explode(',', (string)($_GET['bbox'] ?? '')));
         if (count($bounds)!==4 || $bounds[0]<-180 || $bounds[2]>180 || $bounds[1]<-90 || $bounds[3]>90 || $bounds[0]>$bounds[2] || $bounds[1]>$bounds[3]) { http_response_code(422); echo json_encode(['success'=>false,'error'=>'Invalid bounds']); exit; }
         // Meeting coordinates are shown only to people allowed to see mission details.
         $role=(string)($_SESSION['role']??'');
-        $access=$viewer===''?'0':($role==='admin'?'1':"r.requester_id=".maps_db()->quote($viewer).($role==='volunteer'?" OR (r.status='pending' OR r.volunteer_id=".maps_db()->quote($viewer).")":''));
+        $accessValues = [];
+        $access = '0';
+        if ($viewer !== '') {
+            $access = $role === 'admin' ? '1' : 'r.requester_id=?';
+            if ($role !== 'admin') $accessValues[] = $viewer;
+            if ($role === 'volunteer') {
+                $access .= " OR (r.status IN ('accepted','confirmed','in_progress','completed') AND r.volunteer_id=?)";
+                $accessValues[] = $viewer;
+            }
+        }
         $meeting="(($access) AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.outing_id')),'')<>'' AND ABS(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.start_lat'))+0)>0 AND ABS(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.start_lat'))+0)<=90 AND ABS(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.start_lng'))+0)>0 AND ABS(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.start_lng'))+0)<=180)";
         $where[] = "(CASE WHEN $meeting THEN JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.start_lng'))+0 ELSE COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.lng'))+0,0),JSON_UNQUOTE(JSON_EXTRACT(p.payload,'$.lng'))+0) END) BETWEEN ? AND ?";
         $where[] = "(CASE WHEN $meeting THEN JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.start_lat'))+0 ELSE COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.lat'))+0,0),JSON_UNQUOTE(JSON_EXTRACT(p.payload,'$.lat'))+0) END) BETWEEN ? AND ?";
-        array_push($params,$bounds[0],$bounds[2],$bounds[1],$bounds[3]);
+        $params = array_merge($params, $accessValues, [$bounds[0],$bounds[2]],
+            $accessValues, [$bounds[1],$bounds[3]]);
     }
     $from = ' FROM volunteer_requests r LEFT JOIN places p ON p.id=r.place_id';
     $filter = $where ? ' WHERE '.implode(' AND ',$where) : '';
-    $q=maps_db()->prepare('SELECT r.status,COUNT(*) n'.$from.$filter.' GROUP BY r.status');$q->execute($params);
-    foreach($q->fetchAll(PDO::FETCH_ASSOC) as $c){$feedCounts[$c['status']]=(int)$c['n'];$feedTotal+=(int)$c['n'];}
-    if ($feedMode==='mine' && !empty($_GET['status'])) { $where[]='r.status=?';$params[]=(string)$_GET['status'];$filter=' WHERE '.implode(' AND ',$where);$feedTotal=$feedCounts[(string)$_GET['status']]??0; }
+    $timeline = $feedMode === 'mine' && ($_GET['timeline'] ?? '') === '1';
+    $confirmed = "r.status IN ('accepted','confirmed')";
+    $date = "LEFT(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.date_time')),10)";
+    $past = "$date REGEXP '^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}$' AND $date < "
+        . maps_db()->quote((new DateTimeImmutable('today', new DateTimeZone('Asia/Tbilisi')))->format('Y-m-d'));
+    $bucket = $timeline
+        ? "CASE WHEN $confirmed AND ($past) THEN 'past' WHEN $confirmed THEN 'accepted' ELSE r.status END"
+        : 'r.status';
+    $q=maps_db()->prepare('SELECT '.$bucket.' AS mission_bucket,COUNT(*) n'.$from.$filter.' GROUP BY mission_bucket');$q->execute($params);
+    foreach($q->fetchAll(PDO::FETCH_ASSOC) as $c){$key=$c['mission_bucket']===IMV_MISSION_EXPIRED?'completed':$c['mission_bucket'];$feedCounts[$key]=($feedCounts[$key]??0)+(int)$c['n'];$feedTotal+=(int)$c['n'];}
+    if ($feedMode==='mine' && !empty($_GET['status'])) {
+        $status = (string)$_GET['status'];
+        if ($status === 'completed') $where[] = "r.status IN ('completed','expired_unassigned')";
+        elseif ($timeline && in_array($status, ['accepted','past'], true)) { $where[] = "$bucket=?"; $params[] = $status; }
+        else { $where[] = 'r.status=?'; $params[] = $status; }
+        $filter = ' WHERE '.implode(' AND ',$where);
+        $feedTotal = $feedCounts[$status] ?? 0;
+    }
     // A conversation is one pair, even when that pair has several missions.
     if ($feedMode==='chat') {
         $q=maps_db()->prepare('SELECT r.payload'.$from.$filter.' ORDER BY r.event_time DESC,r.id');$q->execute($params);
     } else {
         $limit=$feedMode==='map'?10000:($feedMode==='detail'?1:incremental_limit()+1);
-        $q=maps_db()->prepare('SELECT r.payload'.$from.$filter.' ORDER BY r.event_time DESC,r.id LIMIT '.$limit);$q->execute($params);
+        $order = 'r.event_time DESC,r.id'; $rowParams = $params;
+        // A notification may refer to an older mission. Prioritize it within the
+        // existing owner/status filter without exposing anyone else's requests.
+        if ($feedMode === 'mine' && !empty($_GET['focus'])) {
+            $order = '(r.id=?) DESC,'.$order; $rowParams[] = (string)$_GET['focus'];
+        }
+        $q = maps_db()->prepare('SELECT r.payload'.$from.$filter.' ORDER BY '.$order.' LIMIT ?');
+        foreach ($rowParams as $index => $value) $q->bindValue($index + 1, $value);
+        $q->bindValue(count($rowParams) + 1, $limit, PDO::PARAM_INT);
+        $q->execute();
     }
     $requests=array_map(static function($row){return json_decode($row['payload'],true)?:[];},$q->fetchAll(PDO::FETCH_ASSOC));
+    if ($feedMode === 'chat') {
+        // The group inbox supplies started outings separately. Drop them before
+        // choosing a representative for each private pair.
+        $requests = array_values(array_filter($requests, static function ($request) {
+            return empty($request['outing_group_chat_started']) ||
+                empty($request['outing_id']) ||
+                empty($request['volunteer_id']) ||
+                !in_array($request['status'] ?? '', ['accepted', 'completed'], true);
+        }));
+    }
     if(!in_array($feedMode,['map','detail','chat'],true)&&count($requests)>incremental_limit()){$feedMore=true;array_pop($requests);}
 } else { $requests = MapsStore::readCollection('missions'); }
-if(isset($_GET['mission_link'])){
-    $selected=$requests[0]??null;$viewer=(string)($_SESSION['user_id']??'');$allowed=$selected&&((string)($selected['requester_id']??'')===$viewer||(string)($selected['volunteer_id']??'')===$viewer||($_SESSION['role']??'')==='admin'||(($_SESSION['role']??'')==='volunteer'&&($selected['status']??'')==='pending'&&empty($selected['outing_waiting'])));
-    $linkedOutingMember=false;
-    if(!$allowed&&!empty($selected['outing_id'])){$q=maps_db()->prepare("SELECT 1 FROM outing_members WHERE plan_id=? AND user_id=? AND status='accepted'");$q->execute([$selected['outing_id'],$viewer]);$linkedOutingMember=(bool)$q->fetchColumn();$allowed=$linkedOutingMember;}
-    if(!$allowed){http_response_code(403);echo json_encode(['success'=>false,'error'=>'ამ მისიაზე წვდომა არ გაქვთ']);exit;}
+$linkedOutingMember = false;
+if ($feedMode === 'detail') {
+    $selected = $requests[0] ?? null;
+    $viewer = (string)($_SESSION['user_id'] ?? '');
+    $role = $_SESSION['role'] ?? '';
+    $allowed = $selected && $viewer !== '' && (
+        ($selected['requester_id'] ?? '') === $viewer || (($selected['status'] ?? '') !== IMV_MISSION_EXPIRED && ($selected['volunteer_id'] ?? '') === $viewer) || $role === 'admin'
+    );
+    if (!$allowed && $viewer !== '' && !empty($selected['outing_id'])) {
+        $q = maps_db()->prepare("SELECT 1 FROM outing_members WHERE plan_id=? AND user_id=? AND status='accepted'");
+        $q->execute([$selected['outing_id'], $viewer]);
+        $linkedOutingMember = $allowed = (bool)$q->fetchColumn();
+    }
+    if (!$allowed && $viewer !== '' && $role === 'volunteer' && ($selected['status'] ?? '') === 'pending') {
+        $q = maps_db()->prepare("SELECT 1 FROM outing_guides og JOIN outing_members om ON om.plan_id=og.plan_id AND om.status='pending' WHERE og.request_id=? LIMIT 1");
+        $q->execute([$selected['id']]);
+        $allowed = !$q->fetchColumn();
+    }
+    if (!$allowed) {
+        http_response_code(403);
+        echo json_encode(['success'=>false,'error'=>'ამ მისიაზე წვდომა არ გაქვთ']);
+        exit;
+    }
 }
 
 
@@ -151,9 +225,8 @@ if (isset($_SESSION['user_id'])) {
     }
 }
 
-$reviewsFile = get_data_dir() . '/volunteer_reviews.json';
 $reviewsMap = [];
-if ($feedMode !== 'map' && MapsStore::supports($reviewsFile)) {
+if ($feedMode !== 'map' && !empty($_SESSION['user_id'])) {
     $reviewsList = MapsStore::readCollection('volunteer_reviews');
     foreach ($reviewsList as $rev) {
         if (!empty($rev['request_id'])) {
@@ -178,6 +251,15 @@ if (MapsStore::supports($placesFile)) {
     }
 }
 
+$outingCompanions = [];
+$outingIds = array_values(array_unique(array_filter(array_column($requests, 'outing_id'))));
+foreach (array_chunk($outingIds, 500) as $batch) {
+    $marks = implode(',', array_fill(0, count($batch), '?'));
+    $query = maps_db()->prepare("SELECT plan_id,user_id,status FROM outing_members WHERE plan_id IN ($marks) AND status IN ('pending','accepted') ORDER BY updated_at,user_id");
+    $query->execute($batch);
+    foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $member) $outingCompanions[$member['plan_id']][] = $member;
+}
+
 $sanitized = [];
 foreach ($requests as $req) {
     $reqLat = floatval($req['lat'] ?? 0);
@@ -191,22 +273,61 @@ foreach ($requests as $req) {
             $placeTitle = $p['titleGE'] ?? ($p['titleEN'] ?? ($p['title'] ?? ''));
         }
     }
-    $outingStopCount=!empty($req['outing_id'])&&is_array($req['outing_stops']??null)?count($req['outing_stops']):0;
-    $isTour=false;
-    foreach((array)($req['outing_stops']??[]) as $tourStop)if(is_array($tourStop)&&!empty($tourStop['tourism_id'])){$isTour=true;break;}
-    if(!empty($req['outing_id']))$placeTitle=$outingStopCount>0?'თანხლება '.$outingStopCount.' ადგილზე':'თანხლების მოთხოვნა';
+    $outingStops = is_array($req['outing_stops'] ?? null) ? array_values($req['outing_stops']) : [];
+    $outingStopCount = !empty($req['outing_id']) ? count($outingStops) : 0;
+    $isTour = imv_mission_is_tour($outingStops);
+    if ($outingStopCount === 1) {
+        $stop = $outingStops[0];
+        $venue = $placesMap[(string)($stop['place_id'] ?? $req['place_id'] ?? '')] ?? [];
+        $placeTitle = $venue['titleGE'] ?? $venue['titleEN'] ?? $venue['title'] ?? $placeTitle;
+    }
+    $placeTitle = imv_mission_display_title($req, $placeTitle);
+    $placeTitleEn = $outingStopCount <= 1
+        ? trim((string)($placesMap[(string)($outingStops[0]['place_id'] ?? $req['place_id'] ?? '')]['titleEN'] ?? ''))
+        : '';
+    if ($isTour && $placeTitleEn !== '') $placeTitleEn = 'Tour · '.$placeTitleEn;
     $viewerId = $_SESSION['user_id'] ?? null;
     $viewerRole = $_SESSION['role'] ?? '';
     $isOwner = $viewerId !== null && ($req['requester_id'] ?? '') === $viewerId;
+    $expiredUnassigned = ($req['status'] ?? '') === IMV_MISSION_EXPIRED;
+    if ($expiredUnassigned) {
+        if (!$isOwner && !$linkedOutingMember && $viewerRole !== 'admin') continue;
+        unset($req['volunteer_id'], $req['volunteer_name'], $req['volunteer_phone']);
+    }
     $isAssignedVolunteer = $viewerId !== null && ($req['volunteer_id'] ?? '') === $viewerId;
-    $canSeeRequestDetails = $isOwner || !empty($linkedOutingMember) || ($viewerId !== null && $viewerRole === 'admin') ||
-        ($viewerId !== null && $viewerRole === 'volunteer' && (($req['status'] ?? '') === 'pending' || $isAssignedVolunteer));
+    if (!$feedEnabled && !$isOwner && $viewerRole !== 'admin' && ($req['status'] ?? '') === 'pending') {
+        $members = $outingCompanions[$req['outing_id'] ?? ''] ?? [];
+        if (in_array('pending', array_column($members, 'status'), true)) continue;
+    }
+    $isConfirmedVolunteer = $viewerRole === 'volunteer' && $isAssignedVolunteer &&
+        in_array($req['status'] ?? '', ['accepted', 'confirmed', 'in_progress', 'completed'], true);
+    $canSeeRequestDetails = $isOwner || $linkedOutingMember || ($viewerId !== null && $viewerRole === 'admin') || $isConfirmedVolunteer;
+    $canSeeOutingStops = $canSeeRequestDetails || ($viewerRole === 'volunteer' && (
+        ($req['status'] ?? '') === 'pending' || ($isAssignedVolunteer && ($req['status'] ?? '') === 'offered')
+    ));
+    $canSeeChat = $viewerId !== null && ($viewerRole === 'admin' || (
+        ($isOwner || $isAssignedVolunteer) && in_array($req['status'] ?? '', ['accepted', 'confirmed', 'completed'], true)
+    ));
+    $companions = $canSeeOutingStops ? ($outingCompanions[$req['outing_id'] ?? ''] ?? []) : [];
+    $companionNames = [];
+    foreach ($companions as $member) {
+        if (!$canSeeRequestDetails || (!$isOwner && $member['status'] !== 'accepted')) continue;
+        $name = trim((string)($publicRequesterIdentityMap[$member['user_id']]['name'] ?? ''));
+        if ($name !== '') $companionNames[] = $name;
+    }
     if($canSeeRequestDetails&&!empty($req['outing_id'])){
         $meetingLat=(float)($req['start_lat']??0);$meetingLng=(float)($req['start_lng']??0);
         if($meetingLat!=0&&$meetingLng!=0&&abs($meetingLat)<=90&&abs($meetingLng)<=180){$reqLat=$meetingLat;$reqLng=$meetingLng;}
     }
+    $outingNote='';
+    if($feedMode==='detail'&&$canSeeRequestDetails&&!empty($req['outing_id'])){
+        $noteQuery=maps_db()->prepare('SELECT payload FROM outing_logistics WHERE plan_id=?');$noteQuery->execute([(string)$req['outing_id']]);
+        $logistics=json_decode((string)$noteQuery->fetchColumn(),true)?:[];$outingNote=(string)($logistics['guide_note']??'');
+    }
     $publicRequesterIdentity = $publicRequesterIdentityMap[$req['requester_id'] ?? ''] ?? null;
-    $canSeeRequesterIdentity = $canSeeRequestDetails || ($viewerId !== null && $publicRequesterIdentity !== null);
+    $canSeeRequesterIdentity = $canSeeRequestDetails || ($publicRequesterIdentity !== null && $viewerRole === 'volunteer' && (
+        ($req['status'] ?? '') === 'pending' || ($isAssignedVolunteer && ($req['status'] ?? '') === 'offered')
+    ));
 
     $meetingPoint = $req['meeting_point'] ?? ($req['pickup_address'] ?? '');
     $publicArea = 'საქართველო';
@@ -216,19 +337,35 @@ foreach ($requests as $req) {
             break;
         }
     }
+    // Only recognize complete, predefined public landmark labels in the public feed.
+    $publicLandmarks = [
+        'rustaveli' => 'Rustaveli',
+        'რუსთაველი' => 'რუსთაველი',
+        'tbilisi central' => 'Tbilisi Central',
+        'თბილისი ცენტრალი' => 'თბილისი ცენტრალი',
+    ];
+    $publicArea = $publicLandmarks[mb_strtolower(trim($meetingPoint), 'UTF-8')] ?? $publicArea;
     $publicDate = preg_match('/\d{4}-\d{1,2}-\d{1,2}/', (string)($req['date_time'] ?? ''), $dateMatch) ? $dateMatch[0] : '';
 
     // Determine whether to reveal the PWD requester's phone number
+    $sharesPhone = ($req['contact_method'] ?? 'call') !== 'chat';
     $showPhone = false;
     if (isset($_SESSION['user_id'])) {
         if ((isset($req['requester_id']) && $req['requester_id'] === $_SESSION['user_id']) || $_SESSION['role'] === 'admin') {
             $showPhone = true; // Owner or admin sees phone
-        } elseif ($req['status'] === 'accepted' && isset($req['volunteer_id']) && $req['volunteer_id'] === $_SESSION['user_id']) {
+        } elseif ($sharesPhone && $req['status'] === 'accepted' && isset($req['volunteer_id']) && $req['volunteer_id'] === $_SESSION['user_id']) {
             $showPhone = true; // Accepted volunteer sees phone
         }
     }
     
     $phone = $showPhone ? ($req['user_phone'] ?? '') : '';
+    $viewerId = (string)($_SESSION['user_id'] ?? '');
+    $showVolunteerPhone = $viewerId !== '' && (
+        ($_SESSION['role'] ?? '') === 'admin' ||
+        (string)($req['volunteer_id'] ?? '') === $viewerId ||
+        ($sharesPhone && (string)($req['requester_id'] ?? '') === $viewerId &&
+            in_array($req['status'] ?? '', ['accepted', 'completed'], true))
+    );
     $showRequesterNeeds = isset($_SESSION['user_id']) && (
         ($req['requester_id'] ?? '') === $_SESSION['user_id'] ||
         ($_SESSION['role'] ?? '') === 'admin' ||
@@ -244,17 +381,20 @@ foreach ($requests as $req) {
     }
 
     $reqId = $req['id'];
-    $reqRating = intval($req['rating'] ?? ($reviewsMap[$reqId]['rating'] ?? 0));
-    $reqComment = $req['review_comment'] ?? ($reviewsMap[$reqId]['comment'] ?? '');
+    // The public review is anonymous; the mission must not link it to its author.
+    $canSeeOwnRating = $isOwner || ($viewerId !== '' && $viewerRole === 'admin');
+    $reqRating = $canSeeOwnRating ? max(0, min(5, (int)($req['rating'] ?? ($reviewsMap[$reqId]['rating'] ?? 0)))) : 0;
+    $reqComment = $canSeeOwnRating ? ($req['review_comment'] ?? ($reviewsMap[$reqId]['comment'] ?? '')) : '';
 
     $sanitized[] = [
         "id" => $req['id'],
         "request_code" => $req['request_code'] ?? '',
         "mission_url" => '/?mission='.rawurlencode($req['id']),
         "requester_id" => $canSeeRequesterIdentity ? ($req['requester_id'] ?? '') : '',
-        "requester_profile_public" => $viewerId !== null && $publicRequesterIdentity !== null,
+        "requester_profile_public" => $canSeeRequesterIdentity && $publicRequesterIdentity !== null,
         "place_id" => $req['place_id'],
         "place_title" => $placeTitle,
+        "place_title_en" => $placeTitleEn,
         "place_name" => $placeTitle,
         "user_name" => $canSeeRequesterIdentity ? (($publicRequesterIdentity['name'] ?? '') ?: $displayName) : 'მომხმარებელი',
         "user_phone" => $phone,
@@ -267,10 +407,13 @@ foreach ($requests as $req) {
         "meeting_point" => $canSeeRequestDetails ? $meetingPoint : $publicArea,
         "pickup_address" => $canSeeRequestDetails ? $meetingPoint : $publicArea,
         "outing_stop_count" => $outingStopCount,
-        "outing_stops" => $canSeeRequestDetails ? array_values(array_map(static function($stop){return ['place_id'=>(int)($stop['place_id']??0)];},array_filter((array)($req['outing_stops']??[]),'is_array'))) : [],
+        "outing_stops" => $canSeeOutingStops ? array_values(array_map(static function($stop) use ($canSeeRequestDetails){return ['place_id'=>(int)($stop['place_id']??0)]+($canSeeRequestDetails&&isset($stop['minutes'])?['minutes'=>max(0,min(1440,(int)$stop['minutes']))]:[]);},array_filter((array)($req['outing_stops']??[]),'is_array'))) : [],
         "is_outing" => !empty($req["outing_id"]),
+        "with_friends" => $companions !== [],
+        "companion_names" => $companionNames,
         "is_tour" => $isTour,
         "outing_id" => $canSeeRequestDetails ? ($req["outing_id"] ?? "") : "",
+        "outing_note" => $outingNote,
         "outing_title" => $canSeeRequestDetails ? ($req["outing_title"] ?? "") : "",
         "comment" => $canSeeRequestDetails ? ($req['comment'] ?? '') : '',
         "contact_method" => $canSeeRequestDetails ? ($req['contact_method'] ?? '') : '',
@@ -282,39 +425,39 @@ foreach ($requests as $req) {
         "time_flexibility" => $canSeeRequestDetails ? ($req['time_flexibility'] ?? '') : '',
         "urgency" => $canSeeRequestDetails ? ($req['urgency'] ?? '') : '',
         "chat_hidden" => !empty($req['chat_archived']) && empty($lastMessagesMap[$req['id']]),
-        "status" => $req['status'],
+        "status" => $expiredUnassigned ? 'completed' : $req['status'],
+        "completion_reason" => $expiredUnassigned ? 'no_volunteer' : null,
         "timestamp" => $req['timestamp'],
         "lat" => $reqLat,
         "lng" => $reqLng,
         "start_lat" => $canSeeRequestDetails ? ($req['start_lat'] ?? 0) : 0,
         "start_lng" => $canSeeRequestDetails ? ($req['start_lng'] ?? 0) : 0,
-        "volunteer_id" => $canSeeRequestDetails ? ($req['volunteer_id'] ?? '') : '',
+        "volunteer_id" => ($canSeeRequestDetails || $isAssignedVolunteer) ? ($req['volunteer_id'] ?? '') : '',
         "volunteer_name" => $canSeeRequestDetails ? ($req['volunteer_name'] ?? '') : '',
-        "volunteer_phone" => ($showPhone || (isset($_SESSION['user_id']) && isset($req['volunteer_id']) && $req['volunteer_id'] === $_SESSION['user_id'])) ? ($req['volunteer_phone'] ?? '') : '',
+        "volunteer_phone" => $showVolunteerPhone ? ($req['volunteer_phone'] ?? '') : '',
         "user_last_active" => $canSeeRequestDetails ? ($userActiveMap[$req['requester_id'] ?? ''] ?? 0) : 0,
         "volunteer_last_active" => $canSeeRequestDetails ? ($userActiveMap[$req['volunteer_id'] ?? ''] ?? 0) : 0,
-        "last_message" => $canSeeRequestDetails ? ($lastMessagesMap[$req['id']] ?? null) : null,
-        "last_read_message_id" => ($isOwner || $isAssignedVolunteer) ? ($chatReadMap[$req['id']] ?? '') : '',
+        "last_message" => $canSeeChat && isset($lastMessagesMap[$req['id']]) ? imv_chat_message_attachment($lastMessagesMap[$req['id']]) : null,
+        "last_read_message_id" => $canSeeChat ? ($chatReadMap[$req['id']] ?? '') : '',
         "user_avatar" => $canSeeRequesterIdentity ? (($publicRequesterIdentity['avatar'] ?? '') ?: ((!empty($req['requester_id']) && !empty($userAvatarMap[$req['requester_id']])) ? $userAvatarMap[$req['requester_id']] : ((!empty($req['user_name']) && !empty($userAvatarMap[$req['user_name']])) ? $userAvatarMap[$req['user_name']] : ($req['user_avatar'] ?? '')))) : '',
         "volunteer_avatar" => $canSeeRequestDetails ? ((!empty($req['volunteer_id']) && !empty($userAvatarMap[$req['volunteer_id']])) ? $userAvatarMap[$req['volunteer_id']] : ((!empty($req['volunteer_name']) && !empty($userAvatarMap[$req['volunteer_name']])) ? $userAvatarMap[$req['volunteer_name']] : ($req['volunteer_avatar'] ?? ''))) : '',
-        "volunteer_confirmed_complete" => !empty($req['volunteer_confirmed_complete']),
-        "volunteer_confirmed_meeting" => !empty($req['volunteer_confirmed_meeting']),
-        "requester_confirmed_meeting" => !empty($req['requester_confirmed_meeting']),
-        "requester_confirmed_complete" => !empty($req['requester_confirmed_complete']),
+        "volunteer_confirmed_complete" => $canSeeRequestDetails && !empty($req['volunteer_confirmed_complete']),
+        "volunteer_confirmed_meeting" => $canSeeRequestDetails && !empty($req['volunteer_confirmed_meeting']),
+        "requester_confirmed_meeting" => $canSeeRequestDetails && !empty($req['requester_confirmed_meeting']),
+        "requester_confirmed_complete" => $canSeeRequestDetails && !empty($req['requester_confirmed_complete']),
         "rating" => $reqRating,
-        "review_comment" => $canSeeRequestDetails ? $reqComment : ''
+        "review_comment" => $reqComment
     ];
 }
 
 if ($feedEnabled) {
-    if ($feedMode === 'map') $sanitized = array_map(static function($r){return array_intersect_key($r,array_flip(['id','lat','lng','status','volunteer_id','place_title','is_outing','is_tour','outing_stop_count']))+['_compact'=>true];},$sanitized);
-    if(in_array($feedMode,['map','list'],true))$where[]="NOT (r.status='pending' AND EXISTS (SELECT 1 FROM outing_guides og JOIN outing_members om ON om.plan_id=og.plan_id AND om.status='pending' WHERE og.request_id COLLATE utf8mb4_unicode_ci=r.id))";
+    if ($feedMode === 'map') $sanitized = array_map(static function($r){return array_intersect_key($r,array_flip(['id','lat','lng','status','volunteer_id','place_title','is_outing','is_tour','outing_stop_count','with_friends','companion_names']))+['_compact'=>true];},$sanitized);
     if ($feedMode === 'detail') { echo json_encode(['success'=>true,'request'=>$sanitized[0]??null],JSON_UNESCAPED_UNICODE);exit; }
     if ($feedMode === 'chat' && !empty($_SESSION['user_id'])) {
         require_once __DIR__.'/companion-chat-helper.php';$viewer=(string)$_SESSION['user_id'];$known=array_column($users,null,'id');
         $q=maps_db()->prepare("SELECT user_a,user_b FROM community_profile_friends WHERE (user_a=? OR user_b=?) AND status='accepted' AND blocked_a=0 AND blocked_b=0");$q->execute([$viewer,$viewer]);
         $last=maps_db()->prepare('SELECT payload FROM chat_messages WHERE request_id=? ORDER BY sent_at DESC,id DESC LIMIT 1');
-        foreach($q->fetchAll(PDO::FETCH_ASSOC) as $pair){$other=(string)($pair['user_a']===$viewer?$pair['user_b']:$pair['user_a']);$u=$known[$other]??null;if(!$u)continue;$id=companion_chat_pair_id($viewer,$other);$last->execute([$id]);$payload=$last->fetchColumn();if(!$payload)continue;$message=json_decode($payload,true);$sanitized[]=['id'=>'friend:'.$other,'requester_id'=>$viewer,'volunteer_id'=>$other,'status'=>'accepted','user_name'=>$known[$viewer]['full_name']??'','volunteer_name'=>$u['full_name']??'','volunteer_avatar'=>$u['avatar']??'','volunteer_last_active'=>$u['last_active']??0,'place_title'=>'','last_message'=>$message,'last_read_message_id'=>$chatReadMap[$id]??'','timestamp'=>$message['timestamp']??0,'chat_hidden'=>false];}
+        foreach($q->fetchAll(PDO::FETCH_ASSOC) as $pair){$other=(string)($pair['user_a']===$viewer?$pair['user_b']:$pair['user_a']);$u=$known[$other]??null;if(!$u)continue;$id=companion_chat_pair_id($viewer,$other);$last->execute([$id]);$payload=$last->fetchColumn();if(!$payload)continue;$message=imv_chat_message_attachment(json_decode($payload,true)??[]);$sanitized[]=['id'=>'friend:'.$other,'requester_id'=>$viewer,'volunteer_id'=>$other,'status'=>'accepted','user_name'=>$known[$viewer]['full_name']??'','volunteer_name'=>$u['full_name']??'','volunteer_avatar'=>$u['avatar']??'','volunteer_last_active'=>$u['last_active']??0,'place_title'=>'','last_message'=>$message,'last_read_message_id'=>$chatReadMap[$id]??'','timestamp'=>$message['timestamp']??0,'chat_hidden'=>false];}
     }
     if ($feedMode === 'chat') {
         $pairs=[];foreach($sanitized as $r){if($r['chat_hidden'])continue;$p=[$r['requester_id'],$r['volunteer_id']];sort($p,SORT_STRING);$k=implode('|',$p);if(!isset($pairs[$k])||($r['last_message']['timestamp']??$r['timestamp'])>($pairs[$k]['last_message']['timestamp']??$pairs[$k]['timestamp']))$pairs[$k]=$r;}

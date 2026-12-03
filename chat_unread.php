@@ -3,9 +3,7 @@ require_once __DIR__ . '/db_bridge.php';
 require_once __DIR__ . '/session_helper.php';
 require_once __DIR__ . '/companion-chat-helper.php';
 header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
+header('Cache-Control: private, no-store');
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit(0);
@@ -16,6 +14,7 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
+maps_security_enforce_json_budget('web-chat-unread', 90, 3600, (string)($_SESSION['user_id'] ?? ''));
 $rawInput = file_get_contents("php://input");
 $input = json_decode($rawInput, true);
 

@@ -72,4 +72,4 @@
  document.getElementById("send").onclick=function(){var input=document.getElementById("message");if(!input.value.trim())return;var b=document.createElement("div");b.className="bubble me";b.textContent=input.value;document.querySelector(".chatbox").appendChild(b);input.value="";showToast("შეტყობინება გაიგზავნა")};
  fetch("../api/v1/places/?limit=20").then(function(r){return r.json()}).then(function(d){if(d&&d.count)document.querySelector(".brandtext span").textContent="თბილისი · "+d.count.toLocaleString("ka-GE")+" ადგილი"}).catch(function(){});
 })();
-</script><script src="https://api.mapbox.com/mapbox-gl-js/v3.27.0/mapbox-gl.js"></script><script src="mapbox-v1.js?v=3"></script><script src="api.js?v=10"></script></body></html>
+</script><script src="https://api.mapbox.com/mapbox-gl-js/v3.27.0/mapbox-gl.js"></script><script src="mapbox-v1.js?v=3"></script><script src="api.js?v=11"></script></body></html>

@@ -1,0 +1,180 @@
+/* Dedicated mission screen, inside the existing map panel. */
+.mission-detail-panel{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;background:var(--palette-paper,#fff);color:var(--palette-ink,#111);border-radius:inherit;font:400 13px/1.55 var(--font-firago),sans-serif}
+.mission-detail-header{display:flex;align-items:center;gap:10px;flex:none;min-height:64px;height:auto;padding:8px 12px;border-bottom:1px solid var(--palette-line,#e7e7e4);background:var(--palette-paper,#fff);z-index:1}
+.mission-detail-action{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:48px;box-sizing:border-box;border:1px solid var(--palette-line,#e7e7e4);border-radius:9px;padding:11px 14px;background:var(--palette-paper,#fff);color:var(--palette-ink,#111);font:500 13px/1.4 var(--font-firago),sans-serif;cursor:pointer;text-decoration:none;white-space:normal}
+.mission-detail-action:hover{background:var(--palette-surface,#f8f8f8)}
+.mission-detail-action.back{border:0;background:transparent;padding:8px 4px}
+.mission-detail-action.close{margin-left:auto;border:0;width:40px;min-height:40px;padding:5px;font-size:25px;font-weight:400;background:var(--palette-surface,#f8f8f8)}
+.mission-detail-code{color:var(--palette-muted,#70706d);font-size:11px;overflow-wrap:anywhere}
+.mission-detail-body{min-height:0;flex:1;overflow-y:auto;overscroll-behavior:contain;padding:20px 18px 24px;scrollbar-gutter:stable}
+.mission-detail-status{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:7px;background:var(--palette-accent-soft,#fff3e9);color:var(--palette-ink,#111);font-size:11px}
+.mission-detail-status::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--palette-accent,#e76814)}
+.mission-detail-status:is(.status-accepted,.status-confirmed,.status-completed)::before{background:#16845b}
+.mission-detail-status.status-cancelled::before{background:#888}
+.mission-group-badge{display:inline-flex;align-items:center;align-self:flex-start;max-width:100%;margin-top:6px;padding:4px 8px;border-radius:6px;background:var(--palette-surface,#f5f5f5);color:var(--palette-ink,#292928);font-size:11px;font-weight:600;line-height:1.45}
+.mission-list-summary>.mission-group-badge{margin-top:0}
+.mission-detail-title{font:600 21px/1.45 var(--font-firago),sans-serif;color:var(--palette-ink,#111);margin:13px 0 20px;overflow-wrap:anywhere}
+.mission-detail-facts{display:block;margin:0 0 20px;border:1px solid var(--palette-line,#e7e7e4);border-radius:12px;overflow:hidden}
+.mission-detail-facts>div{display:grid;grid-template-columns:minmax(100px,40%) minmax(0,1fr);border-bottom:1px solid var(--palette-line,#e7e7e4)}
+.mission-detail-facts>div:last-child{border-bottom:0}
+.mission-detail-facts dt,.mission-detail-facts dd{min-width:0;margin:0;padding:11px 12px;overflow-wrap:anywhere}
+.mission-detail-facts dt{background:var(--palette-surface,#f8f8f8);color:var(--palette-muted,#70706d);font-size:12px}
+.mission-detail-facts dd{border-left:1px solid var(--palette-line,#e7e7e4);color:var(--palette-ink,#111);font-size:12px;font-weight:500}
+.mission-detail-section{margin:0 0 22px;padding:0}
+.mission-detail-section h3{font:500 13px/1.5 var(--font-firago),sans-serif;margin:0 0 12px;color:var(--palette-ink,#111)}
+.mission-detail-section p{margin:0;font-size:12px;line-height:1.7;white-space:pre-line;overflow-wrap:anywhere}
+.mission-detail-note{padding:13px 14px;border-radius:11px;background:var(--palette-surface,#f8f8f8);color:var(--palette-ink,#111)}
+.mission-detail-note h3{margin-bottom:6px}
+.mission-detail-person{display:flex;align-items:center;gap:11px;min-width:0;padding:12px;border:1px solid var(--palette-line,#e7e7e4);border-radius:11px}
+.mission-detail-person img{display:block;flex:0 0 40px;width:40px;height:40px;min-width:40px;max-width:40px;aspect-ratio:1;object-fit:cover;border-radius:50%}
+.mission-detail-person-copy{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere}
+.mission-detail-action.person{min-height:0;border:0;background:none;justify-content:flex-start;text-align:left;padding:0;font-size:13px}
+.mission-detail-phone{font-size:12px;color:var(--palette-ink,#111)}
+.mission-detail-offer-note{margin:0 0 22px;padding:12px 14px;border:1px solid var(--palette-line,#e7e7e4);border-radius:10px;font-size:12px;line-height:1.65}
+.mission-detail-timeline,.mission-detail-stops{list-style:none;margin:0;padding:0}
+.mission-detail-timeline li{position:relative;display:flex;align-items:flex-start;gap:12px;padding-bottom:21px}
+.mission-detail-timeline li:last-child{padding-bottom:0}
+.mission-detail-timeline li:not(:last-child)::after{content:'';position:absolute;left:13px;top:29px;bottom:3px;width:1px;background:var(--palette-line,#e7e7e4)}
+.mission-detail-stage{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;border:1px solid var(--palette-line,#e7e7e4);border-radius:50%;background:var(--palette-paper,#fff);color:var(--palette-muted,#70706d);font-size:11px}
+.mission-detail-timeline .done .mission-detail-stage{background:var(--palette-action,#111);border-color:var(--palette-action,#111);color:#fff}
+.mission-detail-timeline .current .mission-detail-stage{border-color:var(--palette-line,#e7e7e4);color:var(--palette-accent-ink,#e76814)}
+.mission-detail-timeline strong,.mission-detail-timeline div>span{display:block}
+.mission-detail-timeline strong{font-size:12px;font-weight:500;color:var(--palette-ink,#111)}
+.mission-detail-timeline div>span{margin-top:3px;color:var(--palette-muted,#70706d);font-size:11px;line-height:1.6}
+.mission-detail-stops{counter-reset:stops}
+.mission-detail-stops li{counter-increment:stops;position:relative;display:flex;flex-direction:column;gap:3px;padding:0 0 15px 28px;font-size:12px}
+.mission-detail-stops li::before{content:counter(stops);position:absolute;left:0;top:1px;font-size:11px;color:var(--palette-muted,#70706d)}
+.mission-detail-stops strong{font-weight:500}.mission-detail-stops span{color:var(--palette-muted,#70706d);font-size:11px}
+.mission-detail-footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;flex:none;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--palette-line,#e7e7e4);background:var(--palette-paper,#fff)}
+.mission-detail-footer .mission-detail-action:only-child{grid-column:1/-1}
+.mission-detail-footer .primary{background:var(--palette-action,#111);border-color:var(--palette-action,#111);color:#fff}
+.mission-detail-footer .primary:hover{background:var(--palette-action-hover,#000)}
+.mission-detail-action:disabled{opacity:.6;cursor:wait}
+.mission-detail-footer-note{grid-column:1/-1;margin:0;text-align:center;font-size:11px;color:var(--palette-muted,#70706d)}
+.mission-detail-loading,.mission-detail-error{padding:20px;color:var(--palette-muted,#70706d)}
+.mission-detail-panel .companion-needs-card{padding:10px 12px;margin:0 0 8px;background:var(--palette-surface,#f8f8f8);border-radius:10px;color:var(--palette-ink,#111);font-size:12px}
+.mission-detail-panel .companion-needs-card :is(strong,p,span,div,a){color:var(--palette-ink,#111)!important}
+.mission-detail-panel .companion-need-chip{font-size:11px;line-height:1.6;padding:4px 6px;background:var(--palette-paper,#fff);color:var(--palette-ink,#111);border-radius:6px}
+.mission-detail-panel .companion-needs-card>strong{font-size:12px;font-weight:500}
+.mission-detail-panel :focus-visible,.mission-list-summary:focus-visible{outline:2px solid var(--palette-ink,#292928);outline-offset:3px;border-radius:8px}
+/* List cards are navigation previews, never nested disclosures. */
+.mission-compact .mission-compact-body[hidden]{display:none!important}
+.mission-list-summary{display:flex;flex-direction:column;gap:12px;min-width:0;cursor:pointer;padding:2px 0}
+.mission-list-summary .mission-compact-heading{display:block!important;margin:0!important;min-width:0}
+.mission-list-summary .mission-compact-meta{display:flex!important;align-items:center;gap:9px;min-width:0;min-height:28px}
+.mission-list-summary .mission-compact-partner{flex:1!important;min-width:0}
+.mission-list-summary .mission-compact-date{font-size:10px!important;margin-left:auto!important;color:var(--palette-muted,#70706d)}
+.mission-list-summary .mission-compact-code,.mission-list-summary [data-mission-link]{flex:0 0 auto;font-size:9px!important;padding:3px 6px!important;background:var(--palette-surface,#f8f8f8)!important;color:var(--palette-ink,#111)!important}
+@layer inclusive-palette {
+ body .mission-compact .mission-list-summary .mission-compact-heading :is(h4,h5,.drawer-mission-place-row){display:-webkit-box!important;-webkit-box-orient:vertical!important;-webkit-line-clamp:2!important;white-space:normal!important;overflow:hidden!important;text-overflow:ellipsis!important;font-size:14px!important;line-height:1.5!important;margin:0!important}
+ body .mission-compact .mission-compact-partner>img{flex:0 0 28px!important;width:28px!important;min-width:28px!important;max-width:28px!important;height:28px!important;aspect-ratio:1!important;object-fit:cover!important;border-radius:50%!important}
+ body .volunteer-mission-card .volunteer-mission-title>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+ body .volunteer-mission-card .volunteer-mission-additional{display:none}
+ body .mission-detail-panel .mission-detail-footer .mission-detail-action{min-height:48px!important;height:auto!important}
+ body .mission-detail-panel .mission-detail-footer .primary{background:var(--palette-action)!important;border-color:var(--palette-action)!important;color:#fff!important}
+}
+@media(max-width:768px){
+ .mission-detail-panel{position:fixed;inset:var(--mobile-shell-window-top,130px) 0 var(--mobile-shell-window-bottom,64px);z-index:204690;width:100%;border-radius:20px 20px 0 0;border-top:1px solid var(--palette-line,#e7e7e4)}
+ .mission-detail-header{min-height:58px;padding:5px 14px}
+ .mission-detail-body{padding:18px 16px 24px;scrollbar-gutter:auto}
+ .mission-detail-title{font-size:20px}
+ .mission-detail-open :is(#mobile-missions-modal.active,#cabinet-modal.active,.desktop-left-column){display:none!important}
+}
+
+@layer inclusive-palette {
+ body .mission-compact .mission-list-summary .mission-compact-heading{display:grid!important;grid-template-columns:minmax(0,1fr);align-items:start;gap:10px!important}
+}
+
+.mission-list-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--palette-line,#e7e7e4)}
+.mission-list-icon-action{display:inline-flex;align-items:center;justify-content:center;flex:0 0 48px;box-sizing:border-box;min-width:48px;width:48px;height:48px;min-height:48px;padding:10px;border:1px solid var(--palette-line,#e7e7e4);border-radius:9px;background:var(--palette-paper,#fff);color:var(--palette-ink,#111);cursor:pointer;text-decoration:none}
+.mission-list-icon-action:hover{background:var(--palette-surface,#f8f8f8)}
+.mission-list-icon-action:disabled,.mission-detail-action.call:disabled{opacity:.45;cursor:not-allowed}
+.mission-list-icon-action svg,.mission-detail-action>svg{flex:0 0 20px;width:20px;height:20px}
+.mission-detail-footer .primary:nth-child(n+3){grid-column:1/-1}
+@layer inclusive-palette {
+ body .mission-list-actions .mission-list-icon-action{background:var(--palette-paper)!important;color:var(--palette-ink)!important;border:1px solid var(--palette-line)!important;min-height:48px!important;height:48px!important;padding:10px!important}
+}
+
+@layer inclusive-palette {body .mission-detail-panel:focus{outline:none!important;box-shadow:none!important;}}
+@layer inclusive-palette {body .mission-detail-panel :focus-visible{outline:2px solid var(--palette-ink,#292928)!important;outline-offset:2px!important;}}
+
+@media(max-width:768px){body.mission-detail-open #ai-chat-bubble{visibility:hidden!important;pointer-events:none!important}}
+
+.mission-list-meeting{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px;padding-right:6px}
+.mission-list-meeting-place{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font:500 11px/1.45 var(--font-firago),sans-serif;color:var(--palette-ink,#111)}
+.mission-list-meeting-time{font:400 10px/1.5 var(--font-firago),sans-serif;color:var(--palette-muted,#70706d)}
+
+.mission-detail-venues{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.mission-detail-venue{display:grid;grid-template-columns:clamp(104px,28%,140px) minmax(0,1fr);gap:12px;min-width:0;border:1px solid var(--palette-line,#e7e7e4);border-radius:11px;overflow:hidden;background:var(--palette-paper,#fff)}
+.mission-detail-venue-photo,.mission-detail-venue-missing{display:block;width:100%;min-width:0;max-width:none;height:100%;min-height:104px;max-height:none;aspect-ratio:auto;align-self:stretch;object-fit:cover;object-position:center;box-sizing:border-box;contain:size}
+.mission-detail-venue-missing{display:flex;align-items:center;justify-content:center;background:var(--palette-surface,#f8f8f8);font-size:10px;color:var(--palette-muted,#70706d);padding:8px;box-sizing:border-box;text-align:center}
+.mission-detail-venue-copy{display:flex;flex:1;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;padding:11px 12px 11px 0}
+.mission-detail-venue-copy>strong{font:500 13px/1.45 var(--font-firago),sans-serif;overflow-wrap:anywhere;color:var(--palette-ink,#111)}
+.mission-detail-venue-number,.mission-detail-venue-address{font:400 10px/1.5 var(--font-firago),sans-serif;color:var(--palette-muted,#70706d);overflow-wrap:anywhere}
+.mission-detail-venue-duration{margin-top:auto;font:400 11px/1.5 var(--font-firago),sans-serif;color:var(--palette-ink,#111)}
+.mission-detail-plan-facts{margin-top:12px}
+.mission-detail-members{list-style:none;padding:0;margin:0;border:1px solid var(--palette-line,#e7e7e4);border-radius:10px;overflow:hidden}
+.mission-detail-members li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-bottom:1px solid var(--palette-line,#e7e7e4);font-size:12px}
+.mission-detail-members li:last-child{border:0}.mission-detail-members strong{font-weight:500;overflow-wrap:anywhere}.mission-detail-members span{font-size:11px;color:var(--palette-muted,#70706d)}
+
+.mission-detail-footer>.mission-detail-action.cancel{grid-column:1/-1;border-color:transparent;background:transparent;color:var(--palette-muted,#70706d);min-height:44px;font-size:12px}
+.mission-detail-footer>.mission-detail-action.cancel:hover{background:var(--palette-surface,#f8f8f8);color:var(--palette-ink,#111)}
+
+/* Group practical details into labelled rows, keeping every value readable. */
+.mission-detail-preferences{display:grid;gap:10px}
+.mission-detail-preference-group{border:1px solid var(--palette-line,#e7e7e4);border-radius:11px;overflow:hidden;background:var(--palette-paper,#fff)}
+.mission-detail-preference-group>h4{display:flex;align-items:center;gap:8px;margin:0;padding:10px 12px;font:500 12px/1.5 var(--font-firago),sans-serif;color:var(--group-accent);border-bottom:1px solid var(--palette-line,#e7e7e4)}
+.mission-detail-preference-heading svg{flex:0 0 18px}
+.tone-communication{--group-accent:#e76814}
+.tone-mobility{--group-accent:#16845b}
+.tone-timing{--group-accent:#8a7135}
+.mission-detail-preference-group dl{margin:0;padding:0 12px}
+.mission-detail-preference-group dl>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--palette-line,#e7e7e4)}
+.mission-detail-preference-group dl>div:last-child{border:0}
+.mission-detail-preference-group dt{font:400 12px/1.5 var(--font-firago),sans-serif;color:var(--palette-muted,#70706d)}
+.mission-detail-preference-group dd{margin:0;font:500 12px/1.5 var(--font-firago),sans-serif;color:var(--palette-ink,#111);overflow-wrap:anywhere}
+.mission-detail-support{border:1px solid var(--palette-line,#e7e7e4);border-radius:11px;padding:13px 14px;background:var(--palette-paper,#fff)}
+.mission-detail-support>h3{display:flex;align-items:center;gap:8px;color:#16845b}
+.mission-detail-support-list{list-style:none;padding:0;margin:0;display:grid;gap:0}
+.mission-detail-support-list li{position:relative;padding:9px 0 9px 16px;border-top:1px solid #dcebe1;font:400 12px/1.55 var(--font-firago),sans-serif;color:var(--palette-ink,#111)}
+.mission-detail-support-list li::before{content:'';position:absolute;left:1px;top:17px;width:5px;height:5px;border-radius:50%;background:#16845b}
+.mission-detail-support-note{margin-top:10px!important;padding-top:10px;border-top:1px solid #dcebe1;color:var(--palette-ink,#111)}
+.mission-detail-note p+p{margin-top:9px}
+body.dark-theme .mission-detail-preference-heading{color:var(--palette-ink,#fff)}
+body.dark-theme .mission-detail-support{border-color:#34493c}body.dark-theme .mission-detail-support :is(li,.mission-detail-support-note){border-color:#34493c}
+
+/* Keep contact icons and mission actions on the same reachable row. */
+.mission-detail-footer.has-contact-actions{display:flex;flex-wrap:nowrap;align-items:stretch}
+.mission-detail-footer.has-contact-actions>.mission-detail-action{flex:1 1 0;min-width:0;padding:10px 8px;font-size:12px;white-space:nowrap}
+.mission-detail-footer.has-contact-actions>.mission-detail-action:is(.chat,.call){flex:0 0 48px;width:48px;padding:0}
+.mission-detail-footer.has-contact-actions>.mission-detail-action.cancel{border-color:var(--palette-line,#e7e7e4);color:var(--palette-ink,#111)}
+
+body.mission-map-focus .mapboxgl-marker:not(.mission-detail-map-pin):not(.mapboxgl-user-location-dot){visibility:hidden!important;pointer-events:none!important}
+.mission-detail-map-pin{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:34px;height:34px;border:2px solid #fff;border-radius:50%;background:#111;color:#fff;font:600 14px/1 var(--font-firago),sans-serif;box-shadow:0 2px 8px #0003}
+
+.mission-detail-map-pin.is-visit{background:#e76814}
+.mission-map-caption{position:absolute;left:42px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:3px;width:max-content;max-width:175px;padding:8px 10px;border:1px solid #e5e7eb;border-radius:10px;background:#fff;box-shadow:0 2px 8px #00000012;color:#111;white-space:normal;text-align:left}
+.mission-map-caption strong{font:600 11px/1.4 var(--font-firago),sans-serif;color:#111}
+.mission-detail-map-pin.is-visit .mission-map-caption strong{color:#e76814}
+.mission-map-caption span{font:400 11px/1.5 var(--font-firago),sans-serif;color:#444;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+@media(max-width:768px){.mission-map-caption{left:39px;max-width:135px;padding:7px 9px}}
+
+.mission-detail-venue-access{display:flex;flex-wrap:wrap;gap:5px;margin-top:3px;max-width:100%}
+.mission-detail-venue-access .place-access-feature{flex:0 0 28px!important;width:28px!important;height:28px!important;min-height:28px!important;padding:4px!important}
+.mission-detail-venue-access .place-access-feature>svg{width:17px;height:17px;flex-shrink:0}
+.volunteer-mission-sign-in:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--palette-surface, #f8f8f8);
+  color: var(--palette-ink, #292928);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.volunteer-mission-sign-in > span { flex: 1 1 180px; }
+.volunteer-mission-sign-in > button { min-height: 44px; }

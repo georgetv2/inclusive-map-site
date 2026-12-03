@@ -1,11 +1,41 @@
-<?php if ($active_tab === 'users' && empty($_GET['user'])): ?>
+<?php if ($active_tab === 'users' && empty($_GET['user'])):
+    $userSearch = is_string($_GET['user_search'] ?? null) ? trim($_GET['user_search']) : '';
+    $matchingUsers = array_values($users ?: []);
+    if ($userSearch !== '') {
+        $matchingUsers = array_values(array_filter($matchingUsers, static function ($user) use ($userSearch) {
+            foreach (['full_name', 'username', 'email', 'phone'] as $field) {
+                if (mb_stripos((string)($user[$field] ?? ''), $userSearch, 0, 'UTF-8') !== false) {
+                    return true;
+                }
+            }
+            return false;
+        }));
+    }
+    $userCount = count($matchingUsers);
+    $usersPerPage = 50;
+    $userPages = max(1, (int)ceil($userCount / $usersPerPage));
+    $requestedUserPage = filter_var($_GET['user_page'] ?? 1, FILTER_VALIDATE_INT);
+    $userPage = min($userPages, max(1, (int)$requestedUserPage));
+    $pageUsers = array_slice($matchingUsers, ($userPage - 1) * $usersPerPage, $usersPerPage);
+    $userPageUrl = static function ($page) use ($userSearch) {
+        $params = ['tab' => 'users', 'user_page' => $page];
+        if ($userSearch !== '') $params['user_search'] = $userSearch;
+        return '?' . http_build_query($params, '', '&amp;');
+    };
+?>
             <div class="card">
                 <h2 class="card-title">👥 მომხმარებლების სრული სია</h2>
                 <p style="color: var(--text-muted); margin-bottom: 20px; font-size: 0.95rem;">
                     რეგისტრირებული შშმ პირების (მომთხოვნების) და მოხალისეების სია.
                 </p>
 
-                <div class="table-responsive">
+                <form method="get" class="manager-user-search" role="search">
+                    <input type="hidden" name="tab" value="users">
+                    <input type="search" name="user_search" value="<?= htmlspecialchars($userSearch, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" aria-label="მომხმარებლების ძებნა" placeholder="სახელი, ელფოსტა ან ტელეფონი">
+                    <button type="submit" class="btn btn-primary">ძებნა</button>
+                    <?php if ($userSearch !== ''): ?><a class="btn btn-secondary" href="?tab=users">გასუფთავება</a><?php endif; ?>
+                </form>
+                <div class="table-responsive" tabindex="0" role="region" aria-label="მომხმარებლების ცხრილი">
                     <table>
                         <thead>
                             <tr>
@@ -19,21 +49,17 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <?php if (empty($users)): ?>
+                            <?php if (empty($pageUsers)): ?>
                                 <tr>
                                     <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 30px;">
                                         მომხმარებლები არ მოიძებნება
                                     </td>
                                 </tr>
                             <?php else: ?>
-                                <?php foreach ($users as $u): ?>
+                                <?php foreach ($pageUsers as $u): ?>
                                     <tr>
                                         <td>
-                                            <?php if (!empty($u['avatar'])): ?>
-                                                <img src="<?= htmlspecialchars($u['avatar']) ?>" alt="Avatar" style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 2.5px solid var(--primary);">
-                                            <?php else: ?>
-                                                <div style="width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.05); display:flex; align-items:center; justify-content:center; border: 1.5px solid var(--border); font-size: 1.1rem;">👤</div>
-                                            <?php endif; ?>
+                                            <img class="manager-user-avatar" src="<?= htmlspecialchars(trim((string)($u['avatar'] ?? '')) ?: '/images/default-avatar.svg', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" width="40" height="40" alt="" loading="lazy" decoding="async">
                                         </td>
                                         <td style="font-weight: 600; color: var(--text);"><?= htmlspecialchars($u['full_name'] ?? '') ?></td>
                                         <td style="color: var(--text-muted);"><?= htmlspecialchars($u['username'] ?? '') ?></td>
@@ -63,6 +89,11 @@
                         </tbody>
                     </table>
                 </div>
+                <nav class="manager-pagination" aria-label="მომხმარებლების გვერდები">
+                    <?php if ($userPage > 1): ?><a class="btn btn-secondary" rel="prev" href="<?= $userPageUrl($userPage - 1) ?>">წინა</a><?php endif; ?>
+                    <span>გვერდი <?= $userPage ?> / <?= $userPages ?> · სულ <?= $userCount ?></span>
+                    <?php if ($userPage < $userPages): ?><a class="btn btn-secondary" rel="next" href="<?= $userPageUrl($userPage + 1) ?>">შემდეგი</a><?php endif; ?>
+                </nav>
             </div>
         <?php endif; ?>
 

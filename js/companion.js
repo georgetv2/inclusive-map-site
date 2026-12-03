@@ -704,11 +704,11 @@ function renderVolunteerRequests() {
             <h4 style="margin: 0 0 8px; font-size: 0.95rem; color: var(--secondary); font-weight: 700;"><img src="/assets/fci/radar.svg" style="width: 16px; height: 16px; vertical-align: middle; display: inline-block; " alt="" /> ${displayTitle}</h4>
             
             <!-- Requester Avatar & Name -->
-            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; background: rgba(2, 132, 199, 0.05); padding: 6px 8px; border-radius: 10px; border: 1px solid rgba(2, 132, 199, 0.15);">
-              <img src="${liveUserAvatar}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1.5px solid #0284c7; cursor: pointer; background: white;" onclick="openPublicProfile('${req.requester_id || req.user_name}')" onerror="this.onerror=null; this.src='/hub_logo.png';" />
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; background: rgba(218,80,11, 0.05); padding: 6px 8px; border-radius: 10px; border: 1px solid rgba(218,80,11, 0.15);">
+              <img src="${liveUserAvatar}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1.5px solid #da500b; cursor: pointer; background: white;" onclick="openPublicProfile('${req.requester_id || req.user_name}')" onerror="this.onerror=null; this.src='/hub_logo.png';" />
               <div style="flex: 1; min-width: 0;">
-                <div style="font-size: 0.68rem; color: #64748b; font-weight: 600;">${currentLanguage === 'ge' ? 'შშმ პირი / მომხმარებელი:' : 'Requester:'}</div>
-                <div style="font-size: 0.82rem; font-weight: 800; color: #0f172a; cursor: pointer; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;" onclick="openPublicProfile('${req.requester_id || req.user_name}')">${req.user_name}</div>
+                <div style="font-size: 0.68rem; color: #737373; font-weight: 600;">${currentLanguage === 'ge' ? 'შშმ პირი / მომხმარებელი:' : 'Requester:'}</div>
+                <div style="font-size: 0.82rem; font-weight: 800; color: #171717; cursor: pointer; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;" onclick="openPublicProfile('${req.requester_id || req.user_name}')">${req.user_name}</div>
               </div>
             </div>
 
@@ -718,7 +718,7 @@ function renderVolunteerRequests() {
               <img src="${liveVolAvatar}" referrerpolicy="no-referrer" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 1.5px solid #22c55e; cursor: pointer; background: white;" onclick="openPublicProfile('${req.volunteer_id || req.volunteer_name}')" onerror="this.onerror=null; this.src='/hub_logo.png';" />
               <div style="flex: 1; min-width: 0;">
                 <div style="font-size: 0.68rem; color: #166534; font-weight: 600;">${currentLanguage === 'ge' ? 'მოხალისე:' : 'Volunteer:'}</div>
-                <div style="font-size: 0.80rem; font-weight: 800; color: #0f172a; cursor: pointer; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;" onclick="openPublicProfile('${req.volunteer_id || req.volunteer_name}')">${req.volunteer_name}</div>
+                <div style="font-size: 0.80rem; font-weight: 800; color: #171717; cursor: pointer; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;" onclick="openPublicProfile('${req.volunteer_id || req.volunteer_name}')">${req.volunteer_name}</div>
               </div>
             </div>
             ` : ''}
@@ -738,8 +738,8 @@ function renderVolunteerRequests() {
             </div>
             ` : ''}
             ${req.comment ? `
-            <div style="margin-top: 6px; margin-bottom: 8px; background: rgba(2, 132, 199, 0.08); border-left: 3px solid #0284c7; padding: 6px 8px; border-radius: 6px; font-size: 0.75rem; line-height: 1.35; color: #0f172a;">
-              <strong style="color: #0284c7; display: block; font-size: 0.70rem; margin-bottom: 2px;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; vertical-align: middle; margin-right: 3px;">edit_note</span> ${currentLanguage === 'ge' ? 'შენიშვნა / კომენტარი:' : 'Note / Comment:'}</strong>
+            <div style="margin-top: 6px; margin-bottom: 8px; background: rgba(218,80,11, 0.08); border-left: 3px solid #da500b; padding: 6px 8px; border-radius: 6px; font-size: 0.75rem; line-height: 1.35; color: #171717;">
+              <strong style="color: #da500b; display: block; font-size: 0.70rem; margin-bottom: 2px;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; vertical-align: middle; margin-right: 3px;">edit_note</span> ${currentLanguage === 'ge' ? 'შენიშვნა / კომენტარი:' : 'Note / Comment:'}</strong>
               ${req.comment}
             </div>
             ` : ''}
@@ -819,19 +819,19 @@ function renderVolunteerRequests() {
           </div>
           ` : ''}
           ${req.comment ? `
-          <div style="margin-top: 6px; margin-bottom: 10px; background: rgba(2, 132, 199, 0.08); border-left: 3px solid #0284c7; padding: 8px 10px; border-radius: 8px; font-size: 0.78rem; line-height: 1.4; color: var(--heading); font-family: var(--font-firago);">
+          <div style="margin-top: 6px; margin-bottom: 10px; background: rgba(218,80,11, 0.08); border-left: 3px solid #da500b; padding: 8px 10px; border-radius: 8px; font-size: 0.78rem; line-height: 1.4; color: var(--heading); font-family: var(--font-firago);">
             <strong style="color: var(--primary); display: flex; align-items: center; gap: 4px; font-size: 0.73rem; margin-bottom: 3px;">
               <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; vertical-align: middle; margin-right: 3px;">edit_note</span> ${currentLanguage === 'ge' ? 'შშმ პირის დამატებითი შენიშვნა:' : 'Requester Note / Special Instructions:'}
             </strong>
             <span style="color: var(--text); font-weight: 500;">
-              ${isUserAuthorized ? req.comment : `<em style="color: #64748b;">🔒 ${currentLanguage === 'ge' ? 'დეტალების სანახავად გაიარეთ ავტორიზაცია' : 'Log in to view details'}</em>`}
+              ${isUserAuthorized ? req.comment : `<em style="color: #737373;">🔒 ${currentLanguage === 'ge' ? 'დეტალების სანახავად გაიარეთ ავტორიზაცია' : 'Log in to view details'}</em>`}
             </span>
           </div>
           ` : ''}
           
           <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px dashed var(--border); padding-top: 10px;">
             <div style="display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0;">
-              <img src="${requesterAvatar}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1.5px solid #0284c7; cursor: ${isUserAuthorized ? 'pointer' : 'default'}; flex-shrink: 0; background: white;" ${requesterClickAction} onerror="this.onerror=null; this.src='/hub_logo.png';" />
+              <img src="${requesterAvatar}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1.5px solid #da500b; cursor: ${isUserAuthorized ? 'pointer' : 'default'}; flex-shrink: 0; background: white;" ${requesterClickAction} onerror="this.onerror=null; this.src='/hub_logo.png';" />
               <div style="display: flex; flex-direction: column; min-width: 0;">
                 <span style="font-size: 0.68rem; color: var(--text-light); font-weight: 600;">${currentLanguage === 'ge' ? 'მთხოვნელი:' : 'Requester:'}</span>
                 <span style="font-size: 0.82rem; font-weight: 800; color: var(--heading); cursor: ${isUserAuthorized ? 'pointer' : 'default'}; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;" ${requesterClickAction}>${requesterDisplayName}</span>
@@ -861,7 +861,7 @@ function renderVolunteerRequests() {
   // Render all grouped sections
   html += renderGroupCards(myConfirmed, 'ჩემი მისიები (ორმხრივად დადასტურებული)', 'My Missions (Confirmed)', '#22c55e', '<img src="/assets/fci/collaboration.svg" style="width: 18px; height: 18px; vertical-align: middle; display: inline-block; " alt="" />');
   html += renderGroupCards(myOffered, 'გაგზავნილი შეთავაზებები (ელოდება დასტურს)', 'Sent Offers (Waiting for confirmation)', '#eab308', '<img src="/assets/fci/collaboration.svg" style="width: 18px; height: 18px; vertical-align: middle; display: inline-block; " alt="" />');
-  html += renderGroupCards(myCompleted, 'ჩემი შესრულებული მისიები', 'My Completed Missions', '#94a3b8', '<img src="/assets/fci/collaboration.svg" style="width: 18px; height: 18px; vertical-align: middle; display: inline-block; " alt="" />');
+  html += renderGroupCards(myCompleted, 'ჩემი შესრულებული მისიები', 'My Completed Missions', '#a2a2a2', '<img src="/assets/fci/collaboration.svg" style="width: 18px; height: 18px; vertical-align: middle; display: inline-block; " alt="" />');
   html += renderGroupCards(otherCompleted, 'დასრულებული მისიები', 'Closed Missions', '#6b7280', '<img src="/assets/fci/collaboration.svg" style="width: 18px; height: 18px; vertical-align: middle; display: inline-block; " alt="" />');
   html += renderGroupCards(lookingForVolunteer, 'ეძებენ მოხალისეს', 'Looking for Volunteer', '#ef4444', '<img src="/assets/fci/collaboration.svg" style="width: 18px; height: 18px; vertical-align: middle; display: inline-block; " alt="" />');
 
@@ -996,36 +996,36 @@ function openAcceptRequestModal(requestId) {
     let rulesHtml = '';
     if (req.assistance_type === 'wheelchair') {
       rulesHtml = currentLanguage === 'ge' ? `
-        <strong style="color: #2563eb; display: block; margin-bottom: 6px;">ეტლით მოსარგებლის დახმარების წესები:</strong>
+        <strong style="color: #be460a; display: block; margin-bottom: 6px;">ეტლით მოსარგებლის დახმარების წესები:</strong>
         1. ყოველთვის ჰკითხეთ მომხმარებელს, სანამ მის ეტლს შეეხებით ან გადაადგილებას დაიწყებთ.<br>
         2. მოერიდეთ ეტლის მკვეთრ ან უეცარ მოძრაობას. დაღმართებზე იმოძრავეთ ძალიან ნელა.<br>
         3. საუბრისას ეცადეთ იყოთ თვალის სიმაღლეზე (ჩაიმუხლეთ ან ჩამოჯექით).
       ` : `
-        <strong style="color: #2563eb; display: block; margin-bottom: 6px;">Wheelchair Assistance Rules:</strong>
+        <strong style="color: #be460a; display: block; margin-bottom: 6px;">Wheelchair Assistance Rules:</strong>
         1. Always ask the user before touching their wheelchair or starting to push.<br>
         2. Avoid sudden or sharp movements. Go very slowly down slopes.<br>
         3. Try to be at eye level when speaking (kneel or sit).
       `;
     } else if (req.assistance_type === 'vision') {
       rulesHtml = currentLanguage === 'ge' ? `
-        <strong style="color: #2563eb; display: block; margin-bottom: 6px;"><img src="/assets/fci/search.svg" style="width: 18px; height: 18px; vertical-align: middle; display: inline-block; " alt="" /> უსინათლო / მცირემხედველის დახმარების წესები:</strong>
+        <strong style="color: #be460a; display: block; margin-bottom: 6px;"><img src="/assets/fci/search.svg" style="width: 18px; height: 18px; vertical-align: middle; display: inline-block; " alt="" /> უსინათლო / მცირემხედველის დახმარების წესები:</strong>
         1. შესთავაზეთ თქვენი მკლავი (იდაყვი) საყრდენად, ნუ მოჰკიდებთ ხელს თქვენ თვითონ.<br>
         2. აღწერეთ გარემო და დაბრკოლებები წინასწარ (მაგ. „წინ კიბეა ჩასასვლელი“).<br>
         3. ნუ დატოვებთ მას მარტო წინასწარი გაფრთხილების გარეშე.
       ` : `
-        <strong style="color: #2563eb; display: block; margin-bottom: 6px;"><img src="/assets/fci/search.svg" style="width: 18px; height: 18px; vertical-align: middle; display: inline-block; " alt="" /> Visually Impaired Assistance Rules:</strong>
+        <strong style="color: #be460a; display: block; margin-bottom: 6px;"><img src="/assets/fci/search.svg" style="width: 18px; height: 18px; vertical-align: middle; display: inline-block; " alt="" /> Visually Impaired Assistance Rules:</strong>
         1. Offer your arm (elbow) for support; do not grab or pull them yourself.<br>
         2. Describe the surroundings and any obstacles in advance.<br>
         3. Do not leave them alone without warning in advance.
       `;
     } else {
       rulesHtml = currentLanguage === 'ge' ? `
-        <strong style="color: #2563eb; display: block; margin-bottom: 6px;"><img src="/assets/fci/collaboration.svg" style="width: 18px; height: 18px; vertical-align: middle; display: inline-block; " alt="" /> სოციალური მეგზურის წესები:</strong>
+        <strong style="color: #be460a; display: block; margin-bottom: 6px;"><img src="/assets/fci/collaboration.svg" style="width: 18px; height: 18px; vertical-align: middle; display: inline-block; " alt="" /> სოციალური მეგზურის წესები:</strong>
         1. იყავით ყურადღებიანი, თავაზიანი და პატივი ეცით მომხმარებლის პირად სივრცეს.<br>
         2. წინასწარ შეთანხმდით მარშრუტსა და შეხვედრის დროსა და ადგილზე.<br>
         3. დახმარება უნდა იყოს მეგობრული და ურთიერთთანამშრომლობაზე დამყარებული.
       ` : `
-        <strong style="color: #2563eb; display: block; margin-bottom: 6px;"><img src="/assets/fci/collaboration.svg" style="width: 18px; height: 18px; vertical-align: middle; display: inline-block; " alt="" /> Social Companion Rules:</strong>
+        <strong style="color: #be460a; display: block; margin-bottom: 6px;"><img src="/assets/fci/collaboration.svg" style="width: 18px; height: 18px; vertical-align: middle; display: inline-block; " alt="" /> Social Companion Rules:</strong>
         1. Be attentive, polite, and respect the user's personal space.<br>
         2. Agree on the route and meeting time/place in advance.<br>
         3. Assistance should be friendly and collaborative.
@@ -1265,7 +1265,7 @@ async function drawRouteLine(startLatLng, destLatLng, req) {
   homeEl.style.cursor = 'pointer';
   homeEl.innerHTML = `<div style="
     background: white; 
-    border: 2px solid #2563eb; 
+    border: 2px solid #be460a;
     border-radius: 50%; 
     width: 36px; 
     height: 36px; 
@@ -1273,7 +1273,7 @@ async function drawRouteLine(startLatLng, destLatLng, req) {
     align-items: center; 
     justify-content: center; 
     font-size: 1.25rem; 
-    box-shadow: 0 4px 10px rgba(37, 99, 235, 0.4);
+    box-shadow: 0 4px 10px rgba(190,70,10, 0.4);
     animation: heartpulse 1.5s infinite;
     box-sizing: border-box;
   "><img src="/assets/fci/home.svg" style="width: 20px; height: 20px; vertical-align: middle; display: inline-block; " alt="" /></div>`;
@@ -1298,18 +1298,18 @@ async function drawRouteLine(startLatLng, destLatLng, req) {
 
     const startPopupHtml = `
       <div style="font-family: var(--font-firago); padding: 8px; max-width: 250px;">
-        <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px; color: #2563eb; font-weight: 700; font-size: 0.86rem;">
+        <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px; color: #be460a; font-weight: 700; font-size: 0.86rem;">
           <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 18px;">home_pin</span>
           <span>${isEn ? 'Meeting Point (Start)' : 'შეხვედრის ადგილი'}</span>
         </div>
-        <div style="font-size: 0.82rem; font-weight: 700; color: #0f172a; margin-bottom: 8px; line-height: 1.35;">
+        <div style="font-size: 0.82rem; font-weight: 700; color: #171717; margin-bottom: 8px; line-height: 1.35;">
           ${meetingAddr}
         </div>
-        <div style="display: flex; align-items: center; gap: 8px; background: rgba(2, 132, 199, 0.06); padding: 6px 8px; border-radius: 10px; border: 1px solid rgba(2, 132, 199, 0.15);">
-          <img src="${userAv}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1.5px solid #0284c7; background: white;" onerror="this.onerror=null; this.src='/hub_logo.png';" />
+        <div style="display: flex; align-items: center; gap: 8px; background: rgba(218,80,11, 0.06); padding: 6px 8px; border-radius: 10px; border: 1px solid rgba(218,80,11, 0.15);">
+          <img src="${userAv}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1.5px solid #da500b; background: white;" onerror="this.onerror=null; this.src='/hub_logo.png';" />
           <div style="flex: 1; min-width: 0;">
-            <div style="font-size: 0.66rem; color: #64748b; font-weight: 600;">${isEn ? 'Requester / PwD:' : 'შშმ პირი:'}</div>
-            <div style="font-size: 0.82rem; font-weight: 800; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${requesterName}</div>
+            <div style="font-size: 0.66rem; color: #737373; font-weight: 600;">${isEn ? 'Requester / PwD:' : 'შშმ პირი:'}</div>
+            <div style="font-size: 0.82rem; font-weight: 800; color: #171717; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${requesterName}</div>
           </div>
         </div>
         ${phoneHtml}
@@ -1354,7 +1354,7 @@ async function drawRouteLine(startLatLng, destLatLng, req) {
       'line-cap': 'round'
     },
     paint: {
-      'line-color': '#2563eb',
+      'line-color': '#be460a',
       'line-width': 4,
       'line-dasharray': [2, 2]
     }

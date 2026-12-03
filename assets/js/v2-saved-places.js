@@ -12,11 +12,11 @@
   };
   const write = (storageKey, ids) => localStorage.setItem(storageKey, JSON.stringify(normalize(ids)));
   let syncId = '', syncPromise = null, syncComplete = false, saveQueue = Promise.resolve();
-  async function request(method, ids) {
+  async function request(method, fields) {
     const response = await fetch('/saved_places.php', {
       method, credentials: 'same-origin', cache: 'no-store',
       headers: method === 'POST' ? {'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest'} : {},
-      ...(method === 'POST' ? {body: JSON.stringify({ids})} : {})
+      ...(method === 'POST' ? {body: JSON.stringify(fields)} : {})
     });
     const data = await response.json();
     if (!response.ok || !data.ok) throw new Error('Saved places unavailable');
@@ -33,9 +33,10 @@
       const migrationKey = 'inclusive_saved_places_migrated_' + id;
       const guest = read('inclusive_guest_saved_places');
       const legacy = localStorage.getItem(migrationKey) === '1' ? [] : read(key(user));
-      const merged = normalize([...server, ...legacy, ...guest]);
+      const additions = normalize([...legacy, ...guest]);
       if (accountId() !== id) return false;
-      if (merged.length !== server.length) await request('POST', merged);
+      const merged = additions.some(place => !server.includes(place))
+        ? await request('POST', {add_ids: additions}) : server;
       if (accountId() !== id) return false;
       write(key(user), merged);
       localStorage.setItem(migrationKey, '1');
@@ -52,11 +53,11 @@
     const place = Number(placeId), id = String(user?.id || '');
     if (!Number.isInteger(place) || place <= 0) return Promise.resolve(null);
     const job = saveQueue.catch(() => {}).then(async () => {
-      if (id && (!await sync(user) || accountId() !== id)) return null;
+      if (id && (!await sync(user, true) || accountId() !== id)) return null;
       const current = read(key(user)), wasSaved = current.includes(place);
-      const next = wasSaved ? current.filter(value => value !== place) : [...current, place];
+      let next = wasSaved ? current.filter(value => value !== place) : [...current, place];
       if (id) {
-        await request('POST', next);
+        next = await request('POST', {place_id: place, saved: !wasSaved});
         if (accountId() !== id) return null;
       }
       write(key(user), next);

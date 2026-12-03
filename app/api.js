@@ -1,9 +1,9 @@
 (function(){
 "use strict";
-var API="../api/v1/",token=localStorage.getItem("ih_token")||"",state={user:null,role:null,items:[],selected:null};
+var API="../api/v1/",token="",accountVersion=0,state={user:null,role:null,items:[],selected:null};
 var $=function(s){return document.querySelector(s)},phone=$("#phone"),title=$("#placeTitle"),address=$("#placeAddress"),eye=$("#eyebrow"),emoji=$("#placeEmoji"),tags=$("#tags"),action=$("#mainAction"),toast=$("#toast");
 function showToast(t){toast.textContent=t;toast.classList.add("show");setTimeout(function(){toast.classList.remove("show")},2800)}
-async function api(path,options){options=options||{};options.headers=Object.assign({"Accept":"application/json"},options.headers||{});if(token)options.headers.Authorization="Bearer "+token;var r=await fetch(API+path,options),b=await r.json().catch(function(){return{}});if(!r.ok){var e=new Error(b.error&&b.error.message||"დაფიქსირდა შეცდომა");e.status=r.status;e.code=b.error&&b.error.code;throw e}return b}
+async function api(path,options){var version=accountVersion;options=options||{};options.headers=Object.assign({"Accept":"application/json"},options.headers||{});if(token)options.headers.Authorization="Bearer "+token;options.cache="no-store";options.credentials="same-origin";var r=await fetch(API+path,options),b=await r.json().catch(function(){return{}});if(version!==accountVersion)throw new Error("Account changed");if(!r.ok){var e=new Error(b.error&&b.error.message||"დაფიქსირდა შეცდომა");e.status=r.status;e.code=b.error&&b.error.code;throw e}return b}
 function point(v){var lat=Number(v.lat||v.latitude||v.meeting_location&&v.meeting_location.lat||v.start_lat),lng=Number(v.lng||v.lon||v.longitude||v.meeting_location&&v.meeting_location.lng||v.start_lng);return isFinite(lat)&&isFinite(lng)&&lat&&lng?[lat,lng]:null}
 function markerIcon(help,item){var tour=help&&item&&item.is_tour;return L.divIcon({className:"",html:'<div class="map-pin '+(help?"help":"")+(tour?" tour":"")+'"><span>'+(tour?"🌐":help?"♡":"♿")+'</span></div>',iconSize:[42,42],iconAnchor:[20,38]})}
 function renderMap(items,help){if(window.mapboxRenderMap){window.mapboxRenderMap(items,help,function(item){help?selectMission(item):select(item,false)});return}if(!window.appLayer)return;window.appLayer.clearLayers();var bounds=[];items.slice(0,120).forEach(function(item){var p=point(item);if(!p)return;bounds.push(p);L.marker(p,{icon:markerIcon(help,item)}).addTo(window.appLayer).on("click",function(){select(item,help)})});if(bounds.length&&window.appMap)window.appMap.fitBounds(bounds,{padding:[55,55],maxZoom:14})}
@@ -15,7 +15,25 @@ async function loadPlaces(){try{var d=await api("places/?limit=100");state.items
 async function loadMissions(){try{var d=await api("missions/?limit=100");state.items=d.items||d.data||[];$(".brandtext span").textContent="ახლოს · "+Number(d.total||state.items.length).toLocaleString("ka-GE")+" მოთხოვნა";renderMap(state.items,true);if(state.items[0])selectMission(state.items[0]);else{eye.textContent="აქტიური მოთხოვნები";title.textContent="ახალი მოთხოვნა ჯერ არ არის";address.textContent="განახლდება ავტომატურად";action.disabled=true}}catch(e){if(e.status===401)return loginScreen();showToast("მოთხოვნების ჩატვირთვა ვერ მოხერხდა")}}
 function setRole(role){state.role=role;document.querySelectorAll("[data-role]").forEach(function(b){var on=b.dataset.role===role;b.classList.toggle("active",on);b.style.display=on?"block":"none"});var vol=role==="volunteer";phone.classList.toggle("volunteer",vol);action.disabled=false;if(vol)loadMissions();else loadPlaces()}
 async function boot(){try{var d=await api("me/");state.user=d.user;var name=d.user.full_name||d.user.username||"მ";$(".avatar").textContent=name.trim().charAt(0).toUpperCase();$(".avatar").title=name;setRole(d.user.role==="volunteer"?"volunteer":"requester")}catch(e){if(e.status===401)loginScreen();else{showToast("კავშირის შეცდომა");loadPlaces()}}}
-function loginScreen(){if($("#loginGate"))return;var gate=document.createElement("div");gate.id="loginGate";gate.innerHTML='<div class="login-card"><div class="logo login-logo">♿</div><span class="login-kicker">INCLUSIVE MAPS</span><h1>კეთილი იყოს<br>თქვენი დაბრუნება</h1><p>შედით იმავე ანგარიშით, რომელსაც რუკის ვებგვერდზე იყენებთ.</p><label>მომხმარებელი</label><input id="loginUser" autocomplete="username" placeholder="მომხმარებლის სახელი"><label>პაროლი</label><input id="loginPass" type="password" autocomplete="current-password" placeholder="••••••••"><button id="loginSubmit">შესვლა</button><small id="loginError"></small></div>';phone.appendChild(gate);$("#loginSubmit").onclick=async function(){var b=this;b.disabled=true;$("#loginError").textContent="";try{var d=await api("auth/login/",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:$("#loginUser").value,password:$("#loginPass").value,device_name:"Inclusive Maps PWA"})});token=d.auth.access_token;localStorage.setItem("ih_token",token);gate.remove();await boot()}catch(e){$("#loginError").textContent="მონაცემები არასწორია ან კავშირი ვერ შედგა"}finally{b.disabled=false}}}
+function clearAccountView(){
+    accountVersion++;
+    token="";
+    try{sessionStorage.removeItem("ih_app_token");}catch(e){}
+    state.user=null;state.role=null;state.items=[];state.selected=null;
+    if(window.mapboxRenderMap && window.mapboxgl)renderMap([],false);
+    else if(window.appLayer)window.appLayer.clearLayers();
+    action.disabled=true;
+    eye.textContent="";title.textContent="";address.textContent="";tags.replaceChildren();
+    $(".avatar").textContent="";$(".avatar").title="";
+    $(".chatbox").replaceChildren();$("#message").value="";
+    for(var id of ["#profileName","#profilePhone","#profileEmail","#profileAvatar","#profileRole","#profileMissions"]){
+        $(id).textContent="";
+    }
+    for(var modal of ["#profileModal","#chatModal","#requestModal"]){
+        $(modal).classList.remove("open");
+    }
+}
+function loginScreen(){clearAccountView();if($("#loginGate"))return;var gate=document.createElement("div");gate.id="loginGate";gate.innerHTML='<div class="login-card"><div class="logo login-logo">♿</div><span class="login-kicker">INCLUSIVE MAPS</span><h1>კეთილი იყოს<br>თქვენი დაბრუნება</h1><p>შედით იმავე ანგარიშით, რომელსაც რუკის ვებგვერდზე იყენებთ.</p><label>მომხმარებელი</label><input id="loginUser" autocomplete="username" placeholder="მომხმარებლის სახელი"><label>პაროლი</label><input id="loginPass" type="password" autocomplete="current-password" placeholder="••••••••"><button id="loginSubmit">შესვლა</button><small id="loginError"></small></div>';phone.appendChild(gate);$("#loginSubmit").onclick=async function(){var b=this;b.disabled=true;$("#loginError").textContent="";try{var d=await api("auth/login/",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:$("#loginUser").value,password:$("#loginPass").value,device_name:"Inclusive Maps PWA"})});token=d.auth.access_token;try{sessionStorage.setItem("ih_app_token",token);}catch(e){}gate.remove();await boot()}catch(e){$("#loginError").textContent="მონაცემები არასწორია ან კავშირი ვერ შედგა"}finally{b.disabled=false}}}
 action.onclick=async function(){if(state.role==="volunteer"){if(state.selected&&(state.selected.status==="accepted"||state.selected.status==="in_progress")){$("#chatOpen").click();return}if(!state.selected||state.selected.status==="offered")return;if(!confirm("გსურთ ამ მომხმარებლისთვის დახმარების შეთავაზება?"))return;action.disabled=true;try{await api("missions/offer/",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({request_id:state.selected.id})});showToast("შეთავაზება წარმატებით გაიგზავნა");await loadMissions()}catch(e){showToast(e.message);action.disabled=false}}else{$("#requestModal").classList.add("open")}};
 document.querySelectorAll("[data-role]").forEach(function(b){b.onclick=function(){if(!state.user)return;setRole(state.user.role==="volunteer"?"volunteer":"requester")}});
 var oldChat=$("#chatOpen").onclick;$("#chatOpen").onclick=async function(){if(!state.selected||!state.selected.id){if(oldChat)oldChat();return}var requestId=state.selected.id;try{var d=await api("chat/?request_id="+encodeURIComponent(requestId)),box=$(".chatbox");box.innerHTML="";(d.messages||[]).forEach(function(m){var b=document.createElement("div");b.className="bubble"+(m.mine?" me":"");b.textContent=m.message||"📷 ფოტო";var tm=document.createElement("span");tm.className="time";tm.textContent=new Date(m.timestamp*1000).toLocaleTimeString("ka-GE",{hour:"2-digit",minute:"2-digit"});b.appendChild(tm);box.appendChild(b)});$("#chatModal").classList.add("open");var messages=d.messages||[],last=messages[messages.length-1];if(last)api("chat/",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"read",request_id:requestId,message_id:last.id})}).catch(function(e){console.warn("Chat read status:",e.message)})}catch(e){showToast(e.message)}};
@@ -37,7 +55,20 @@ $(".locate").onclick=function(){if(!navigator.geolocation)return showToast("მ�
 var profile=document.createElement("div");profile.className="modal";profile.id="profileModal";profile.innerHTML='<div class="panel profile-panel"><button class="close" id="profileClose">×</button><span class="eyebrow">ჩემი ანგარიში</span><div class="profile-hero"><div class="profile-avatar" id="profileAvatar">მ</div><div><h3 id="profileName">მომხმარებელი</h3><p id="profileRole">ანგარიში</p></div></div><div class="profile-stats"><div><b id="profileMissions">—</b><span>მისია</span></div><div><b>4.9</b><span>რეიტინგი</span></div><div><b>100%</b><span>სანდოობა</span></div></div><div class="profile-list"><div><span>ტელეფონი</span><b id="profilePhone">—</b></div><div><span>ელფოსტა</span><b id="profileEmail">—</b></div><div><span>ენა</span><b>ქართული</b></div></div><button class="logout-btn" id="logoutBtn">ანგარიშიდან გამოსვლა</button></div>';phone.appendChild(profile);
 var profileNav=document.querySelector(".nav button:nth-child(4)");profileNav.onclick=function(){if(!state.user)return;var n=state.user.full_name||state.user.username;$("#profileAvatar").textContent=n.charAt(0).toUpperCase();$("#profileName").textContent=n;$("#profileRole").textContent=state.user.role==="volunteer"?"მოხალისე მეგზური":"შშმ მომხმარებელი";$("#profilePhone").textContent=state.user.phone||"არ არის მითითებული";$("#profileEmail").textContent=state.user.email||"არ არის მითითებული";$("#profileMissions").textContent=state.items.filter(function(x){return x.status}).length;profile.classList.add("open")};
 $("#profileClose").onclick=function(){profile.classList.remove("open")};
-$("#logoutBtn").onclick=async function(){if(!confirm("ნამდვილად გსურთ ანგარიშიდან გამოსვლა?"))return;try{await api("auth/logout/",{method:"POST"});}catch(e){}localStorage.removeItem("ih_token");token="";location.reload()};
+$("#logoutBtn").onclick=async function(){if(!confirm("ნამდვილად გსურთ ანგარიშიდან გამოსვლა?"))return;try{await api("auth/logout/",{method:"POST"});clearAccountView();location.reload()}catch(e){showToast("გამოსვლა ვერ მოხერხდა. სცადეთ ხელახლა.")}};
 
-window.addEventListener("load",boot);
+function revokeLegacyToken(){
+    try{
+        var legacyToken=localStorage.getItem("ih_token");
+        if(!legacyToken)return;
+        localStorage.removeItem("ih_token");
+        fetch(API+"auth/logout/",{method:"POST",credentials:"omit",cache:"no-store",keepalive:true,
+            headers:{"Authorization":"Bearer "+legacyToken}}).catch(function(){});
+    }catch(e){}
+}
+window.addEventListener("load",function(){
+    revokeLegacyToken();
+    try{token=sessionStorage.getItem("ih_app_token")||"";}catch(e){}
+    boot();
+});
 })();

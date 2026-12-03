@@ -89,6 +89,7 @@ function updateDrawerHeader(viewName) {
   };
 
   const meta = viewMeta[viewName] || viewMeta.places;
+  iconEl.setAttribute('aria-hidden', 'true');
   iconEl.innerHTML = meta.icon;
   titleEl.textContent = meta.title;
   const totalBadge = document.getElementById('drawer-cabinet-missions-total-badge');

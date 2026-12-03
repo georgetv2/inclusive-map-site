@@ -1,0 +1,11 @@
+html{scrollbar-gutter:stable}
+.statistics-page .statistics-main{min-width:0;padding:24px 32px 40px}
+.statistics-page #drawer-view-statistics{height:auto;background:#fff;min-width:0}
+.statistics-page #cs-monitor{--heading:#292928;--text-light:#737373;--card-bg:#fff;--border:#e7e7e7;--background:var(--palette-surface, #f8f8f8);overflow:visible;padding:0;height:auto;min-width:0}
+.statistics-page .cs-hero{padding-top:0}
+.statistics-page .cs-hero h1{font-size:clamp(24px,3vw,34px);font-weight:500;line-height:1.4;margin:8px 0 12px}
+.statistics-page .cs-hero p{font-size:14px;line-height:1.8}
+.statistics-page .cs-monitor :is(button,select){min-height:44px}
+.statistics-page .cs-monitor button{color:#292928;font-size:12px}
+.statistics-page .cs-city-row{min-width:0}
+@media(max-width:768px){.statistics-page .statistics-main{padding:18px 16px 30px}.statistics-page .cs-animation{width:100px;height:100px}.statistics-page .cs-hero{gap:12px;align-items:flex-start}.statistics-page .cs-actions{flex-wrap:wrap}.statistics-page .cs-filters{grid-template-columns:1fr}.statistics-page .cs-summary{grid-template-columns:1fr}.statistics-page .cs-features{grid-template-columns:1fr}}

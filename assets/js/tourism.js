@@ -175,7 +175,7 @@
     detailOverlay = document.createElement('div');
     detailOverlay.className = 'tm-tourism-detail-overlay';
     detailOverlay.hidden = true;
-    detailOverlay.innerHTML = `<section class="tm-tourism-detail-panel" role="dialog" aria-modal="${window.innerWidth <= 768}" aria-label="${t('ტურისტული ადგილის დეტალები', 'Tourist place details')}"><div class="tm-tourism-detail-header"><button type="button" class="tm-tourism-detail-back">${uiIcon('back')}<span>${t('სიაში დაბრუნება', 'Back to list')}</span></button><button type="button" class="tm-tourism-detail-dismiss" aria-label="${t('დახურვა', 'Close')}">${uiIcon('close')}</button></div></section>`;
+    detailOverlay.innerHTML = `<section class="tm-tourism-detail-panel" role="dialog" aria-modal="${window.innerWidth <= 768}" aria-label="${t('ტურისტული ადგილის დეტალები', 'Tourist place details')}"><div class="tm-tourism-detail-header"><button type="button" class="tm-tourism-detail-back"><span>${t('სიაში დაბრუნება', 'Back to list')}</span></button><button type="button" class="tm-tourism-detail-dismiss" aria-label="${t('დახურვა', 'Close')}">${uiIcon('close')}</button></div></section>`;
     detailOverlay.querySelector('.tm-tourism-detail-panel').appendChild(detail);
     document.getElementById('drawer-view-tourism').appendChild(detailOverlay);
     detailOverlay.querySelector('.tm-tourism-detail-back').onclick=closeDetail;
@@ -202,7 +202,10 @@
   let places = [];
   let tourismParking=[];
   let pendingTourismPlan = null;
-  window.openTourismSavedPlan = plan => { pendingTourismPlan=plan;window.switchDrawerView?.('tourism','open');window.togglePlacesDrawer?.(true); };
+  let startTourismLoad;
+  // Keep the main map's initial load free of tourism-only data and rendering.
+  const tourismRequested = integrated ? new Promise(resolve => { startTourismLoad = resolve; }) : Promise.resolve();
+  window.openTourismSavedPlan = plan => { startTourismLoad?.();pendingTourismPlan=plan;window.switchDrawerView?.('tourism','open');window.togglePlacesDrawer?.(true); };
   let currentCategory = '';
   let selectedId = '';
   let map;
@@ -215,10 +218,7 @@
     window.tourismMapMode=document.body.classList.contains('tourism-active');
     window.imvTourismMapPlaces=[];
     window.imvTourismSelectedPlaceId=null;
-    const modeButton=document.createElement('button');modeButton.type='button';modeButton.className='tm-mode-toggle';
-    modeButton.innerHTML='<span class="tm-mode-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9M12 3c-2.5 2.5-3.8 5.5-3.8 9s1.3 6.5 3.8 9"/></svg></span><span class="tm-mode-label">'+t('ტურიზმი','Tourism')+'</span><span class="tm-mode-switch" aria-hidden="true"><i></i></span>';
-    modeButton.title=t('ტურიზმის რეჟიმი','Tourism mode');modeButton.setAttribute('aria-label',modeButton.title);modeButton.setAttribute('aria-pressed',String(window.tourismMapMode));
-    document.body.appendChild(modeButton);
+    const modeButton=document.querySelector('.tm-mode-toggle');
     const mobileSearch=document.createElement('input');mobileSearch.type='search';mobileSearch.id='tm-header-search';mobileSearch.className='tm-header-search';mobileSearch.placeholder=' ';mobileSearch.setAttribute('aria-label',t('მოიძიე შშმ პირთათვის ადაპტირებული ტურისტული ობიექტები','Find accessible tourist places'));
     const mobileSearchWrap=document.createElement('div');mobileSearchWrap.className='tm-header-search-wrap';mobileSearchWrap.appendChild(mobileSearch);
     const mobileSearchHint=document.createElement('span');mobileSearchHint.className='tm-header-search-hint';mobileSearchHint.textContent=t('მოიძიე შშმპ ადაპტირებული ობიექტი','Accessible place');mobileSearchWrap.appendChild(mobileSearchHint);
@@ -231,7 +231,7 @@
       navigator.geolocation.getCurrentPosition(position=>{
         mobileNear.disabled=false;if(!window.tourismMapMode||!map)return;
         const coords=[position.coords.longitude,position.coords.latitude];
-        if(!tourismLocationMarker){const point=document.createElement('div');point.className='user-location-marker';point.innerHTML='<div style="width:16px;height:16px;background:#2563eb;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 6px rgba(37,99,235,.3)"></div>';tourismLocationMarker=new mapboxgl.Marker({element:point}).setLngLat(coords).addTo(map);}
+        if(!tourismLocationMarker){const point=document.createElement('div');point.className='user-location-marker';point.innerHTML='<div style="width:16px;height:16px;background:#be460a;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 6px rgba(190,70,10,.3)"></div>';tourismLocationMarker=new mapboxgl.Marker({element:point}).setLngLat(coords).addTo(map);}
         else tourismLocationMarker.setLngLat(coords);
         mobileNear.setAttribute('aria-pressed','true');map.flyTo({center:coords,zoom:14,essential:true,duration:1200,offset:innerWidth<=768?[0,-Math.min(innerHeight*.22,170)]:[0,0]});
       },()=>{mobileNear.disabled=false;window.showToast?.(t('მდებარეობა ვერ დადგინდა. შეამოწმეთ ლოკაციაზე წვდომა.','Could not find your location. Check location access.'),'error');},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
@@ -241,9 +241,15 @@
     const mountModeButton=()=>{const row=document.getElementById('mobile-quick-controls-v2');const parent=innerWidth<=768&&row?row:document.body;if(modeButton.parentElement!==parent)parent.appendChild(modeButton);const slot=document.querySelector('.ammh-search-slot');if(slot&&mobileSearchWrap.parentElement!==slot)slot.appendChild(mobileSearchWrap);};
     mountModeButton();new MutationObserver(mountModeButton).observe(document.body,{childList:true});window.addEventListener('resize',mountModeButton,{passive:true});
     window.setTourismMode=(enabled,{open=true,updateHistory=true}={})=>{
-      enabled=!!enabled&&!(typeof currentUser!=='undefined'&&currentUser?.role==='volunteer');window.tourismMapMode=enabled;modeButton.setAttribute('aria-pressed',String(enabled));
+      enabled=!!enabled&&!(typeof currentUser!=='undefined'&&currentUser?.role==='volunteer');if(enabled)startTourismLoad?.();window.tourismMapMode=enabled;modeButton.setAttribute('aria-pressed',String(enabled));
       if(enabled&&typeof isVolunteerMode!=='undefined'&&isVolunteerMode)window.toggleVolunteerMode?.(false);
       const onTourismPath=/^\/(?:en\/)?tourism\/?$/.test(location.pathname);
+      if (updateHistory && enabled && !onTourismPath) {
+        const url = new URL(location.href);
+        url.pathname = en ? '/en/tourism' : '/tourism';
+        url.searchParams.delete('place');
+        history.pushState(history.state, '', url);
+      }
       if(updateHistory&&!enabled&&onTourismPath)history.replaceState(history.state,'',(en?'/en':'/')+location.search+location.hash);
       document.title=enabled?t('ინკლუზიური ტურიზმი | Inclusive Map','Inclusive tourism | Inclusive Map'):(document.body.dataset.mainPageTitle||'Inclusive Map');
       refreshIntegratedMode();
@@ -256,7 +262,6 @@
     });
     window.syncTourismAccountRole?.();
     modeButton.onclick=()=>window.setTourismMode(!window.tourismMapMode);
-    document.getElementById('rail-btn-tourism')?.addEventListener('click',event=>{event.preventDefault();window.setTourismMode(true);});
     document.getElementById('rail-btn-places')?.addEventListener('click',()=>window.setTourismMode(false,{open:false}));
     document.addEventListener('click',event=>{
       if(!window.tourismMapMode||!event.target.closest?.('#mobile-nav-toggle'))return;
@@ -323,7 +328,7 @@
       detailOverlay.style.setProperty('--tm-detail-left', `${Math.ceil(listRect.right)}px`);
       detailOverlay.style.setProperty('--tm-detail-width', `${Math.ceil(listRect.width)}px`);
     }
-    const detailBack=detailOverlay?.querySelector('.tm-tourism-detail-back');if(detailBack){detailBack.setAttribute('aria-label',t('სიაში დაბრუნება','Back to list'));detailBack.innerHTML=uiIcon('back')+'<span>'+t('სიაში დაბრუნება','Back to list')+'</span>';detailBack.onclick=closeDetail;}
+    const detailBack=detailOverlay?.querySelector('.tm-tourism-detail-back');if(detailBack){detailBack.setAttribute('aria-label',t('სიაში დაბრუნება','Back to list'));detailBack.innerHTML='<span>'+t('სიაში დაბრუნება','Back to list')+'</span>';detailBack.onclick=closeDetail;}
     const photos = Array.isArray(place.images) && place.images.length ? place.images : (place.image ? [{ url: place.image, source: place.imageSource || '' }] : []);
     detail.innerHTML = `
       ${photos.length ? `<div class="tm-gallery"><button type="button" class="tm-gallery-open" aria-label="${t('ფოტოს დიდად ნახვა', 'View photo larger')}"><img src="${esc(photos[0].url)}" alt="${esc(name(place))}" loading="lazy"></button>${photos.length > 1 ? `<button type="button" class="tm-gallery-prev" aria-label="${t('წინა ფოტო', 'Previous photo')}">${uiIcon('previous')}</button><span class="tm-gallery-count">1 / ${photos.length}</span><button type="button" class="tm-gallery-next" aria-label="${t('შემდეგი ფოტო', 'Next photo')}">${uiIcon('next')}</button>` : ''}</div>` : '<div class="tm-detail-image" aria-hidden="true">⌖</div>'}
@@ -336,8 +341,6 @@
           partly_accessible: t('ნაწილობრივ ადაპტირებულია', 'Partly accessible'),
           not_accessible: t('არაადაპტირებულია', 'Not accessible')
         })[place.accessibility] || t('ადაპტაციის მონაცემები ჯერ გადამოწმებული არ არის.', 'Accessibility details have not been verified yet.'))}${(en ? place.accessibilityNote : (place.accessibilityNoteKa || place.accessibilityNote)) ? `<br>${esc(en ? place.accessibilityNote : (place.accessibilityNoteKa || place.accessibilityNote))}` : ''}</div>
-        <div class="tm-detail-source">${t('ადგილის შესახებ ინფორმაციის წყარო', 'Place information source')}: ${esc(place.descriptionSource === 'catalogue' ? t('ადგილის კატეგორია და მდებარეობა', 'Place category and location') : (place.descriptionSource || 'Inclusive Map'))}</div>
-        <div class="tm-detail-links">${place.georgiaTravelUrl ? `<a href="${esc(place.georgiaTravelUrl)}" target="_blank" rel="noopener noreferrer">Georgia Travel ↗</a>` : ''}${place.tripadvisorUrl ? `<a href="${esc(place.tripadvisorUrl)}" target="_blank" rel="noopener noreferrer">Tripadvisor ↗</a>` : ''}${place.googleMapsUrl ? `<a href="${esc(place.googleMapsUrl)}" target="_blank" rel="noopener noreferrer">Google Maps ↗</a>` : ''}</div>
       </div>`;
     detail.querySelector('.tm-detail-close').addEventListener('click', closeDetail);
     window.imvTourismEnhance?.(place, detail);
@@ -403,12 +406,46 @@
 
   window.addEventListener('imv:map-area-search',()=>{visibleLimit=60;renderCards();syncMarkers();});
 
+  const cardPin = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>';
+  const cardAccessLabels = {
+    accessible: t('ეტლით ხელმისაწვდომია', 'Wheelchair accessible'),
+    partly_accessible: t('ნაწილობრივ ხელმისაწვდომია', 'Partly accessible'),
+    not_accessible: t('ეტლით მიუწვდომელია', 'Not wheelchair accessible'),
+  };
+
+  function tourismCard(place) {
+    const title = esc(name(place));
+    const location = city(place);
+    const categoryLabel = esc(category(place.category));
+    const access = place.accessibility || 'unknown';
+    const accessLabel = cardAccessLabels[access] || t('ხელმისაწვდომობა დასაზუსტებელია', 'Accessibility unconfirmed');
+    return `<article class="tm-card-row">
+      <button type="button" class="tm-card" data-id="${esc(place.id)}" aria-current="${selectedId === place.id}">
+        <span class="tm-card-media">
+          ${cardPin}
+          ${place.image ? `<img src="${esc(place.image)}" alt="" loading="lazy" decoding="async">` : ''}
+          <strong class="tm-card-photo-title">${title}</strong>
+        </span>
+        <span class="tm-card-content">
+          <span class="tm-card-meta">
+            <span class="tm-card-category" title="${categoryLabel}">${categoryLabel}</span>
+            ${location ? `<span class="tm-card-city" title="${esc(location)}">${cardPin}<span>${esc(location)}</span></span>` : ''}
+          </span>
+          <strong>${title}</strong>
+          <span class="tm-card-access" data-accessibility="${esc(access)}">${esc(accessLabel)}</span>
+        </span>
+      </button>
+      <button type="button" class="tm-card-add" data-tour-card-add="${esc(place.id)}" data-place-title="${title}" disabled>+ ${t('ტურში დამატება','Add to tour')}</button>
+    </article>`;
+  }
+
   function renderCards() {
     const visible = filtered();
     count.textContent = t(`${visible.length} ადგილი`, `${visible.length} places`);
-    results.innerHTML = visible.length ? visible.slice(0, visibleLimit).map(place => `<div class="tm-card-row"><button type="button" class="tm-card" data-id="${esc(place.id)}" aria-current="${selectedId === place.id}">
-      ${place.image ? `<img src="${esc(place.image)}" alt="" loading="lazy">` : '<span class="tm-card-photo" aria-hidden="true">⌖</span>'}
-      <span class="tm-card-content"><span class="tm-card-category">${esc(category(place.category))}</span><strong>${esc(name(place))}</strong><span class="tm-card-city">⌖ ${esc(city(place))}</span><span class="tm-card-access" data-accessibility="${esc(place.accessibility||'unknown')}">${esc(({accessible:t('ეტლით ხელმისაწვდომია','Wheelchair accessible'),partly_accessible:t('ნაწილობრივ ხელმისაწვდომია','Partly accessible'),not_accessible:t('ეტლით მიუწვდომელია','Not wheelchair accessible')})[place.accessibility]||t('ხელმისაწვდომობა დასაზუსტებელია','Accessibility unconfirmed'))}</span></span></button><button type="button" class="tm-card-add" data-tour-card-add="${esc(place.id)}" disabled>+ ${t('ტურში დამატება','Add to tour')}</button></div>`).join('') + (visible.length > visibleLimit ? `<button type="button" class="tm-more">${t('მეტის ნახვა', 'Show more')} · ${visible.length - visibleLimit}</button>` : '') : `<div class="tm-empty-state"><strong>${t('ადგილები ვერ მოიძებნა','No places found')}</strong><p>${t('შეცვალე ძიება ან გაასუფთავე ფილტრები.','Try a different search or clear the filters.')}</p><button type="button" data-tour-clear-search>${t('ძიების გასუფთავება','Clear search')}</button></div>`;
+    results.innerHTML = visible.length
+      ? `<div class="tm-card-grid">${visible.slice(0, visibleLimit).map(tourismCard).join('')}</div>`
+        + (visible.length > visibleLimit ? `<button type="button" class="tm-more">${t('მეტის ნახვა', 'Show more')} · ${visible.length - visibleLimit}</button>` : '')
+      : `<div class="tm-empty-state"><strong>${t('ადგილები ვერ მოიძებნა','No places found')}</strong><p>${t('შეცვალე ძიება ან გაასუფთავე ფილტრები.','Try a different search or clear the filters.')}</p><button type="button" data-tour-clear-search>${t('ძიების გასუფთავება','Clear search')}</button></div>`;
     results.querySelector('[data-tour-clear-search]')?.addEventListener('click',()=>{search.value='';const mobile=document.querySelector('.tm-header-search');if(mobile)mobile.value='';regionSelect.value='';currentCategory='';visibleLimit=60;renderFilters();renderCards();syncMarkers();(innerWidth<=768&&mobile?mobile:search).focus();});
     results.querySelectorAll('.tm-card').forEach(button => button.addEventListener('click', () => {
       const place = places.find(item => item.id === button.dataset.id);
@@ -419,11 +456,18 @@
     results.querySelector('.tm-more')?.addEventListener('click', () => { visibleLimit += 60; renderCards(); });
   }
 
+  results.addEventListener('error', event => {
+    if (event.target.matches('.tm-card-media img')) event.target.remove();
+  }, true);
+
   function syncCardTourButtons(){
     results.querySelectorAll('[data-tour-card-add]').forEach(button=>{
       const added=!!window.isTourismPlaceInTour?.(button.dataset.tourCardAdd);
       button.disabled=added||typeof window.addTourismPlaceToTour!=='function';
-      button.textContent=added?t('✓ ტურშია','✓ In your tour'):'+ '+t('ტურში დამატება','Add to tour');
+      const label=added?t('ტურშია','In your tour'):t('ტურში დამატება','Add to tour');
+      button.textContent=(added?'✓ ':'+ ')+label;
+      button.classList.toggle('is-added',added);
+      button.setAttribute('aria-label',label+' · '+button.dataset.placeTitle);
     });
   }
   window.addEventListener('tourism-tour-updated',syncCardTourButtons);
@@ -440,7 +484,7 @@
     map.getSource('tm-places').setData({ type: 'FeatureCollection', features: filtered().map(place => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [place.lng, place.lat] }, properties: { id: place.id } })) });
     if (map.getLayer('tm-selected-halo')) map.setFilter('tm-selected-halo', ['==', ['get', 'id'], selectedId]);
     if (map.getLayer('tm-selected-point')) map.setFilter('tm-selected-point', ['==', ['get', 'id'], selectedId]);
-    map.setPaintProperty('tm-points', 'circle-color', ['case', ['==', ['get', 'id'], selectedId], '#087fa6', '#f47a24']);
+    map.setPaintProperty('tm-points', 'circle-color', ['case', ['==', ['get', 'id'], selectedId], '#cc4b0b', '#f47a24']);
     map.setPaintProperty('tm-points', 'circle-radius', integrated ? ['interpolate',['linear'],['zoom'],6,['case',['==',['get','id'],selectedId],13,6],12,['case',['==',['get','id'],selectedId],13,9]] : ['case',['==',['get','id'],selectedId],13,11]);
     map.setPaintProperty('tm-points', 'circle-stroke-width', ['case', ['==', ['get', 'id'], selectedId], 4, integrated ? 2 : 3]);
   }
@@ -494,7 +538,7 @@
       const setup = () => {
         if (!map || !map.isStyleLoaded() || map.getSource('tm-parking')) return;
         map.addSource('tm-parking',{type:'geojson',data:{type:'FeatureCollection',features:tourismParking.map(p=>({type:'Feature',geometry:{type:'Point',coordinates:[p.lng,p.lat]},properties:{}}))}});
-        map.addLayer({id:'tm-parking-points',type:'circle',source:'tm-parking',layout:{visibility:'none'},paint:{'circle-color':'#008fc8','circle-radius':11,'circle-stroke-color':'#fff','circle-stroke-width':2}});
+        map.addLayer({id:'tm-parking-points',type:'circle',source:'tm-parking',layout:{visibility:'none'},paint:{'circle-color':'#e8560c','circle-radius':11,'circle-stroke-color':'#fff','circle-stroke-width':2}});
         map.addLayer({id:'tm-parking-labels',type:'symbol',source:'tm-parking',layout:{visibility:'none','text-field':'P','text-size':12,'text-allow-overlap':true},paint:{'text-color':'#fff'}});
         syncParking();
         mapLoaded = true;
@@ -545,7 +589,8 @@
     });
   }
 
-  fetch('/tourism-data.php', { cache: 'no-cache' }).then(response => {
+  if (window.tourismMapMode || /^\/(?:en\/)?tourism\/?$/.test(location.pathname)) startTourismLoad?.();
+  tourismRequested.then(() => fetch('/tourism-data.php', { cache: 'no-cache' })).then(response => {
     if (!response.ok) throw new Error('Tourism data unavailable');
     return response.json();
   }).then(data => {
@@ -565,7 +610,7 @@
     };
     document.getElementById('tm-total').textContent = String(places.length);
     renderFilters(); renderCards(); initMap();
-    import('/assets/js/tourism-journey.js?v=20261020-shared-ui').then(module => module.initTourismJourney({
+    import('/assets/js/tourism-journey.js?v=20261201-tour-action-layout').then(module => module.initTourismJourney({
       en,t,esc,name,city,region,regionOf,places,filtered,selectPlace,closeDetail,refreshMode:()=>refreshIntegratedMode(),
       infrastructure:data.infrastructure || [],barriers:data.barriers || [],barriersAvailable:data.barriersAvailable,
       get map() { return map; }

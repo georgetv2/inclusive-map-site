@@ -43,22 +43,22 @@
           <!-- Available Accessibility Adaptations (Material Symbols Rounded) -->
           <button type="button" class="map-filter-chip feature-chip" data-feature="wheelchair" onclick="toggleMapChipFeature('wheelchair')">
             <span class="map-chip-icon"><span class="a11y-icon" aria-hidden="true" data-a11y-icon="wheelchair"></span></span>
-            <span class="map-chip-label"><?php echo $is_en ? 'Wheelchair-accessible entrance' : 'ეტლით ხელმისაწვდომი შესასვლელი'; ?></span>
+            <span class="map-chip-label"><?php echo $is_en ? 'Entrance and ramp' : 'შესასვლელი და პანდუსი'; ?></span>
             <span class="map-chip-close">✕</span>
           </button>
-          <button type="button" class="map-filter-chip feature-chip" data-feature="ramp" onclick="toggleMapChipFeature('ramp')">
-            <span class="map-chip-icon"><span class="a11y-icon" aria-hidden="true" data-a11y-icon="wheelchair"></span></span>
-            <span class="map-chip-label"><?php echo $is_en ? 'Ramp' : 'პანდუსი'; ?></span>
+          <button type="button" class="map-filter-chip feature-chip" data-feature="interior" onclick="toggleMapChipFeature('interior')">
+            <span class="map-chip-icon"><span class="material-symbols-rounded" aria-hidden="true" >chair</span></span>
+            <span class="map-chip-label"><?php echo $is_en ? 'Indoor space' : 'შიდა სივრცე'; ?></span>
             <span class="map-chip-close">✕</span>
           </button>
           <button type="button" class="map-filter-chip feature-chip" data-feature="toilet" onclick="toggleMapChipFeature('toilet')">
             <span class="map-chip-icon"><span class="material-symbols-rounded" aria-hidden="true">wc</span></span>
-            <span class="map-chip-label"><?php echo $is_en ? 'Accessible restroom' : 'ადაპტირებული საპირფარეშო'; ?></span>
+            <span class="map-chip-label"><?php echo $is_en ? 'Restroom' : 'სველი წერტილი'; ?></span>
             <span class="map-chip-close">✕</span>
           </button>
           <button type="button" class="map-filter-chip feature-chip" data-feature="parking" onclick="toggleMapChipFeature('parking')">
             <span class="map-chip-icon"><span class="material-symbols-rounded" aria-hidden="true">local_parking</span></span>
-            <span class="map-chip-label"><?php echo $is_en ? 'Wheelchair-accessible car park' : 'ობიექტის შშმ პარკინგი'; ?></span>
+            <span class="map-chip-label"><?php echo $is_en ? 'Parking' : 'პარკინგი'; ?></span>
             <span class="map-chip-close">✕</span>
           </button>
           <div class="map-chips-sub-divider"></div>

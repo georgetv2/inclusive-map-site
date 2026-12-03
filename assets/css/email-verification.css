@@ -2,7 +2,7 @@
 .email-verification-dialog::backdrop{background:#29292866}
 .email-verification-dialog .ev-heading{display:flex;align-items:center;gap:12px;justify-content:space-between}
 .email-verification-dialog h2{font-size:21px;font-weight:500;margin:0}
-.email-verification-dialog [data-ev-cancel]{flex:none;width:34px;height:34px;border:0;border-radius:10px;background:#f3f3f3;color:#292928;font-size:24px;cursor:pointer}
+.email-verification-dialog [data-ev-cancel]{flex:none;width:34px;height:34px;border:0;border-radius:10px;background:var(--palette-surface, #f8f8f8);color:#292928;font-size:24px;cursor:pointer}
 .email-verification-dialog p{font-size:13px;color:var(--text-light,#737371);overflow-wrap:anywhere}
 .email-verification-dialog label{display:block;font-size:12px;margin-bottom:6px}
 .email-verification-dialog input{box-sizing:border-box;width:100%;min-height:50px;border:1px solid var(--border,#dededc);border-radius:12px;padding:10px 12px;background:var(--background,#f8f8f8);color:var(--heading,#292928);font-family:inherit;font-size:22px;line-height:1.5;letter-spacing:5px;text-align:center}

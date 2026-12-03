@@ -425,36 +425,36 @@ function openAcceptRequestModal(requestId) {
     let rulesHtml = '';
     if (req.assistance_type === 'wheelchair') {
       rulesHtml = currentLanguage === 'ge' ? `
-        <strong style="color: #2563eb; display: block; margin-bottom: 6px;">♿ ეტლით მოსარგებლის დახმარების წესები:</strong>
+        <strong style="color: #be460a; display: block; margin-bottom: 6px;">♿ ეტლით მოსარგებლის დახმარების წესები:</strong>
         1. ყოველთვის ჰკითხეთ მომხმარებელს, სანამ მის ეტლს შეეხებით ან გადაადგილებას დაიწყებთ.<br>
         2. მოერიდეთ ეტლის მკვეთრ ან უეცარ მოძრაობას. დაღმართებზე იმოძრავეთ ძალიან ნელა.<br>
         3. საუბრისას ეცადეთ იყოთ თვალის სიმაღლეზე (ჩაიმუხლეთ ან ჩამოჯექით).
       ` : `
-        <strong style="color: #2563eb; display: block; margin-bottom: 6px;">♿ Wheelchair Assistance Rules:</strong>
+        <strong style="color: #be460a; display: block; margin-bottom: 6px;">♿ Wheelchair Assistance Rules:</strong>
         1. Always ask the user before touching their wheelchair or starting to push.<br>
         2. Avoid sudden or sharp movements. Go very slowly down slopes.<br>
         3. Try to be at eye level when speaking (kneel or sit).
       `;
     } else if (req.assistance_type === 'vision') {
       rulesHtml = currentLanguage === 'ge' ? `
-        <strong style="color: #2563eb; display: block; margin-bottom: 6px;">👁️ უსინათლო / მცირემხედველის დახმარების წესები:</strong>
+        <strong style="color: #be460a; display: block; margin-bottom: 6px;">👁️ უსინათლო / მცირემხედველის დახმარების წესები:</strong>
         1. შესთავაზეთ თქვენი მკლავი (იდაყვი) საყრდენად, ნუ მოჰკიდებთ ხელს თქვენ თვითონ.<br>
         2. აღწერეთ გარემო და დაბრკოლებები წინასწარ (მაგ. „წინ კიბეა ჩასასვლელი“).<br>
         3. ნუ დატოვებთ მას მარტო წინასწარი გაფრთხილების გარეშე.
       ` : `
-        <strong style="color: #2563eb; display: block; margin-bottom: 6px;">👁️ Visually Impaired Assistance Rules:</strong>
+        <strong style="color: #be460a; display: block; margin-bottom: 6px;">👁️ Visually Impaired Assistance Rules:</strong>
         1. Offer your arm (elbow) for support; do not grab or pull them yourself.<br>
         2. Describe the surroundings and any obstacles in advance.<br>
         3. Do not leave them alone without warning in advance.
       `;
     } else {
       rulesHtml = currentLanguage === 'ge' ? `
-        <strong style="color: #2563eb; display: block; margin-bottom: 6px;">🤝 სოციალური მეგზურის წესები:</strong>
+        <strong style="color: #be460a; display: block; margin-bottom: 6px;">🤝 სოციალური მეგზურის წესები:</strong>
         1. იყავით ყურადღებიანი, თავაზიანი და პატივი ეცით მომხმარებლის პირად სივრცეს.<br>
         2. წინასწარ შეთანხმდით მარშრუტსა და შეხვედრის დროსა და ადგილზე.<br>
         3. დახმარება უნდა იყოს მეგობრული და ურთიერთთანამშრომლობაზე დამყარებული.
       ` : `
-        <strong style="color: #2563eb; display: block; margin-bottom: 6px;">🤝 Social Companion Rules:</strong>
+        <strong style="color: #be460a; display: block; margin-bottom: 6px;">🤝 Social Companion Rules:</strong>
         1. Be attentive, polite, and respect the user's personal space.<br>
         2. Agree on the route and meeting time/place in advance.<br>
         3. Assistance should be friendly and collaborative.
@@ -653,7 +653,7 @@ async function drawRouteLine(startLatLng, destLatLng) {
   homeEl.title = currentLanguage === 'ge' ? 'საწყისი მარშრუტი' : 'Starting Route';
   homeEl.innerHTML = `<div style="
     background: white; 
-    border: 2px solid #2563eb; 
+    border: 2px solid #be460a;
     border-radius: 50%; 
     width: 36px; 
     height: 36px; 
@@ -661,7 +661,7 @@ async function drawRouteLine(startLatLng, destLatLng) {
     align-items: center; 
     justify-content: center; 
     font-size: 1.25rem; 
-    box-shadow: 0 4px 10px rgba(37, 99, 235, 0.4);
+    box-shadow: 0 4px 10px rgba(190,70,10, 0.4);
     animation: heartpulse 1.5s infinite;
     box-sizing: border-box;
   ">🏠</div>`;
@@ -705,7 +705,7 @@ async function drawRouteLine(startLatLng, destLatLng) {
       'line-cap': 'round'
     },
     paint: {
-      'line-color': '#2563eb',
+      'line-color': '#be460a',
       'line-width': 4,
       'line-dasharray': [2, 2]
     }
@@ -715,7 +715,7 @@ async function drawRouteLine(startLatLng, destLatLng) {
   // Add Starting Route popup (hint)
   activeStartPopup = new mapboxgl.Popup({ closeButton: false, closeOnClick: false, offset: [0, -22] })
     .setLngLat(start)
-    .setHTML(`<div style="font-family: var(--font-firago); font-size: 0.72rem; font-weight: 700; color: #1e3a8a; padding: 2px 4px;">${currentLanguage === 'ge' ? 'საწყისი მარშრუტი' : 'Starting Route'}</div>`)
+    .setHTML(`<div style="font-family: var(--font-firago); font-size: 0.72rem; font-weight: 700; color: #712a06; padding: 2px 4px;">${currentLanguage === 'ge' ? 'საწყისი მარშრუტი' : 'Starting Route'}</div>`)
     .addTo(map);
 
   // Add Destination popup (hint)

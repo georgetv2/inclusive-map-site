@@ -2,15 +2,15 @@
   'use strict';
   const en=document.documentElement.lang==='en',t=(ka,eng)=>en?eng:ka;
   const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const bell='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>';
+  const bell='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>';
   const iconPaths={person_add:'M15 21v-2a6 6 0 0 0-12 0v2M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M19 8v6M16 11h6',chat:'M21 15a3 3 0 0 1-3 3H7l-4 3V5a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v10M7 7h10M7 11h7',group:'M15 21v-2a6 6 0 0 0-12 0v2M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M17 4a4 4 0 0 1 0 8M19 15a5 5 0 0 1 3 4v2',assignment:'M9 3H5v18h14V3h-4M9 2h6v4H9V2M8 11h8M8 15h8'};
   const state={user:'',csrf:'',items:[],unread:0,filter:'all',more:false,busy:false,dialog:null,lastFingerprint:''};
   const englishTitles={
     friend_request:'Friend request',friend_accept:'Friend request accepted',friend_decline:'Friend request declined',friend_remove:'Friendship status changed',
     outing_invite:'Invitation to go together',outing_accepted:'Your friend accepted the invitation',outing_declined:'Your friend declined the invitation',
-    group_started:'Mission group chat opened',new_request:'New guide request',mission_ready:'Mission is available to volunteers',
+    project_join_approved:'You were accepted into the project',group_started:'Mission group chat opened',new_request:'New guide request',mission_ready:'Mission is available to volunteers',
     mission_pending:'Guide request is pending',mission_offered:'A guide offered to help',mission_accepted:'Guide assistance confirmed',mission_declined:'Offer was declined',
-    review_prompt:'Rate your volunteer',review_reminder:'Review reminder',volunteer_review:'New review',review_case_update:'Private case updated',mission_completed:'Mission completed',mission_cancelled:'Mission cancelled'
+    review_prompt:'Rate your volunteer',review_reminder:'Review reminder',volunteer_review:'New review',review_case_update:'Private case updated',mission_completed:'Mission completed',mission_cancelled:'Mission cancelled',mission_offer_withdrawn:'The volunteer withdrew the offer'
   };
   function noticeText(item){
     if(!en)return {title:item.title,body:item.body};
@@ -32,7 +32,15 @@
     return {title,body};
   }
   function buttons(){return [...document.querySelectorAll('[data-notification-center]')];}
-  function updateBadges(){buttons().forEach(button=>{button.hidden=!state.user;button.classList.toggle('has-unread',state.unread>0);button.querySelector('b').textContent=state.unread>99?'99+':String(state.unread);button.querySelector('b').hidden=!state.unread;button.setAttribute('aria-label',t('შეტყობინებები','Notifications')+(state.unread?' · '+state.unread:''));});}
+  function updateBadges(){buttons().forEach(button=>{
+    const hidden=!state.user,badge=button.querySelector('b'),text=state.unread>99?'99+':String(state.unread);
+    const label=t('შეტყობინებები','Notifications')+(state.unread?' · '+state.unread:'');
+    // Polling must not invalidate the whole page when counts have not changed.
+    if(button.hidden!==hidden)button.hidden=hidden;
+    button.classList.toggle('has-unread',state.unread>0);
+    if(badge){if(badge.textContent!==text)badge.textContent=text;if(badge.hidden!==!state.unread)badge.hidden=!state.unread;}
+    if(button.getAttribute('aria-label')!==label)button.setAttribute('aria-label',label);
+  });}
   function mountButtons(){
     const create=mobile=>{const button=document.createElement('button');button.type='button';button.className='imv-notify-button'+(mobile?' mobile':'');button.dataset.notificationCenter='1';button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-expanded','false');button.innerHTML=bell+'<span>'+t('შეტყობინებები','Notifications')+'</span><b hidden></b>';button.onclick=open;return button;};
     const rail=document.querySelector('.apple-rail-bottom'),menu=document.getElementById('rail-auth-quick-menu');if(rail&&!rail.querySelector('[data-notification-center]'))(menu||rail).prepend(create(false));
@@ -93,10 +101,14 @@
   }
   async function activate(item){
     if(!item)return;await load(false,{action:'read',id:item.id});state.dialog.close();
-    if(item.target_kind==='mission')window.openLinkedMission?.(item.target_id);
+    if(item.target_kind==='mission')await window.openLinkedMission?.(item.target_id,{myMissions:true});
     else if(item.target_kind==='chat')window.openChatModal?.(item.target_id);
     else if(item.target_kind==='profile')window.openPublicProfile?.(item.target_id);
-    else if(item.target_kind==='outing'){if(item.type==='outing_invite'){window.cabinetMissionsSubFilter='friends';if(innerWidth<=768)await window.openMobileMissions?.(true);else window.switchDrawerView?.('my-missions');}else window.openOutingPlanById?.(item.target_id);}
+    else if(item.target_kind==='project')location.assign((en?'/en':'/')+'?community_project='+encodeURIComponent(item.target_id));
+    else if(item.target_kind==='outing'){
+      if(item.type==='outing_invite')await window.openLinkedMission?.('plan_'+item.target_id,{myMissions:true});
+      else window.openOutingPlanById?.(item.target_id);
+    }
   }
   async function open(){
     if(!state.user)return window.openAuthModal?.();

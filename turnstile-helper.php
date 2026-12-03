@@ -21,7 +21,11 @@ function imv_turnstile_result_valid(array $result, string $action): bool {
 
 function imv_turnstile_verify($token, string $action): bool {
     $config = imv_turnstile_config();
-    if ($config['site_key'] === '' || $config['secret_key'] === '' || !is_string($token) || $token === '' || strlen($token) > 2048) return false;
+    if (!is_string($token) || $token === '' || strlen($token) > 2048) return false;
+    if ($config['site_key'] === '' || $config['secret_key'] === '') {
+        error_log('Turnstile Siteverify: missing configuration');
+        return false;
+    }
     $ch = curl_init('https://challenges.cloudflare.com/turnstile/v0/siteverify');
     curl_setopt_array($ch, [
         CURLOPT_POST => true, CURLOPT_POSTFIELDS => http_build_query(['secret' => $config['secret_key'], 'response' => $token]),
@@ -29,7 +33,21 @@ function imv_turnstile_verify($token, string $action): bool {
         CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2,
         CURLOPT_HTTPHEADER => ['Content-Type: application/x-www-form-urlencoded'],
     ]);
-    $body = curl_exec($ch); $status = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    $body = curl_exec($ch);
+    $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $curlError = curl_errno($ch);
+    curl_close($ch);
     $result = is_string($body) ? json_decode($body, true) : null;
-    return $status === 200 && is_array($result) && imv_turnstile_result_valid($result, $action);
+    if ($status !== 200 || !is_array($result)) {
+        error_log(sprintf('Turnstile Siteverify unavailable: HTTP %d, cURL %d', $status, $curlError));
+        return false;
+    }
+    if (imv_turnstile_result_valid($result, $action)) return true;
+    $providerErrors = array_intersect(
+        ['missing-input-secret', 'invalid-input-secret', 'missing-input-response', 'invalid-input-response', 'bad-request', 'timeout-or-duplicate', 'internal-error'],
+        is_array($result['error-codes'] ?? null) ? array_filter($result['error-codes'], 'is_string') : []
+    );
+    $reason = ($result['success'] ?? false) === true ? 'unexpected hostname or action' : (implode(', ', $providerErrors) ?: 'unspecified rejection');
+    error_log('Turnstile Siteverify rejected: ' . $reason);
+    return false;
 }

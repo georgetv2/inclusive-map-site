@@ -17,7 +17,14 @@ function mc_text($value, int $limit = 4000): string { return mb_substr(trim((str
 function mc_save_config(array $config): void { if (!MapsStore::write(CONFIG_PATH, $config)) throw new RuntimeException('შენახვა ვერ მოხერხდა.'); }
 function mc_profile_fields(): array { return ['avatar'=>'ავატარის ბმული','cover_theme'=>'ქავერი','disability_category'=>'საჭიროების კატეგორია','wheelchair_sub_type'=>'ეტლის ქვეკატეგორია','blind_sub_type'=>'მხედველობის დამხმარე საშუალება','other_disability_text'=>'სხვა საჭიროება','wheelchair_type'=>'ეტლის ტიპი','wheelchair_width'=>'ეტლის სიგანე','wheelchair_length'=>'ეტლის სიგრძე','wheelchair_weight'=>'ეტლის წონა','wheelchair_max_ramp'=>'პანდუსის მაქსიმალური დახრა','special_notes'=>'დამატებითი შენიშვნა','languages'=>'ენები','transport_type'=>'ტრანსპორტი','availability_schedule'=>'ხელმისაწვდომობის განრიგი']; }
 function mc_mission_fields(): array { return ['meeting_point'=>'შეხვედრის ადგილი','date_time'=>'თარიღი და დრო','lat'=>'ობიექტის განედი','lng'=>'ობიექტის გრძედი','start_lat'=>'შეხვედრის განედი','start_lng'=>'შეხვედრის გრძედი','assistance_type'=>'დახმარების ტიპი','start_time'=>'დაწყების დრო','end_time'=>'დასრულების დრო','hours_calculated'=>'საათების რაოდენობა','comment'=>'შენიშვნა','contact_method'=>'კავშირის საშუალება','communication_language'=>'ენა','wheelchair_type'=>'ეტლის ტიპი','adapted_vehicle'=>'ადაპტირებული ტრანსპორტი','assistance_animal'=>'დამხმარე ცხოველი','sign_language'=>'ჟესტური ენა','time_flexibility'=>'დროის მოქნილობა','urgency'=>'გადაუდებლობა']; }
-function mc_url(string $url): string { if ($url === '' || preg_match('#^(?:/(?!/)|(?:assets|images|uploads)/)[^<>"\x00-\x20]*$#u', $url)) return $url; if (filter_var($url, FILTER_VALIDATE_URL) && parse_url($url, PHP_URL_SCHEME) === 'https') return $url; throw new InvalidArgumentException('მიუთითეთ საიტის ფაილის ბმული ან HTTPS მისამართი.'); }
+function mc_url(string $url): string {
+    if ($url === '') return '';
+    $decoded = rawurldecode($url);
+    if (!str_contains($decoded, '\\') && !str_starts_with($decoded, '//')
+        && preg_match('#^(?:/(?!/)|(?:assets|images|uploads)/)[^<>"\x00-\x20]*$#u', $url)) return $url;
+    if (str_starts_with($url, 'https://') && maps_security_external_site_url($url) !== null) return $url;
+    throw new InvalidArgumentException('მიუთითეთ საიტის ფაილის ბმული ან HTTPS მისამართი.');
+}
 function mc_coordinate($value, float $max) { if ($value === '') return null; if (!is_numeric($value) || abs((float)$value)>$max) throw new InvalidArgumentException('კოორდინატი არასწორია.'); return (float)$value; }
 function mc_write_record(string $store, string $id, callable $change): void { MapsStore::edit($store, function (&$rows) use ($id, $change) { foreach ($rows as &$row) if ((string)($row['id']??'') === $id) { $change($row); return; } throw new RuntimeException('ჩანაწერი ვერ მოიძებნა.'); }); }
 function mc_business_review(array &$requests, string $id, string $decision, int $placeId): void {
@@ -175,10 +182,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mc_action'])) {
         $order=(int)($_POST['photo_order']??0); $cover=isset($_POST['photo_cover']);
         place_photo_update(function (&$records) use($id,$category,$order,$cover) { $placeId=null; foreach ($records as &$record) if (($record['id']??'')===$id) { if (($record['status']??'')!=='approved') throw new InvalidArgumentException('ფოტო ჯერ დაამტკიცეთ.'); $placeId=(int)$record['place_id']; $record['category']=$category; $record['sort_order']=$order; $record['is_cover']=$cover; } unset($record); if ($placeId===null) throw new RuntimeException('ფოტო ვერ მოიძებნა.'); if ($cover) foreach ($records as &$record) if ((int)$record['place_id']===$placeId&&$record['id']!==$id) $record['is_cover']=false; });
     } elseif ($action === 'place_review') {
-        $place=(string)(int)($_POST['place_id']??0); $user=(string)($_POST['review_user']??'');
+        $place=filter_var($_POST['place_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+        $user=$_POST['review_user']??null;
+        if ($place===false || !maps_security_mission_id($user)) throw new InvalidArgumentException('შეფასების მონაცემები არასწორია.');
         require_once dirname(__DIR__).'/place-review-service.php';
         $categoryQuery=manager_db()->prepare('SELECT category FROM places WHERE id=?');$categoryQuery->execute([$place]);$reviewCategory=$categoryQuery->fetchColumn();if($reviewCategory===false)throw new InvalidArgumentException('ობიექტი ვერ მოიძებნა.');
-        MapsStore::edit(dirname(__DIR__,2).'/.inclusivehub_place_reviews.json',function (&$reviews) use($place,$user,$reviewCategory) { if (!isset($reviews[$place][$user])) throw new RuntimeException('შეფასება ვერ მოიძებნა.'); if (isset($_POST['remove_review'])) { unset($reviews[$place][$user]); if (!$reviews[$place]) unset($reviews[$place]); } else {$choices=[];foreach(['ramp','toilet','space','staff','parking'] as $key){$value=$_POST['rating'][$key]??'unknown';$choices[$key]=$value==='unknown'?null:(filter_var($value,FILTER_VALIDATE_INT)!==false?(int)$value:'invalid');}$next=imv_place_review_choices($choices,(string)$reviewCategory);$reviews[$place][$user]=array_replace($reviews[$place][$user],$next,['updated_at'=>gmdate('c')]);} });
+        $next=null;
+        if (!isset($_POST['remove_review'])) {
+            $choices=[];
+            foreach(['ramp','toilet','space','staff','parking'] as $key){
+                $value=$_POST['rating'][$key]??'unknown';
+                $choices[$key]=$value==='unknown'?null:(filter_var($value,FILTER_VALIDATE_INT)!==false?(int)$value:'invalid');
+            }
+            $next=imv_place_review_choices($choices,(string)$reviewCategory);
+        }
+        try { imv_place_review_save(manager_db(),$place,$user,$next,true); }
+        catch (DomainException $error) { throw new InvalidArgumentException('შეფასება ან მომხმარებელი ვერ მოიძებნა.'); }
     } elseif ($action === 'chat') {
         $body=mc_text($_POST['chat_body']??'',2000);
         MapsStore::edit(CHATS_PATH,function (&$rows) use($id,$body) { $found=false; foreach ($rows as $index=>&$row) if ((string)($row['id']??'')===$id) { $found=true; if (isset($_POST['remove_message'])) unset($rows[$index]); else { $key=array_key_exists('message',$row)?'message':(array_key_exists('text',$row)?'text':'body'); $row[$key]=$body; } } if (!$found) throw new RuntimeException('შეტყობინება ვერ მოიძებნა.'); $rows=array_values($rows); });
@@ -209,5 +228,5 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mc_action'])) {
     } else throw new InvalidArgumentException('მოქმედება არასწორია.');
     $users=MapsStore::read(USERS_PATH);$volunteer_requests=MapsStore::read(REQUESTS_PATH);$places=MapsStore::read(DB_PATH);
     $message='ცვლილება შენახულია.'; $msg_type='success';
- } catch (Throwable $error) { $message=$error instanceof InvalidArgumentException||$error instanceof RuntimeException ? $error->getMessage() : 'შენახვა ვერ შესრულდა.'; $msg_type='error'; error_log('Manager controls: '.$error->getMessage()); }
+ } catch (Throwable $error) { $message=$error instanceof InvalidArgumentException||$error instanceof DomainException ? $error->getMessage() : 'შენახვა ვერ შესრულდა.'; $msg_type='error'; error_log('Manager controls: '.$error->getMessage()); }
 }

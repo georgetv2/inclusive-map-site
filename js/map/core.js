@@ -17,6 +17,21 @@ function setupDesktopMapControlLayout() {
       delete bar.dataset.mapCompact;
       return;
     }
+    // The legacy layout is hidden until the desktop shell mounts. Do not measure it.
+    if (document.documentElement.classList.contains('desktop-shell-enabled') && !document.body.classList.contains('desktop-command-shell')) return;
+    if (document.body.classList.contains('desktop-command-shell')) {
+      for (const key of ['left','right','top','width','min-width']) bar.style.removeProperty(key);
+      if (innerWidth <= 900 && !column.classList.contains('drawer-closed')) {
+        for (const key of ['left','max-width','width','transform']) pill.style.removeProperty(key);
+        return;
+      }
+      const railRight=document.body.classList.contains('palette-rail-expanded')?216:72;
+      const width=column.classList.contains('places-expanded')?Math.max(550,Math.min(760,innerWidth-290)):550;
+      const left=column.classList.contains('drawer-closed')?railRight:Math.min(railRight+16+width,innerWidth-16);
+      const values={left:((left+innerWidth)/2)+'px','max-width':Math.max(160,innerWidth-left-32)+'px',width:'max-content',transform:'translateX(-50%)'};
+      for(const [key,value]of Object.entries(values))if(pill.style.getPropertyValue(key)!==value)pill.style.setProperty(key,value,'important');
+      return;
+    }
     const mapRect = document.querySelector('.map-container').getBoundingClientRect();
     column.style.setProperty('max-width', Math.max(280, innerWidth - rail.getBoundingClientRect().right - 280) + 'px', 'important');
     let left = Math.max(0, mapRect.left, rail.getBoundingClientRect().right);
@@ -50,13 +65,7 @@ function setupDesktopMapControlLayout() {
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setupDesktopMapControlLayout); else setupDesktopMapControlLayout();
 function autoSyncRouteLanguage() {
-  const isEn = window.location.pathname.startsWith('/en') || 
-               window.location.pathname.startsWith('/maps/en') || 
-               document.documentElement.lang === 'en' ||
-               document.cookie.indexOf('lang=en') !== -1 ||
-               localStorage.getItem('inclusivehub_lang') === 'en' ||
-               (window.currentLanguage && window.currentLanguage === 'en');
-  currentLanguage = isEn ? 'en' : 'ge';
+  currentLanguage = document.documentElement.lang === 'en' ? 'en' : 'ge';
   // initializeMapApp translates the DOM after loading category/config data.
 }
 if (document.readyState === 'loading') {
@@ -71,12 +80,12 @@ function setupMapParkingToggle(){
   const button=document.createElement('button');button.id='map-parking-toggle';button.type='button';
   const en=typeof currentLanguage!=='undefined'&&currentLanguage==='en';
   button.innerHTML='<span aria-hidden="true">P</span><span>'+(en?'Accessible parking':'შშმპ პარკირება')+'</span>';
-  button.setAttribute('aria-pressed','false');button.title=en?'Show or hide parking pins':'პარკირების პინების ჩართვა / გამორთვა';
+  button.setAttribute('aria-pressed','false');button.dataset.tooltip=en?'Accessible parking':'შშმპ პარკირება';button.setAttribute('aria-label',button.dataset.tooltip);
   button.onclick=()=>{window.imvParkingPinsEnabled=!window.imvParkingPinsEnabled;button.setAttribute('aria-pressed',String(window.imvParkingPinsEnabled));if(typeof updateVisibleMarkers==='function')updateVisibleMarkers();window.dispatchEvent(new Event('imv:parking-pins-changed'));};
   document.body.append(button);
-  const position=()=>{const desktop=document.querySelector('.map-floating-filter-bar'),mobile=document.getElementById('mobile-quick-controls-v2')||document.querySelector('.active-mobile-map-header');const anchor=innerWidth>768?desktop:mobile;const rect=anchor?.getBoundingClientRect();button.style.left=(rect&&rect.width?rect.left:12)+'px';button.style.top=(rect&&rect.height?rect.bottom+8:132)+'px';};
-  window.imvPositionParkingToggle=position;position();window.addEventListener('resize',position);
-  const bar=document.querySelector('.map-floating-filter-bar');if(bar){new ResizeObserver(position).observe(bar);bar.addEventListener('transitionend',position);}
+  // sensory.css positions this control in both desktop and mobile layouts.
+  // Keep the public hook for existing callers without measuring the search bar.
+  window.imvPositionParkingToggle=()=>{};
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setupMapParkingToggle);else setupMapParkingToggle();
 
@@ -180,13 +189,18 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       // Buildings are visible from zoom 15; initialize them only at that zoom.
       map.on('zoomend', setup3DBuildings);
 
+      // Prepare pins with the base style, before the first completed map frame.
+      // Waiting for `load` starts a second source/sprite/glyph load after the map is visible.
+      map.once('style.load', () => {
+        setupMapboxLayers();
+        if (!localizedStyle) setMapLanguage(currentLanguage);
+        updateVisibleMarkers();
+      });
       map.on('load', () => {
         // Remove map loading placeholder once Mapbox is loaded
         const placeholder = document.getElementById('map-loading-placeholder');
         if (placeholder) placeholder.remove();
 
-        setupMapboxLayers();
-        if (!localizedStyle) setMapLanguage(currentLanguage);
         if (window.innerWidth > 1024) {
           setup3DBuildings();
         }
@@ -211,7 +225,7 @@ if (typeof window.renderCommunityProjectMarkers === 'function') {
       map.on('click', (e) => {
         // If we clicked on a place pin, ignore general click
         const features = map.queryRenderedFeatures(e.point, { 
-          layers: ['unclustered-point', 'selected-place-point'] 
+          layers: ['unclustered-point', 'selected-place-point', 'cluster-count']
         });
         if (features && features.length > 0) return;
 
@@ -231,8 +245,47 @@ if (typeof window.renderCommunityProjectMarkers === 'function') {
     }
 
     // Lightweight GPU pin sprites for individual and selected places.
-    function registerCategoryPinImages() {
-      const specs={cafe:'cafe',culture:'culture',medical:'medical',hotel:'hotel',shop:'shop',services:'services',transport:'transport',parking:'parking',park:'park',tourism:'tourism',barrier:'barrier',other:'other'};
+    function drawReferenceMapPin(ctx,filled,halo=false){
+      ctx.beginPath();ctx.moveTo(24,2);
+      ctx.bezierCurveTo(12.95,2,4,10.95,4,22);
+      ctx.bezierCurveTo(4,33,13,42,24,50);
+      ctx.bezierCurveTo(35,42,44,33,44,22);
+      ctx.bezierCurveTo(44,10.95,35.05,2,24,2);ctx.closePath();
+      if(halo){ctx.strokeStyle='#e7681459';ctx.lineWidth=8;ctx.shadowColor='#0003';ctx.shadowBlur=4;ctx.shadowOffsetY=2;ctx.stroke();ctx.shadowColor='transparent';ctx.shadowOffsetY=0;}
+      ctx.fillStyle=filled?'#e76814':'#fff';ctx.fill();ctx.strokeStyle='#e76814';ctx.lineWidth=filled?2.4:3;ctx.lineJoin='round';ctx.stroke();
+      if(filled&&!halo){ctx.beginPath();ctx.arc(24,22,16.8,0,Math.PI*2);ctx.strokeStyle='#fff';ctx.lineWidth=1.8;ctx.stroke();}
+    }
+    const categoryPinHoverScale = 1.28;
+    const categoryPinKinds = new Map([
+      ['cafe', 'cafe'], ['restaurant', 'cafe'], ['museum', 'culture'],
+      ['cinema', 'culture'], ['theatre', 'culture'], ['entertainment', 'culture'],
+      ['kids_activity', 'culture'], ['library', 'culture'], ['school', 'culture'],
+      ['kindergarten', 'culture'], ['pharmacy', 'medical'], ['clinic', 'medical'],
+      ['dentist', 'medical'], ['hospital', 'medical'], ['hotel', 'hotel'],
+      ['shop', 'shop'], ['mall', 'shop'], ['beauty', 'shop'],
+      ['bank', 'services'], ['exchange', 'services'], ['notary', 'services'],
+      ['metro', 'transport'], ['transport', 'transport'], ['train_station', 'transport'],
+      ['parking', 'parking'], ['park', 'park'], ['tourism', 'tourism'],
+      ['barrier', 'barrier'],
+    ]);
+
+    function categoryPinImageId(kind, selected, verified) {
+      return 'ih-category-pin-' + (selected ? 'selected-' : '') + kind + (verified ? '-verified' : '');
+    }
+
+    function categoryPinExpression(selected) {
+      const cases = [...categoryPinKinds].flatMap(([category, kind]) => [
+        category, categoryPinImageId(kind, selected, false)
+      ]);
+      return ['concat', ['match', ['get','category'], ...cases, categoryPinImageId('other', selected, false)],
+        ['case', ['==',['get','verified'],true], '-verified', '']];
+    }
+
+    function registerCategoryPinImages(pinSize) {
+      const mapCanvas = map.getCanvas();
+      const deviceScale = mapCanvas.clientWidth ? mapCanvas.width / mapCanvas.clientWidth : window.devicePixelRatio || 1;
+      const kinds = new Set([...categoryPinKinds.values(), 'other']);
+      const hoverImages = new Map();
       const glyph=(c,g,color)=>{c.save();c.strokeStyle=color;c.fillStyle=color;c.lineWidth=2.15;c.lineCap='round';c.lineJoin='round';
         if(g==='cafe'){c.strokeRect(15,17,14,11);c.beginPath();c.arc(30,21.5,4,-Math.PI/2,Math.PI/2);c.stroke();c.beginPath();c.moveTo(14,31);c.lineTo(32,31);c.stroke()}
         else if(g==='medical'){c.fillRect(21,13,6,20);c.fillRect(14,20,20,6)}
@@ -244,26 +297,27 @@ if (typeof window.renderCommunityProjectMarkers === 'function') {
         else if(g==='tourism'){c.beginPath();c.arc(24,23,10,0,Math.PI*2);c.stroke();c.beginPath();c.ellipse(24,23,4,10,0,0,Math.PI*2);c.stroke();c.beginPath();c.moveTo(14,23);c.lineTo(34,23);c.stroke()}
         else if(g==='barrier'){c.beginPath();c.moveTo(24,12);c.lineTo(35,32);c.lineTo(13,32);c.closePath();c.stroke();c.beginPath();c.moveTo(24,19);c.lineTo(24,25);c.stroke();c.beginPath();c.arc(24,29,1.3,0,Math.PI*2);c.fill()}
         else{c.beginPath();c.moveTo(13,19);c.lineTo(24,12);c.lineTo(35,19);c.stroke();c.beginPath();c.moveTo(16,20);c.lineTo(16,32);c.moveTo(21,20);c.lineTo(21,32);c.moveTo(27,20);c.lineTo(27,32);c.moveTo(32,20);c.lineTo(32,32);c.moveTo(13,33);c.lineTo(35,33);c.stroke()}c.restore()};
-      Object.entries(specs).forEach(([name,icon])=>{
-        [false,true].forEach(selected=>{
-          const id='ih-category-pin-'+(selected?'selected-':'')+name;
-          if(map.hasImage(id))return;
-          const cv=document.createElement('canvas');cv.width=96;cv.height=116;
-          const c=cv.getContext('2d');c.scale(2,2);
-          // Cached once per category: vivid fill and a high-contrast white glyph.
-          const color=({cafe:'#d96612',culture:'#7c3aed',medical:'#dc3545',hotel:'#5755cf',shop:'#c44983',services:'#2563b5',transport:'#087fa8',parking:'#0284c7',park:'#168257',tourism:'#087f8c',barrier:'#d04532',other:'#52667d'})[name];
-          c.beginPath();c.moveTo(24,3);c.bezierCurveTo(12,3,4,11,4,23);
-          c.bezierCurveTo(4,34,15,43,22,53);c.quadraticCurveTo(24,56,26,53);
-          c.bezierCurveTo(33,43,44,34,44,23);c.bezierCurveTo(44,11,36,3,24,3);c.closePath();
-          // Bake the soft category-colored halo into the cached sprite once.
-          c.shadowColor=color+'99';c.shadowBlur=6;c.shadowOffsetY=1;
-          c.fillStyle=color;c.fill();c.shadowColor='transparent';
-          c.strokeStyle=color;c.globalAlpha=.3;c.lineWidth=6;c.stroke();c.globalAlpha=1;
-          if(selected){c.strokeStyle='#0f172a';c.lineWidth=2;c.stroke();}
-          glyph(c,icon,'#fff');
-          map.addImage(id,c.getImageData(0,0,cv.width,cv.height),{pixelRatio:2});
-        });
+      kinds.forEach(icon=>{
+        [false,true].forEach(selected=>[false,true].forEach(verified=>{
+          const id = categoryPinImageId(icon, selected, verified);
+          // Rasterize near the displayed device size so Mapbox's texture sampling retains the antialiased edges.
+          const targetScale = pinSize * (selected ? categoryPinHoverScale : 1) * deviceScale;
+          const units = Math.max(1, Math.round(targetScale * 6));
+          const pixelRatio = units / 6;
+          const cv = document.createElement('canvas');
+          cv.width = 8 * units;
+          cv.height = 9 * units;
+          const c = cv.getContext('2d', {willReadFrequently:true});
+          c.scale(pixelRatio, pixelRatio);
+          drawReferenceMapPin(c,selected);
+          glyph(c,icon,selected?'#fff':'#292928');
+          if(verified){c.beginPath();c.arc(39,9,7.2,0,Math.PI*2);c.fillStyle='#352db2';c.fill();c.strokeStyle='#fff';c.lineWidth=2;c.stroke();c.beginPath();c.moveTo(35.6,9);c.lineTo(38,11.3);c.lineTo(42.4,6.9);c.lineWidth=1.7;c.lineCap='round';c.stroke();}
+          const pixels = c.getImageData(0,0,cv.width,cv.height);
+          if (!map.hasImage(id)) map.addImage(id,pixels,{pixelRatio});
+          if (selected) hoverImages.set(id, pixels);
+        }));
       });
+      return hoverImages;
     }
 
     function setupMapboxLayers() {
@@ -271,9 +325,12 @@ if (typeof window.renderCommunityProjectMarkers === 'function') {
         map.addSource('places-src', {
           type: 'geojson',
           data: { type: 'FeatureCollection', features: [] },
-          cluster: false,
-          buffer: 16,
-          maxzoom: 12
+          cluster: true,
+          clusterRadius: 48,
+          clusterMinPoints: 2,
+          clusterMaxZoom: 15,
+          buffer: 64,
+          maxzoom: 16
         });
 
         map.addSource('selected-place-src', {
@@ -281,17 +338,49 @@ if (typeof window.renderCommunityProjectMarkers === 'function') {
           data: { type: 'FeatureCollection', features: [] }
         });
 
-        registerCategoryPinImages();
-
-        const categoryPinImage=['match',['get','category'],'cafe','ih-category-pin-cafe','restaurant','ih-category-pin-cafe','museum','ih-category-pin-culture','cinema','ih-category-pin-culture','theatre','ih-category-pin-culture','entertainment','ih-category-pin-culture','kids_activity','ih-category-pin-culture','library','ih-category-pin-culture','school','ih-category-pin-culture','kindergarten','ih-category-pin-culture','pharmacy','ih-category-pin-medical','clinic','ih-category-pin-medical','dentist','ih-category-pin-medical','hospital','ih-category-pin-medical','hotel','ih-category-pin-hotel','shop','ih-category-pin-shop','mall','ih-category-pin-shop','beauty','ih-category-pin-shop','bank','ih-category-pin-services','exchange','ih-category-pin-services','notary','ih-category-pin-services','metro','ih-category-pin-transport','transport','ih-category-pin-transport','train_station','ih-category-pin-transport','parking','ih-category-pin-parking','park','ih-category-pin-park','tourism','ih-category-pin-tourism','barrier','ih-category-pin-barrier','ih-category-pin-other'];
         const volunteerPinSize=Number(window.siteConfig?.managed_ui?.design?.volunteer_pin_size);
         // Match the volunteer marker's screen size at every zoom level.
-        const pinSize=(volunteerPinSize>=24&&volunteerPinSize<=56?volunteerPinSize:34)/48;
+        const pinSize=(volunteerPinSize>=24&&volunteerPinSize<=56?volunteerPinSize:34)*.82/48;
+        const hoverImages = registerCategoryPinImages(pinSize);
+        for(const active of [false,true]){
+          const id=active?'ih-cluster-pin-hover':'ih-cluster-pin';if(map.hasImage(id))continue;
+          // Include transparent space around the complete halo and shadow.
+          const canvas=document.createElement('canvas');canvas.width=128;canvas.height=144;
+          const ctx=canvas.getContext('2d', {willReadFrequently:true});ctx.scale(2,2);
+          ctx.beginPath();ctx.moveTo(32,10);ctx.bezierCurveTo(20.95,10,12,18.95,12,30);
+          ctx.bezierCurveTo(12,41.05,22,51,32,58);
+          ctx.bezierCurveTo(42,51,52,41.05,52,30);
+          ctx.bezierCurveTo(52,18.95,43.05,10,32,10);ctx.closePath();
+          ctx.shadowColor='#0002';ctx.shadowBlur=4;ctx.shadowOffsetY=2;
+          ctx.strokeStyle='#e8b78e';ctx.lineWidth=10;ctx.lineJoin='round';ctx.stroke();
+          ctx.shadowColor='transparent';ctx.fillStyle='#e76814';ctx.fill();
+          map.addImage(id,ctx.getImageData(0,0,128,144),{pixelRatio:2});
+        }
+        map.addLayer({
+          id:'cluster-count',type:'symbol',source:'places-src',filter:['has','point_count'],
+          layout:{'icon-image':'ih-cluster-pin','icon-size':.8,'icon-anchor':'bottom','icon-offset':[0,14],'icon-allow-overlap':true,'icon-ignore-placement':true,
+            'text-field':['get','point_count_abbreviated'],'text-font':['DIN Offc Pro Bold','Arial Unicode MS Bold'],'text-size':14,
+            'text-anchor':'center','text-offset':[0,-1.6],'text-allow-overlap':true,'text-ignore-placement':true},
+          paint:{'text-color':'#fff'}
+        });
+        if(!map.imvClusterHandlersBound){
+          map.imvClusterHandlersBound=true;
+          map.on('click','cluster-count',event=>{
+            const feature=event.features?.[0],source=map.getSource('places-src');if(!feature||!source)return;
+            source.getClusterExpansionZoom(feature.properties.cluster_id,(error,zoom)=>{
+              if(error||source!==map.getSource('places-src')||!Number.isFinite(zoom))return;
+              map.easeTo({center:feature.geometry.coordinates,zoom:Math.min(map.getMaxZoom(),zoom),duration:350});
+            });
+          });
+          map.on('mouseenter','cluster-count',event=>{map.getCanvas().style.cursor='pointer';const id=event.features?.[0]?.properties.cluster_id;if(id==null)return;const active=['==',['get','cluster_id'],id];map.setLayoutProperty('cluster-count','icon-image',['case',active,'ih-cluster-pin-hover','ih-cluster-pin']);map.setPaintProperty('cluster-count','text-color','#fff');});
+          map.on('mouseleave','cluster-count',()=>{map.getCanvas().style.cursor='';if(map.getLayer('cluster-count')){map.setLayoutProperty('cluster-count','icon-image','ih-cluster-pin');map.setPaintProperty('cluster-count','text-color','#fff');}});
+        }
+
         // GPU-rendered category pins; the selected place uses its own small source.
         map.addLayer({
-          id:'unclustered-point',type:'symbol',source:'places-src',
+          id:'unclustered-point',type:'symbol',source:'places-src',filter:['!',['has','point_count']],
           layout:{
-            'icon-image':categoryPinImage,
+            'icon-image':categoryPinExpression(false),
             'icon-size':pinSize,
             'icon-anchor':'bottom','icon-allow-overlap':true,'icon-ignore-placement':true,
             'symbol-sort-key':0
@@ -299,9 +388,8 @@ if (typeof window.renderCommunityProjectMarkers === 'function') {
         });
         map.addLayer({
           id:'selected-place-point',type:'symbol',source:'selected-place-src',
-          layout:{'icon-image':['concat','ih-category-pin-selected-',
-            ['match',['get','category'],'cafe','cafe','restaurant','cafe','museum','culture','cinema','culture','theatre','culture','entertainment','culture','kids_activity','culture','library','culture','school','culture','kindergarten','culture','pharmacy','medical','clinic','medical','dentist','medical','hospital','medical','hotel','hotel','shop','shop','mall','shop','beauty','shop','bank','services','exchange','services','notary','services','metro','transport','transport','transport','train_station','transport','parking','parking','park','park','tourism','tourism','barrier','barrier','other']],
-            'icon-size':pinSize,
+          layout:{'icon-image':categoryPinExpression(true),
+            'icon-size':pinSize*categoryPinHoverScale,
             'icon-anchor':'bottom','icon-allow-overlap':true,'icon-ignore-placement':true}
         });
 
@@ -347,19 +435,75 @@ if (typeof window.renderCommunityProjectMarkers === 'function') {
         map.on('click', 'unclustered-point', handlePlacePinClick);
         map.on('click', 'selected-place-point', handlePlacePinClick);
 
-        // Native Mapbox Hover Handlers
-        map.on('mouseenter', 'unclustered-point', () => {
-          map.getCanvas().style.cursor = 'pointer';
-        });
-        map.on('mouseleave', 'unclustered-point', () => {
-          map.getCanvas().style.cursor = '';
-        });
-        map.on('mouseenter', 'selected-place-point', () => {
-          map.getCanvas().style.cursor = 'pointer';
-        });
-        map.on('mouseleave', 'selected-place-point', () => {
-          map.getCanvas().style.cursor = '';
-        });
+        if(!map.imvPlaceHoverHandlersBound){
+          map.imvPlaceHoverHandlersBound=true;
+          let hoverMarker, hoveredId, hoveredLayer;
+          const clear = () => {
+            hoverMarker?.remove();
+            hoverMarker = null;
+            hoveredId = null;
+            hoveredLayer = null;
+            map.getCanvas().style.cursor = '';
+          };
+          const hover = (event, layer) => {
+            if (!matchMedia('(hover:hover)').matches || map.isMoving()) return;
+            const feature = event.features?.[0];
+            if (!feature) return;
+            const {id, category: categoryId, verified} = feature.properties;
+            if (hoveredId === id && hoveredLayer === layer) return;
+            clear();
+            const place = (typeof places !== 'undefined' ? places : []).find(p => String(p.id) === String(id)) ||
+              (window.imvTourismMapPlaces || []).find(p => String(p.id) === String(id));
+            if (!place) return;
+            map.getCanvas().style.cursor = 'pointer';
+            hoveredId = id;
+            hoveredLayer = layer;
+
+            const selected = layer === 'selected-place-point';
+            const size = pinSize * categoryPinHoverScale;
+            const marker = document.createElement('div');
+            marker.className = 'place-pin-hover';
+            marker.setAttribute('aria-hidden', 'true');
+            marker.style.width = (48 * size) + 'px';
+            marker.style.height = (54 * size) + 'px';
+            if (event.point.x + 205 > map.getCanvas().clientWidth) marker.classList.add('place-pin-hover-left');
+
+            if (!selected) {
+              const kind = categoryPinKinds.get(categoryId) || 'other';
+              const pixels = hoverImages.get(categoryPinImageId(kind, true, verified === true));
+              const art = document.createElement('canvas');
+              art.className = 'place-pin-hover-art';
+              art.width = pixels.width;
+              art.height = pixels.height;
+              art.getContext('2d').putImageData(pixels, 0, 0);
+              marker.append(art);
+            }
+
+            const en = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
+            const label = document.createElement('div');
+            label.className = 'place-pin-hover-label';
+            const title = document.createElement('strong');
+            title.textContent = en ? (place.titleEN || place.titleGE) : (place.titleGE || place.titleEN);
+            label.append(title);
+            const category = typeof rawCategories !== 'undefined' ? rawCategories.find(c => c.id === place.category) : null;
+            if (category) {
+              const subtitle = document.createElement('span');
+              subtitle.textContent = getCategoryLabelWithoutEmoji(en ? category.nameEN : category.nameGE);
+              label.append(subtitle);
+            }
+            marker.append(label);
+            // Keep the visible tip fixed as the icon scales up above it.
+            const tipOffset = selected ? 0 : (54 - 51.2) * (size - pinSize);
+            hoverMarker = new mapboxgl.Marker({element: marker, anchor: 'bottom', offset: [0, tipOffset]})
+              .setLngLat(feature.geometry.coordinates).addTo(map);
+          };
+          for (const layer of ['unclustered-point', 'selected-place-point']) {
+            map.on('mousemove', layer, event => hover(event, layer));
+            map.on('mouseleave', layer, () => { if (hoveredLayer === layer) clear(); });
+          }
+          map.on('click',clear);
+          map.on('movestart',clear);map.on('style.load',clear);
+        }
       }
     }
 

@@ -1,3 +1,15 @@
+// Treat names, contact details and identifiers as data in HTML templates.
+function cabinetEscape(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function cabinetJsArgument(value) {
+  return cabinetEscape(JSON.stringify(String(value ?? '')));
+}
+function cabinetImage(value) {
+  try { const u = new URL(String(value || '/hub_logo.png'), location.origin); return /^https?:$/.test(u.protocol) ? cabinetEscape(u.href) : '/hub_logo.png'; }
+  catch { return '/hub_logo.png'; }
+}
+
 function formatMissionDateTime(dateStr, language = currentLanguage, now = new Date()) {
   const isGe = language !== 'en';
   const missing = isGe ? 'მითითებული არ არის' : 'Not specified';
@@ -60,6 +72,7 @@ function renderCabinetMobileImpact() {
 let cabinetMobileFriends = null;
 let cabinetMobileFriendsUser = '';
 let cabinetMobileFriendsRequest = 0;
+let cabinetMobileProfileLoading = false;
 let cabinetMobileFriendsExpanded = false;
 let cabinetMobileProfileData = null;
 let cabinetMobileProfileUser = '';
@@ -109,11 +122,12 @@ function renderCabinetMobileCollection(kind) {
     const name = kind === 'visits' ? (isGe ? item.titleGE || item.titleEN : item.titleEN || item.titleGE) || `${isGe ? 'ადგილი' : 'Place'} #${item.id}` : item.title;
     const detail = kind === 'visits' ? '' : (item.city || '');
     const photo = kind === 'visits' ? item.photo : item.photo_path;
-    return `<div class="cabinet-mobile-collection-row"><span class="cabinet-mobile-collection-thumb">${photo ? `<img src="${safePublicProfileImage(photo)}" alt="" loading="lazy">` : '•'}</span><span class="cabinet-mobile-collection-copy"><strong>${e(name)}</strong>${detail ? `<small>${e(detail)}</small>` : ''}</span></div>`;
+    return `<div class="cabinet-mobile-collection-row"><span class="cabinet-mobile-collection-thumb">${photo ? `<img src="${safePublicProfileImage(photo)}" ${kind==='visits'?`data-visit-photo="${e(item.id)}"`:''} alt="" loading="lazy">` : '•'}</span><span class="cabinet-mobile-collection-copy"><strong>${e(name)}</strong>${detail ? `<small>${e(detail)}</small>` : ''}</span></div>`;
   }).join('');
   container.hidden = !expanded;
   if (!expanded) container.innerHTML = '';
   else mountCabinetMobileCarousel(container, 'cabinet-mobile-collection-list', rows || `<p>${isGe ? 'ჯერ არაფერია დამატებული.' : 'Nothing added yet.'}</p>`, title);
+  if(kind==='visits'&&expanded&&typeof window.configureVisitPhoto==='function')container.querySelectorAll('[data-visit-photo]').forEach(image=>{const item=items.find(p=>String(p.id)===image.dataset.visitPhoto);if(item)window.configureVisitPhoto(image,item);});
 }
 
 function toggleCabinetMobileOverview(target) {
@@ -130,22 +144,26 @@ function toggleCabinetMobileOverview(target) {
   });
 }
 
-async function loadCabinetMobileFriends() {
+async function loadCabinetMobileFriends({background = false} = {}) {
   const userId = String(currentUser?.id || '');
   if (!userId || !document.getElementById('cabinet-mobile-friends')) return;
+  if (background && cabinetMobileProfileLoading) return;
+  cabinetMobileProfileLoading = true;
   if (cabinetMobileFriendsUser !== userId) {
     cabinetMobileFriendsExpanded = true;
     cabinetMobileListsExpanded.visits = false;
     cabinetMobileListsExpanded.projects = false;
   }
   const overviewStats = document.getElementById('cabinet-mobile-overview-stats');
-  if (overviewStats) overviewStats.hidden = true;
+  if (overviewStats && !background) overviewStats.hidden = true;
   const request = ++cabinetMobileFriendsRequest;
   try {
     const response = await fetch(`/get_public_profile.php?code=${encodeURIComponent(userId)}`, {cache:'no-store'});
     const data = await response.json();
     if (request !== cabinetMobileFriendsRequest || String(currentUser?.id || '') !== userId) return;
     if (!data.success || !data.profile?.is_own) throw new Error('Profile unavailable');
+    if (background && cabinetMobileProfileUser === userId &&
+        JSON.stringify(cabinetMobileProfileData) === JSON.stringify(data.profile)) return;
     cabinetMobileFriendsUser = userId;
     cabinetMobileFriends = data.profile.social?.friends || [];
     cabinetMobileProfileUser = userId;
@@ -182,16 +200,33 @@ async function loadCabinetMobileFriends() {
     renderCabinetMobileCollection('projects');
   } catch (_) {
     if (request !== cabinetMobileFriendsRequest || String(currentUser?.id || '') !== userId) return;
+    if (background && cabinetMobileProfileUser === userId && cabinetMobileProfileData) return;
     const container = document.getElementById('cabinet-mobile-friends');
     if (container) {
       container.innerHTML = `<button type="button" class="cabinet-mobile-friends-retry">${currentLanguage === 'ge' ? 'მეგობრების ჩატვირთვა — ხელახლა ცდა' : 'Load friends — try again'}</button>`;
       container.querySelector('button').addEventListener('click', loadCabinetMobileFriends);
     }
+  } finally {
+    if (request === cabinetMobileFriendsRequest) cabinetMobileProfileLoading = false;
   }
 }
 
+function refreshVisibleCabinet() {
+  const cabinet = document.getElementById('cabinet-modal');
+  if (document.hidden || innerWidth > 768 || !cabinet?.classList.contains('active') ||
+      cabinet.classList.contains('is-profile-editing')) return;
+  void loadCabinetMobileFriends({background:true});
+}
+setInterval(refreshVisibleCabinet, 10000);
+document.addEventListener('visibilitychange', refreshVisibleCabinet);
+
 function updateCabinetLanguage(lang = currentLanguage) {
+  if(typeof window.loadAccessibilityContributions==='function')window.loadAccessibilityContributions();
   const isGe = lang === 'ge';
+  document.querySelectorAll('[data-community-contributions-title]').forEach(el=>el.textContent=isGe?'ჩემ მიერ დამატებული ადაპტაციები':'My accessibility contributions');
+  document.querySelectorAll('[data-verification-program-title]').forEach(el=>el.textContent=isGe?'ადაპტაციის გადამოწმების პროგრამა':'Accessibility verification programme');
+  document.querySelectorAll('[data-verification-program-body]').forEach(el=>el.textContent=isGe?'Verify-ში შეარჩიე ობიექტი რუკაზე და გააგზავნე შემოწმება. პროგრამის განაცხადები Verify-ში ინახება.':'Choose a place on the Verify map and submit a check. Programme submissions are kept in Verify.');
+  document.querySelectorAll('[data-verification-program-link]').forEach(el=>el.textContent=isGe?'ადაპტაციის გადამოწმება':'Check accessibility');
   document.querySelectorAll('#cabinet-mobile-overview-stats span').forEach((label, index) => {
     label.textContent = (isGe ? ['მეგობარი', 'ვიზიტი', 'პროექტი'] : ['Friends', 'Visits', 'Projects'])[index];
   });
@@ -296,31 +331,21 @@ function updateCabinetLanguage(lang = currentLanguage) {
   if (sidebarTxtPending) sidebarTxtPending.innerHTML = isGe ? '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #f59e0b; vertical-align: middle;">schedule</span> მოლოდინში' : '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #f59e0b; vertical-align: middle;">schedule</span> Pending';
 
   const sidebarTxtCompleted = document.getElementById('sidebar-txt-completed');
-  if (sidebarTxtCompleted) sidebarTxtCompleted.innerHTML = isGe ? '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #64748b; vertical-align: middle;">task_alt</span> შესრულებული' : '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #64748b; vertical-align: middle;">task_alt</span> Completed';
+  if (sidebarTxtCompleted) sidebarTxtCompleted.innerHTML = isGe ? '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #737373; vertical-align: middle;">task_alt</span> შესრულებული' : '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #737373; vertical-align: middle;">task_alt</span> Completed';
 
-  const txtSubfilterOffered = document.getElementById('txt-subfilter-offered');
-  if (txtSubfilterOffered) {
-    if (isVolunteer) {
-      txtSubfilterOffered.innerHTML = isGe ? '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #eab308; vertical-align: middle;">waving_hand</span> შეთავაზებები' : '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #eab308; vertical-align: middle;">waving_hand</span> Offers';
-    } else {
-      txtSubfilterOffered.innerHTML = isGe ? '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #eab308; vertical-align: middle;">waving_hand</span> შეთავაზებები' : '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #eab308; vertical-align: middle;">waving_hand</span> Offers';
-    }
+  const missionTabLabels = {
+    offered: isGe ? 'შეთავაზებები' : 'Offers',
+    active: isVolunteer ? (isGe ? 'ჩემი მისიები' : 'My Missions') : (isGe ? 'დადასტურებული' : 'Confirmed'),
+    pending: isGe ? 'მოლოდინში' : 'Pending',
+    completed: isGe ? 'შესრულებული' : 'Completed',
+    cancelled: isGe ? 'გაუქმებული' : 'Cancelled',
+    friends: isGe ? 'მეგობრები' : 'Friends',
+    tours: isGe ? 'ტურები' : 'Tours'
+  };
+  for (const [status, label] of Object.entries(missionTabLabels)) {
+    const title = document.getElementById('txt-subfilter-' + status);
+    if (title) title.textContent = label;
   }
-
-  const txtSubfilterActive = document.getElementById('txt-subfilter-active');
-  if (txtSubfilterActive) {
-    if (isVolunteer) {
-      txtSubfilterActive.innerHTML = isGe ? '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #16a34a; vertical-align: middle;">check_circle</span> ჩემი მისიები' : '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #16a34a; vertical-align: middle;">check_circle</span> My Missions';
-    } else {
-      txtSubfilterActive.innerHTML = isGe ? '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #16a34a; vertical-align: middle;">check_circle</span> დადასტურებული' : '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #16a34a; vertical-align: middle;">check_circle</span> Confirmed';
-    }
-  }
-
-  const txtSubfilterPending = document.getElementById('txt-subfilter-pending');
-  if (txtSubfilterPending) txtSubfilterPending.innerHTML = isGe ? '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #f59e0b; vertical-align: middle;">schedule</span> მოლოდინში' : '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #f59e0b; vertical-align: middle;">schedule</span> Pending';
-
-  const txtSubfilterCompleted = document.getElementById('txt-subfilter-completed');
-  if (txtSubfilterCompleted) txtSubfilterCompleted.innerHTML = isGe ? '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #64748b; vertical-align: middle;">task_alt</span> შესრულებული' : '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #64748b; vertical-align: middle;">task_alt</span> Completed';
 
   // Profile View Card Title & Edit Button
   const txtCabinetPersonalInfo = document.getElementById('txt-cabinet-personal-info');
@@ -461,7 +486,7 @@ async function renderCabinet(more = false, quiet = false) {
     const isVol = currentUser.role === 'volunteer';
     sidebarUserRole.innerHTML = isVol
       ? `<span style="padding: 3px 10px; border-radius: 10px; font-size: 0.72rem; font-weight: 600; background: rgba(16, 185, 129, 0.12); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.25); display: inline-flex; align-items: center; gap: 4px;">${currentLanguage === 'ge' ? '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #16a34a; vertical-align: middle;">volunteer_activism</span> მოხალისე' : '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #16a34a; vertical-align: middle;">volunteer_activism</span> Volunteer'}</span>`
-      : `<span style="padding: 3px 10px; border-radius: 10px; font-size: 0.72rem; font-weight: 600; background: rgba(2, 132, 199, 0.12); color: #0284c7; border: 1px solid rgba(2, 132, 199, 0.25); display: inline-flex; align-items: center; gap: 4px;">${currentLanguage === 'ge' ? '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #0284c7; vertical-align: middle;">person</span> ბენეფიციარი' : '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #0284c7; vertical-align: middle;">person</span> Beneficiary'}</span>`;
+      : `<span style="padding: 3px 10px; border-radius: 10px; font-size: 0.72rem; font-weight: 600; background: rgba(218,80,11, 0.12); color: #da500b; border: 1px solid var(--palette-line,#e7e7e4); display: inline-flex; align-items: center; gap: 4px;">${currentLanguage === 'ge' ? '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #da500b; vertical-align: middle;">person</span> ბენეფიციარი' : '<span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #da500b; vertical-align: middle;">person</span> Beneficiary'}</span>`;
   }
 
   if (nameEl) nameEl.textContent = currentUser.full_name || currentUser.name || '';
@@ -487,20 +512,20 @@ async function renderCabinet(more = false, quiet = false) {
     let html = `
       <div style="display: flex; flex-direction: column; gap: 10px; font-family: var(--font-firago); font-size: 0.86rem; box-sizing: border-box; padding: 4px 0;">
         <div style="display: flex; align-items: center; border: none; padding: 2px 0;">
-          <span style="width: 140px; font-weight: 600; color: #64748b; flex-shrink: 0;">${isGe ? 'ელ-ფოსტა:' : 'Email:'}</span>
-          <span style="font-weight: 500; color: var(--heading, #0f172a); word-break: break-all;">${userObj.email || '-'}</span>
+          <span style="width: 140px; font-weight: 600; color: #737373; flex-shrink: 0;">${isGe ? 'ელ-ფოსტა:' : 'Email:'}</span>
+          <span style="font-weight: 500; color: var(--heading, #171717); word-break: break-all;">${userObj.email || '-'}</span>
         </div>
         <div style="display: flex; align-items: center; border: none; padding: 2px 0;">
-          <span style="width: 140px; font-weight: 600; color: #64748b; flex-shrink: 0;">${isGe ? 'ტელეფონი:' : 'Phone:'}</span>
-          <span style="font-weight: 500; color: var(--heading, #0f172a);">${userObj.phone || '-'}</span>
+          <span style="width: 140px; font-weight: 600; color: #737373; flex-shrink: 0;">${isGe ? 'ტელეფონი:' : 'Phone:'}</span>
+          <span style="font-weight: 500; color: var(--heading, #171717);">${cabinetEscape(userObj.phone || '-')}</span>
         </div>
         <div style="display: flex; align-items: center; border: none; padding: 2px 0;">
-          <span style="width: 140px; font-weight: 600; color: #64748b; flex-shrink: 0;">${isGe ? 'ასაკი:' : 'Age:'}</span>
-          <span style="font-weight: 500; color: var(--heading, #0f172a);">${userObj.age ? userObj.age + (isGe ? ' წლის' : ' yrs') : '-'}</span>
+          <span style="width: 140px; font-weight: 600; color: #737373; flex-shrink: 0;">${isGe ? 'ასაკი:' : 'Age:'}</span>
+          <span style="font-weight: 500; color: var(--heading, #171717);">${userObj.age ? userObj.age + (isGe ? ' წლის' : ' yrs') : '-'}</span>
         </div>
         <div style="display: flex; align-items: flex-start; border: none; padding: 2px 0;">
-          <span style="width: 140px; font-weight: 600; color: #64748b; flex-shrink: 0;">${isGe ? 'ჩემს შესახებ:' : 'About me:'}</span>
-          <span style="font-weight: 500; color: var(--heading, #0f172a); flex: 1; line-height: 1.45;">${userObj.bio || '-'}</span>
+          <span style="width: 140px; font-weight: 600; color: #737373; flex-shrink: 0;">${isGe ? 'ჩემს შესახებ:' : 'About me:'}</span>
+          <span style="font-weight: 500; color: var(--heading, #171717); flex: 1; line-height: 1.45;">${cabinetEscape(userObj.bio || '-')}</span>
         </div>
       </div>
     `;
@@ -514,11 +539,11 @@ async function renderCabinet(more = false, quiet = false) {
           <div style="display: flex; gap: 12px;">
             <div style="flex: 1; padding: 10px 12px; border-radius: 12px; background: rgba(34, 197, 94, 0.06); text-align: center; border: 1px solid rgba(34, 197, 94, 0.15);">
               <div style="font-size: 1.2rem; font-weight: 800; color: #16a34a;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 16px; vertical-align: middle; margin-right: 2px;">schedule</span> ${volHours} ${isGe ? 'სთ' : 'hrs'}</div>
-              <div style="font-size: 0.74rem; color: #64748b; font-weight: 600; margin-top: 2px;">${isGe ? 'გატარებული დრო' : 'Time spent'}</div>
+              <div style="font-size: 0.74rem; color: #737373; font-weight: 600; margin-top: 2px;">${isGe ? 'გატარებული დრო' : 'Time spent'}</div>
             </div>
-            <div style="flex: 1; padding: 10px 12px; border-radius: 12px; background: rgba(2, 132, 199, 0.06); text-align: center; border: 1px solid rgba(2, 132, 199, 0.15);">
-              <div style="font-size: 1.2rem; font-weight: 800; color: #0284c7;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 16px; vertical-align: middle; margin-right: 2px;">task_alt</span> ${missions}</div>
-              <div style="font-size: 0.74rem; color: #64748b; font-weight: 600; margin-top: 2px;">${isGe ? 'შესრულებული მისია' : 'Completed missions'}</div>
+            <div style="flex: 1; padding: 10px 12px; border-radius: 12px; background: rgba(218,80,11, 0.06); text-align: center; border: 1px solid var(--palette-line,#e7e7e4);">
+              <div style="font-size: 1.2rem; font-weight: 800; color: #da500b;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 16px; vertical-align: middle; margin-right: 2px;">task_alt</span> ${missions}</div>
+              <div style="font-size: 0.74rem; color: #737373; font-weight: 600; margin-top: 2px;">${isGe ? 'შესრულებული მისია' : 'Completed missions'}</div>
             </div>
           </div>
         </div>
@@ -531,16 +556,15 @@ async function renderCabinet(more = false, quiet = false) {
   // Activate active main tab navigation
   switchCabinetMainTab(window.cabinetMainTab || 'missions');
 
-  if (listContainer && !quiet) {
-    listContainer.innerHTML = `<div style="text-align:center; padding:20px; color:var(--text-light); font-family:var(--font-firago);">${currentLanguage === 'ge' ? 'ჩატვირთვა...' : 'Loading...'}</div>`;
-  
-  
+  if (listContainer && !quiet && !more) {
+    listContainer.innerHTML = imvLoadingSkeleton('missions', currentLanguage === 'ge' ? 'მისიები იტვირთება…' : 'Loading missions…');
   }
   
   try {
-    const filterToStatus={active:'accepted',offered:'offered',pending:'pending',friends:'friends',tours:'tours',completed:'completed'};
+    const filterToStatus={active:'accepted',offered:'offered',pending:'pending',past:'past',completed:'completed',cancelled:'cancelled'};
     let chosen=window.cabinetMissionsSubFilter;
-    if(!chosen){const first=await window.loadOutingMissionFeed({feed:'mine',limit:1},'cabinet-counts');chosen=first.counts.offered?'offered':first.counts.accepted?'active':first.counts.pending&&currentUser.role!=='volunteer'?'pending':first.counts.friends?'friends':first.counts.tours?'tours':'completed';window.cabinetMissionsSubFilter=chosen;}
+    if (['friends','tours'].includes(chosen)) chosen = window.cabinetMissionsSubFilter = 'pending';
+    if(!chosen){const first=await window.loadOutingMissionFeed({feed:'mine',limit:1},'cabinet-counts');chosen=first.counts.offered?'offered':first.counts.accepted?'active':first.counts.pending&&currentUser.role!=='volunteer'?'pending':first.counts.past?'past':first.counts.completed?'completed':first.counts.cancelled?'cancelled':'completed';window.cabinetMissionsSubFilter=chosen;}
     const scope=String(currentUser.id)+':'+chosen;if(window.cabinetFeedScope!==scope){window.cabinetFeedScope=scope;window.cabinetFeedLimit=30;}if(more)window.cabinetFeedLimit+=30;
     const feed=await window.loadOutingMissionFeed({feed:'mine',status:filterToStatus[chosen]||'accepted',limit:window.cabinetFeedLimit},'cabinet:'+scope);
     const requests=feed.rows;
@@ -548,21 +572,15 @@ async function renderCabinet(more = false, quiet = false) {
     markRequestsAsSeen(requests);
     window.cabinetRequestsData = requests;
     
-    let userRequests = [];
-    if (currentUser.role === 'volunteer') {
-      userRequests = requests.filter(r => r.volunteer_id === currentUser.id || r.status === 'pending' || (r.status === 'tours' && r.requester_id === currentUser.id));
-    } else {
-      userRequests = requests.filter(r => r.requester_id === currentUser.id);
-    }
+    // The mine feed authorizes rows before redacting participant IDs.
+    const userRequests = requests;
 
     const badgeEl = document.getElementById('cabinet-missions-badge');
     if (badgeEl) badgeEl.textContent = Object.values(feed.counts).reduce((n,c)=>n+c,0);
     
     const offeredRequests = userRequests.filter(r => r.status === 'offered');
-    const activeRequests = userRequests.filter(r => r.status === 'accepted');
-    const pendingRequests = userRequests.filter(r => r.status === 'pending');
-    const friendsRequests = userRequests.filter(r => r.status === 'friends');
-    const toursRequests = userRequests.filter(r => r.status === 'tours');
+    const activeRequests = userRequests.filter(r => r.status === 'accepted' || r.status === 'confirmed');
+    const pendingRequests = userRequests.filter(r => r.status === 'pending' || r.status === 'friends');
     const completedRequests = userRequests.filter(r => r.status === 'completed');
     
     const cntOffered = document.getElementById('cnt-subfilter-offered');
@@ -574,6 +592,11 @@ async function renderCabinet(more = false, quiet = false) {
     if (cntActive) cntActive.textContent = feed.counts.accepted||0;
     if (cntPending) cntPending.textContent = feed.counts.pending||0;
     if (cntCompleted) cntCompleted.textContent = feed.counts.completed||0;
+    const pastButton = document.getElementById('cabinet-subfilter-past');
+    if (pastButton) {
+      pastButton.style.display = feed.counts.past || chosen === 'past' ? 'inline-flex' : 'none';
+      document.getElementById('cnt-subfilter-past').textContent = feed.counts.past || 0;
+    }
 
     // Sync Desktop Sidebar Subnav Badges
     const sideCntOffered = document.getElementById('sidebar-cnt-offered');
@@ -618,12 +641,18 @@ async function renderCabinet(more = false, quiet = false) {
       }
     }
 
+    document.querySelectorAll('.cabinet-subfilter-nav > [data-mission-icon]').forEach(button => {
+      const selected = button.id === 'cabinet-subfilter-' + currentSubFilter;
+      button.classList.toggle('active', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
+
     const activeOfferedBg = '#eab308';
     const activeActiveBg = '#22c55e';
-    const activePendingBg = '#2563eb';
+    const activePendingBg = '#be460a';
     const activeCompletedBg = '#6b7280';
     const activeColor = '#ffffff';
-    const inactiveBg = 'rgba(0,0,0,0.04)';
+    const inactiveBg = 'var(--palette-surface, #f8f8f8)';
     const inactiveColor = 'var(--text)';
 
     if (btnOffered) {
@@ -647,20 +676,18 @@ async function renderCabinet(more = false, quiet = false) {
 
     const hintTextEl = document.getElementById('cabinet-subfilter-hint-text');
     if (hintTextEl) {
-      if (currentSubFilter === 'tours') {
-        hintTextEl.textContent = isGe ? 'შენ მიერ შენახული ტურისტული ტურები' : 'Your saved sightseeing tours';
-      } else if (currentSubFilter === 'friends') {
-        hintTextEl.textContent = isGe ? 'მეგობრების მოწვევები, რომლებიც თქვენს პასუხს ელოდება' : 'Invitations from friends awaiting your response';
-      } else if (currentSubFilter === 'offered') {
+      if (currentSubFilter === 'cancelled') {hintTextEl.textContent=isGe?'გაუქმებული მისიები':'Cancelled missions';} else if (currentSubFilter === 'offered') {
         if (currentUser && currentUser.role === 'volunteer') {
           hintTextEl.textContent = isGe ? 'შეთავაზებები, რომლებიც გაუგზავნეთ შშმ პირს და ელოდებით დასტურს' : 'Offers sent to requesters awaiting confirmation';
         } else {
           hintTextEl.textContent = isGe ? 'მოხალისეების შემოთავაზებები, რომლებიც ელოდება თქვენს დადასტურებას' : 'Volunteer offers awaiting your confirmation';
         }
+      } else if (currentSubFilter === 'past') {
+        hintTextEl.textContent = isGe ? 'დადასტურებული მისიები, რომელთა დაგეგმილი თარიღი გავიდა და ჯერ არ დასრულებულა' : 'Confirmed missions whose scheduled date has passed and are still awaiting completion';
       } else if (currentSubFilter === 'active') {
         hintTextEl.textContent = isGe ? 'მისიები, რომლებიც არის ორმხრივად დადასტურებული' : 'Mutually confirmed active missions';
       } else if (currentSubFilter === 'pending') {
-        hintTextEl.textContent = isGe ? 'მისიები, სადაც გაგზავნილია მოთხოვნა და ველოდებით მოხალისეს' : 'Missions looking for a volunteer';
+        hintTextEl.textContent = isGe ? 'მოთხოვნები, რომლებსაც მეგზური ჯერ არ ჰყავს, და მოწვევები, რომლებიც შენს პასუხს ელოდება' : 'Requests looking for a companion and invitations waiting for your reply';
       } else if (currentSubFilter === 'completed') {
         hintTextEl.textContent = isGe ? 'მისიები, რომლებიც უკვე დასრულდა' : 'Missions that are completed';
       }
@@ -669,17 +696,13 @@ async function renderCabinet(more = false, quiet = false) {
     let filteredRequests = [];
     if (currentSubFilter === 'offered') {
       filteredRequests = offeredRequests;
-    } else if (currentSubFilter === 'active') {
+    } else if (currentSubFilter === 'active' || currentSubFilter === 'past') {
       filteredRequests = activeRequests;
     } else if (currentSubFilter === 'pending') {
       filteredRequests = pendingRequests;
-    } else if (currentSubFilter === 'friends') {
-      filteredRequests = friendsRequests;
-    } else if (currentSubFilter === 'tours') {
-      filteredRequests = toursRequests;
     } else if (currentSubFilter === 'completed') {
       filteredRequests = completedRequests;
-    }
+    } else if(currentSubFilter==='cancelled'){filteredRequests=userRequests.filter(r=>r.status==='cancelled');}
 
     if (currentSubFilter === 'completed' && currentUser && currentUser.role === 'requester') {
       // Unrated completed missions FIRST, then rated missions (secondary sort: newest first)
@@ -718,61 +741,58 @@ async function renderCabinet(more = false, quiet = false) {
       if (req.status === 'pending') {
         statusBadge = `<span style="padding: 2px 6px; border-radius: 10px; background: rgba(234, 179, 8, 0.1); color: #eab308; font-size: 0.7rem; font-weight: 700;">${isGe ? 'მოლოდინში' : 'Pending'}</span>`;
       } else if (req.status === 'offered') {
-        statusBadge = `<span style="padding: 2px 6px; border-radius: 10px; background: rgba(0, 172, 236, 0.1); color: var(--primary); font-size: 0.7rem; font-weight: 700;">${isGe ? 'შეთავაზებული' : 'Offered'}</span>`;
+        statusBadge = `<span style="padding: 2px 6px; border-radius: 10px; background: rgba(245,129,71, 0.1); color: var(--primary); font-size: 0.7rem; font-weight: 700;">${isGe ? 'შეთავაზებული' : 'Offered'}</span>`;
       } else if (req.status === 'accepted') {
         statusBadge = `<span style="padding: 2px 6px; border-radius: 10px; background: rgba(34, 197, 94, 0.1); color: #22c55e; font-size: 0.7rem; font-weight: 700;">${isGe ? 'მიღებული' : 'Accepted'}</span>`;
       } else if (req.status === 'completed') {
-        statusBadge = `<span style="padding: 2px 6px; border-radius: 10px; background: rgba(148, 163, 184, 0.1); color: #94a3b8; font-size: 0.7rem; font-weight: 700;">${isGe ? 'დასრულებული' : 'Completed'}</span>`;
+        statusBadge = `<span style="padding: 2px 6px; border-radius: 10px; background: rgba(162,162,162, 0.1); color: #a2a2a2; font-size: 0.7rem; font-weight: 700;">${isGe ? 'დასრულებული' : 'Completed'}</span>`;
       }
 
       if (req.status === 'friends') statusBadge = `<span class="drawer-mission-status friends">${isGe ? 'მეგობრები' : 'Friends'}</span>`;
       let chatButtonHtml = '';
       if ((req.status === 'offered' || req.status === 'accepted') && (req.volunteer_id === currentUser.id || req.requester_id === currentUser.id)) {
         chatButtonHtml = `
-          <button type="button" class="mobile-mission-chat" onclick="openChatModal('${req.id}')" style="width: 100%; padding: 6px 10px; border-radius: 8px; background: var(--primary); color: white; font-weight: 700; border: none; cursor: pointer; font-size: 0.76rem; font-family: var(--font-firago); margin-top: 4px; display: inline-flex; align-items: center; justify-content: center; gap: 4px;">
+          <button type="button" class="mobile-mission-chat" onclick="openChatModal(${cabinetJsArgument(req.id)})" style="width: 100%; padding: 6px 10px; border-radius: 8px; background: var(--primary); color: white; font-weight: 700; border: none; cursor: pointer; font-size: 0.76rem; font-family: var(--font-firago); margin-top: 4px; display: inline-flex; align-items: center; justify-content: center; gap: 4px;">
             <span class="material-symbols-rounded" aria-hidden="true" style="font-size:16px">chat</span> ${isGe ? 'ჩატის გახსნა' : 'Open Chat'}
           </button>
         `;
       }
 
       let completionHtml = '';
-      if (req.status === 'accepted') {
-        const datePart = (req.date_time || '').match(/^\d{4}-\d{2}-\d{2}/)?.[0];
-        const scheduledEnd = datePart && req.end_time ? Date.parse(`${datePart}T${req.end_time}:00+04:00`) : NaN;
+      if (!req.outing_readonly && String(req.requester_id) === String(currentUser.id) && ['accepted', 'confirmed'].includes(req.status)) {
+        const scheduledEnd = window.imvMissionScheduledEnd?.(req) ?? NaN;
         if (Number.isFinite(scheduledEnd) && scheduledEnd > Date.now()) nextCabinetTransition = Math.min(nextCabinetTransition, scheduledEnd);
-        const alreadyConfirmed = currentUser.role === 'volunteer' ? req.volunteer_confirmed_complete : req.requester_confirmed_complete;
         completionHtml = !Number.isFinite(scheduledEnd) || Date.now() < scheduledEnd
           ? `<div style="padding: 8px; color: var(--text-light); font-size: 0.76rem; font-family: var(--font-firago);">${isGe ? 'დასრულების დადასტურება დანიშნული დროის შემდეგ გამოჩნდება.' : 'Completion will be available after the scheduled time.'}</div>`
-          : alreadyConfirmed
-          ? `<div style="padding: 8px; color: #16a34a; font-size: 0.76rem; font-family: var(--font-firago);">${isGe ? 'თქვენ დაადასტურეთ დასრულება. ველოდებით მეორე მხარეს.' : 'You confirmed completion. Waiting for the other participant.'}</div>`
           : `
-          <button type="button" class="mobile-mission-complete" onclick="confirmCompleteRequest('${req.id}')" style="width: 100%; padding: 6px 10px; border-radius: 8px; background: #22c55e; color: white; font-weight: 700; border: none; cursor: pointer; font-size: 0.76rem; font-family: var(--font-firago); margin-top: 4px; display: inline-flex; align-items: center; justify-content: center; gap: 4px;">
+          <button type="button" class="mobile-mission-complete" onclick="confirmCompleteRequest(${cabinetJsArgument(req.id)})" style="width: 100%; padding: 6px 10px; border-radius: 8px; background: #22c55e; color: white; font-weight: 700; border: none; cursor: pointer; font-size: 0.76rem; font-family: var(--font-firago); margin-top: 4px; display: inline-flex; align-items: center; justify-content: center; gap: 4px;">
             <span class="material-symbols-rounded" aria-hidden="true" style="font-size:15px">check_circle</span> ${isGe ? 'დასრულება' : 'Complete'}
           </button>
         `;
       }
 
+      if(req.status==='cancelled')statusBadge=`<span class="mission-cancelled-badge">${isGe?'გაუქმებული':'Cancelled'}</span>`;
       let statusHtml = '';
       if (req.status === 'offered') {
         if (currentUser.role === 'requester') {
           statusHtml = `
-            <div style="padding: 10px 12px; border-radius: 12px; background: rgba(0, 172, 236, 0.06); border: 1px solid rgba(0, 172, 236, 0.18); margin-bottom: 8px;">
+            <div style="padding: 10px 12px; border-radius: 12px; background: rgba(245,129,71, 0.06); border: 1px solid var(--palette-line,#e7e7e4); margin-bottom: 8px;">
               <div style="font-size: 0.72rem; font-weight: 700; color: var(--primary); margin-bottom: 6px; font-family: var(--font-firago);">
                 ${isGe ? 'მოხალისემ შემოგთავაზათ დახმარება:' : 'Volunteer offered help:'}
               </div>
-              <div style="display: flex; align-items: center; gap: 10px; cursor: pointer;" onclick="openPublicProfile('${req.volunteer_id}')">
-                <img src="${(typeof currentUser !== 'undefined' && currentUser && (currentUser.id === req.volunteer_id || currentUser.username === req.volunteer_id || currentUser.full_name === req.volunteer_name) && currentUser.avatar) ? currentUser.avatar : (req.volunteer_avatar || '/hub_logo.png')}" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid #22c55e; background: white;" onerror="this.onerror=null; this.src='/hub_logo.png';" />
+              <div style="display: flex; align-items: center; gap: 10px; cursor: pointer;" onclick="openPublicProfile(${cabinetJsArgument(req.volunteer_id)})">
+                <img src="${cabinetImage((typeof currentUser !== 'undefined' && currentUser && (currentUser.id === req.volunteer_id || currentUser.username === req.volunteer_id || currentUser.full_name === req.volunteer_name) && currentUser.avatar) ? currentUser.avatar : (req.volunteer_avatar || '/hub_logo.png'))}" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid #22c55e; background: white;" onerror="this.onerror=null; this.src='/hub_logo.png';" />
                 <div>
-                  <div style="font-weight: 800; font-size: 0.88rem; color: #0f172a; font-family: var(--font-firago);">${req.volunteer_name || (isGe ? 'ვერიფიცირებული მოხალისე' : 'Volunteer')}</div>
+                  <div style="font-weight: 800; font-size: 0.88rem; color: #171717; font-family: var(--font-firago);">${cabinetEscape(req.volunteer_name || (isGe ? 'ვერიფიცირებული მოხალისე' : 'Volunteer'))}</div>
                   <div style="font-size: 0.72rem; color: #16a34a; font-weight: 700;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 14px; vertical-align: middle; color: #16a34a; margin-right: 2px;">verified</span> ${isGe ? 'ვერიფიცირებული მოხალისე (ნახე პროფილი)' : 'Verified Volunteer (View Profile)'}</div>
                 </div>
               </div>
             </div>
             <div style="display: flex; gap: 6px;">
-              <button onclick="confirmOffer('${req.id}')" style="flex: 1; padding: 8px; border-radius: 8px; background: #22c55e; color: white; font-weight: 800; border: none; cursor: pointer; font-size: 0.78rem; font-family: var(--font-firago);">
+              <button onclick="confirmOffer(${cabinetJsArgument(req.id)})" style="flex: 1; padding: 8px; border-radius: 8px; background: #22c55e; color: white; font-weight: 800; border: none; cursor: pointer; font-size: 0.78rem; font-family: var(--font-firago);">
                 <img src="/assets/fci/approval.svg" style="width: 18px; height: 18px; vertical-align: sub; display: inline-block;"> ${isGe ? 'დათანხმება' : 'Accept'}
               </button>
-              <button onclick="declineOffer('${req.id}')" style="flex: 1; padding: 8px; border-radius: 8px; background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); font-weight: 800; cursor: pointer; font-size: 0.78rem; font-family: var(--font-firago);">
+              <button onclick="declineOffer(${cabinetJsArgument(req.id)})" style="flex: 1; padding: 8px; border-radius: 8px; background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); font-weight: 800; cursor: pointer; font-size: 0.78rem; font-family: var(--font-firago);">
                 ✕ ${isGe ? 'უარყოფა' : 'Decline'}
               </button>
             </div>
@@ -783,11 +803,11 @@ async function renderCabinet(more = false, quiet = false) {
               <div style="font-size: 0.72rem; font-weight: 700; color: #b45309; margin-bottom: 6px;">
                 ${isGe ? 'თქვენ შესთავაზეთ დახმარება მომხმარებელს:' : 'You offered help to:'}
               </div>
-              <div style="display: flex; align-items: center; gap: 10px; cursor: pointer;" onclick="openPublicProfile('${req.requester_id}')">
-                <img src="${(typeof currentUser !== 'undefined' && currentUser && (currentUser.id === req.requester_id || currentUser.username === req.requester_id || currentUser.full_name === req.user_name) && currentUser.avatar) ? currentUser.avatar : (req.user_avatar || '/hub_logo.png')}" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid #0284c7; background: white;" onerror="this.onerror=null; this.src='/hub_logo.png';" />
+              <div style="display: flex; align-items: center; gap: 10px; cursor: pointer;" onclick="openPublicProfile(${cabinetJsArgument(req.requester_id)})">
+                <img src="${cabinetImage((typeof currentUser !== 'undefined' && currentUser && (currentUser.id === req.requester_id || currentUser.username === req.requester_id || currentUser.full_name === req.user_name) && currentUser.avatar) ? currentUser.avatar : (req.user_avatar || '/hub_logo.png'))}" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid var(--palette-line,#e7e7e4); background: white;" onerror="this.onerror=null; this.src='/hub_logo.png';" />
                 <div>
-                  <div style="font-weight: 800; font-size: 0.88rem; color: #0f172a;">${req.user_name || (isGe ? 'მომხმარებელი' : 'User')}</div>
-                  <div style="font-size: 0.72rem; color: #0284c7; font-weight: 700;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 14px; vertical-align: middle; color: #f59e0b; margin-right: 2px;">hourglass_empty</span> ${isGe ? 'ველოდებით ბენეფიციარის დასტურს' : 'Awaiting confirmation'}</div>
+                  <div style="font-weight: 800; font-size: 0.88rem; color: #171717;">${cabinetEscape(req.user_name || (isGe ? 'მომხმარებელი' : 'User'))}</div>
+                  <div style="font-size: 0.72rem; color: #da500b; font-weight: 700;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 14px; vertical-align: middle; color: #f59e0b; margin-right: 2px;">hourglass_empty</span> ${isGe ? 'ველოდებით ბენეფიციარის დასტურს' : 'Awaiting confirmation'}</div>
                 </div>
               </div>
             </div>
@@ -800,19 +820,19 @@ async function renderCabinet(more = false, quiet = false) {
               <div style="font-size: 0.72rem; font-weight: 700; color: #166534; margin-bottom: 6px;">
                 ${isGe ? 'დადასტურებული მოხალისე:' : 'Confirmed Volunteer:'}
               </div>
-              <div style="display: flex; align-items: center; gap: 10px; cursor: pointer; margin-bottom: 6px;" onclick="openPublicProfile('${req.volunteer_id}')">
-                <img src="${(typeof currentUser !== 'undefined' && currentUser && (currentUser.id === req.volunteer_id || currentUser.username === req.volunteer_id || currentUser.full_name === req.volunteer_name) && currentUser.avatar) ? currentUser.avatar : (req.volunteer_avatar || '/hub_logo.png')}" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid #22c55e; background: white;" onerror="this.onerror=null; this.src='/hub_logo.png';" />
+              <div style="display: flex; align-items: center; gap: 10px; cursor: pointer; margin-bottom: 6px;" onclick="openPublicProfile(${cabinetJsArgument(req.volunteer_id)})">
+                <img src="${cabinetImage((typeof currentUser !== 'undefined' && currentUser && (currentUser.id === req.volunteer_id || currentUser.username === req.volunteer_id || currentUser.full_name === req.volunteer_name) && currentUser.avatar) ? currentUser.avatar : (req.volunteer_avatar || '/hub_logo.png'))}" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid #22c55e; background: white;" onerror="this.onerror=null; this.src='/hub_logo.png';" />
                 <div>
-                  <div style="font-weight: 800; font-size: 0.88rem; color: #0f172a;">${req.volunteer_name || ''}</div>
-                  <div style="font-size: 0.72rem; color: #16a34a; font-weight: 700;"><img src="/assets/fci/phone.svg" style="width: 18px; height: 18px; vertical-align: sub; display: inline-block;"> ${req.volunteer_phone || (isGe ? 'ნომერი მითითებულია' : 'Phone available')}</div>
+                  <div style="font-weight: 800; font-size: 0.88rem; color: #171717;">${cabinetEscape(req.volunteer_name || '')}</div>
+                  <div style="font-size: 0.72rem; color: #16a34a; font-weight: 700;"><img src="/assets/fci/phone.svg" style="width: 18px; height: 18px; vertical-align: sub; display: inline-block;"> ${cabinetEscape(req.volunteer_phone || (isGe ? 'ნომერი მითითებულია' : 'Phone available'))}</div>
                 </div>
               </div>
               ${req.comment ? `
-                <div style="margin-top: 8px; background: rgba(2, 132, 199, 0.08); border: 1px solid rgba(2, 132, 199, 0.25); border-left: 4px solid #0284c7; padding: 8px 12px; border-radius: 10px; font-size: 0.82rem; line-height: 1.45; color: #0f172a; font-family: var(--font-firago);">
-                  <div style="font-weight: 700; color: #0284c7; font-size: 0.75rem; margin-bottom: 3px; display: flex; align-items: center; gap: 4px;">
+                <div style="margin-top: 8px; background: rgba(218,80,11, 0.08); border: 1px solid var(--palette-line,#e7e7e4); border-left: 4px solid var(--palette-line,#e7e7e4); padding: 8px 12px; border-radius: 10px; font-size: 0.82rem; line-height: 1.45; color: #171717; font-family: var(--font-firago);">
+                  <div style="font-weight: 700; color: #da500b; font-size: 0.75rem; margin-bottom: 3px; display: flex; align-items: center; gap: 4px;">
                     <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; vertical-align: middle; margin-right: 3px;">edit_note</span> ${isGe ? 'შშმ პირის დამატებითი შენიშვნა / კომენტარი:' : 'Requester Note / Special Instructions:'}
                   </div>
-                  <div style="color: var(--text, #334155); font-weight: 500;">${req.comment}</div>
+                  <div style="color: var(--text, #404040); font-weight: 500;">${cabinetEscape(req.comment)}</div>
                 </div>
               ` : ''}
             </div>
@@ -824,26 +844,26 @@ async function renderCabinet(more = false, quiet = false) {
               <div style="font-size: 0.72rem; font-weight: 700; color: #166534; margin-bottom: 6px;">
                 ${isGe ? 'დახმარება დადასტურებულია! ბენეფიციარი:' : 'Assistance confirmed! Requester:'}
               </div>
-              <div style="display: flex; align-items: center; gap: 10px; cursor: pointer; margin-bottom: 6px;" onclick="openPublicProfile('${req.requester_id}')">
-                <img src="${(typeof currentUser !== 'undefined' && currentUser && (currentUser.id === req.requester_id || currentUser.username === req.requester_id || currentUser.full_name === req.user_name) && currentUser.avatar) ? currentUser.avatar : (req.user_avatar || '/hub_logo.png')}" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid #0284c7; background: white;" onerror="this.onerror=null; this.src='/hub_logo.png';" />
+              <div style="display: flex; align-items: center; gap: 10px; cursor: pointer; margin-bottom: 6px;" onclick="openPublicProfile(${cabinetJsArgument(req.requester_id)})">
+                <img src="${cabinetImage((typeof currentUser !== 'undefined' && currentUser && (currentUser.id === req.requester_id || currentUser.username === req.requester_id || currentUser.full_name === req.user_name) && currentUser.avatar) ? currentUser.avatar : (req.user_avatar || '/hub_logo.png'))}" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid var(--palette-line,#e7e7e4); background: white;" onerror="this.onerror=null; this.src='/hub_logo.png';" />
                 <div>
-                  <div style="font-weight: 800; font-size: 0.88rem; color: #0f172a;">${req.user_name || ''}</div>
-                  <div style="font-size: 0.72rem; color: #0284c7; font-weight: 700;"><img src="/assets/fci/phone.svg" style="width: 18px; height: 18px; vertical-align: sub; display: inline-block;"> ${req.user_phone || (isGe ? 'ნომერი მითითებულია' : 'Phone available')}</div>
+                  <div style="font-weight: 800; font-size: 0.88rem; color: #171717;">${cabinetEscape(req.user_name || '')}</div>
+                  <div style="font-size: 0.72rem; color: #da500b; font-weight: 700;"><img src="/assets/fci/phone.svg" style="width: 18px; height: 18px; vertical-align: sub; display: inline-block;"> ${cabinetEscape(req.user_phone || (isGe ? 'ნომერი მითითებულია' : 'Phone available'))}</div>
                 </div>
               </div>
               ${req.comment ? `
-                <div style="margin-top: 8px; background: rgba(2, 132, 199, 0.08); border: 1px solid rgba(2, 132, 199, 0.25); border-left: 4px solid #0284c7; padding: 8px 12px; border-radius: 10px; font-size: 0.82rem; line-height: 1.45; color: #0f172a; font-family: var(--font-firago);">
-                  <div style="font-weight: 700; color: #0284c7; font-size: 0.75rem; margin-bottom: 3px; display: flex; align-items: center; gap: 4px;">
+                <div style="margin-top: 8px; background: rgba(218,80,11, 0.08); border: 1px solid var(--palette-line,#e7e7e4); border-left: 4px solid var(--palette-line,#e7e7e4); padding: 8px 12px; border-radius: 10px; font-size: 0.82rem; line-height: 1.45; color: #171717; font-family: var(--font-firago);">
+                  <div style="font-weight: 700; color: #da500b; font-size: 0.75rem; margin-bottom: 3px; display: flex; align-items: center; gap: 4px;">
                     <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; vertical-align: middle; margin-right: 3px;">edit_note</span> ${isGe ? 'შშმ პირის დამატებითი შენიშვნა / კომენტარი:' : 'Requester Note / Special Instructions:'}
                   </div>
-                  <div style="color: var(--text, #334155); font-weight: 500;">${req.comment}</div>
+                  <div style="color: var(--text, #404040); font-weight: 500;">${cabinetEscape(req.comment)}</div>
                 </div>
               ` : ''}
             </div>
             <div class="mobile-mission-action-row">${chatButtonHtml}${completionHtml}</div>
           `;
         }
-      } else if (req.status === 'completed') {
+      } else if (req.status === 'completed' && req.completion_reason !== 'no_volunteer') {
         const partnerName = (currentUser.role === 'volunteer') ? (req.user_name || (isGe ? 'უცნობია' : 'Unknown')) : (req.volunteer_name || (isGe ? 'უცნობია' : 'Unknown'));
         const partnerPhone = (currentUser.role === 'volunteer') ? (req.user_phone || '-') : (req.volunteer_phone || '-');
         const partnerRoleLabel = (currentUser.role === 'volunteer')
@@ -863,7 +883,7 @@ async function renderCabinet(more = false, quiet = false) {
             `;
           } else {
             ratingBlockHtml = `
-              <button onclick="openVolunteerReviewModal('${req.id}', '${req.volunteer_id}')" style="width: 100%; margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: #eab308; color: white; font-weight: 700; border: none; cursor: pointer; font-size: 0.76rem; font-family: var(--font-firago); display: inline-flex; align-items: center; justify-content: center; gap: 4px;">
+              <button onclick="openVolunteerReviewModal(${cabinetJsArgument(req.id)}, ${cabinetJsArgument(req.volunteer_id)})" style="width: 100%; margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: #eab308; color: white; font-weight: 700; border: none; cursor: pointer; font-size: 0.76rem; font-family: var(--font-firago); display: inline-flex; align-items: center; justify-content: center; gap: 4px;">
                 <img src="/assets/fci/rating.svg" style="width: 18px; height: 18px; vertical-align: sub; display: inline-block;"> ${isGe ? 'მოხალისის შეფასება' : 'Rate Volunteer'}
               </button>
             `;
@@ -875,11 +895,11 @@ async function renderCabinet(more = false, quiet = false) {
         statusHtml = `
           <div class="status-completed-text" style="padding: 6px 8px; border-radius: 6px; background: rgba(34, 197, 94, 0.06); border: 1px solid rgba(34, 197, 94, 0.15); font-size: 0.74rem; font-family: var(--font-firago);">
             <div style="color: var(--text);">
-              ${partnerRoleLabel} <strong>${partnerName}</strong>
-              ${(partnerPhone && partnerPhone !== '-') ? `<span style="color: var(--text-light); margin-left: 4px;">(${partnerPhone})</span>` : ''}
+              ${partnerRoleLabel} <strong>${cabinetEscape(partnerName)}</strong>
+              ${(partnerPhone && partnerPhone !== '-') ? `<span style="color: var(--text-light); margin-left: 4px;">(${cabinetEscape(partnerPhone)})</span>` : ''}
             </div>
           </div>
-          ${req.outing_readonly?`<button type="button" class="vr-link" onclick="openVolunteerPrivateFeedback('${req.id}','','feedback')">${isGe?'პირადი უკუკავშირი':'Private feedback'}</button>`:''}${ratingBlockHtml}<button type="button" class="vr-link" onclick="openVolunteerPrivateFeedback('${req.id}')">${isGe?'პრობლემის კონფიდენციალურად შეტყობინება':'Report a problem privately'}</button>
+          ${req.outing_readonly?`<button type="button" class="vr-link" onclick="openVolunteerPrivateFeedback(${cabinetJsArgument(req.id)},'','feedback')">${isGe?'პირადი უკუკავშირი':'Private feedback'}</button>`:''}${ratingBlockHtml}<button type="button" class="vr-link" onclick="openVolunteerPrivateFeedback(${cabinetJsArgument(req.id)})">${isGe?'პრობლემის კონფიდენციალურად შეტყობინება':'Report a problem privately'}</button>
         `;
       }
       
@@ -889,13 +909,13 @@ async function renderCabinet(more = false, quiet = false) {
       } else if (req.status === 'accepted') {
         cardBorderLeft = '3px solid #22c55e';
       } else if (req.status === 'completed') {
-        cardBorderLeft = '3px solid #94a3b8';
+        cardBorderLeft = '3px solid #a2a2a2';
       }
  
       let deleteBtnHtml = '';
       if (currentUser.role === 'requester' && !req.outing_readonly && req.status !== 'completed') {
         deleteBtnHtml = `
-          <button onclick="deleteRequest('${req.id}')" style="background: none; border: none; color: #ef4444; cursor: pointer; padding: 2px 6px; font-size: 0.74rem; font-family: var(--font-firago); font-weight: 600; display: inline-flex; align-items: center; gap: 2px; border-radius: 4px;">
+          <button onclick="deleteRequest(${cabinetJsArgument(req.id)})" style="background: none; border: none; color: #ef4444; cursor: pointer; padding: 2px 6px; font-size: 0.74rem; font-family: var(--font-firago); font-weight: 600; display: inline-flex; align-items: center; gap: 2px; border-radius: 4px;">
             <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 16px; vertical-align: middle; margin-right: 3px;">delete</span> ${isGe ? 'წაშლა' : 'Delete'}
           </button>
         `;
@@ -907,7 +927,7 @@ async function renderCabinet(more = false, quiet = false) {
       html += `
         <div class="cabinet-mission-card" style="padding:10px 12px; border: 1px solid var(--border); border-left: ${cardBorderLeft}; border-radius:10px; margin-bottom:8px; background: var(--card-bg); box-shadow: var(--shadow-sm); box-sizing: border-box;">
           <div class="cabinet-mission-heading" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px;">
-            <h5 style="margin:0; font-size:0.86rem; font-weight:700; color:var(--heading); font-family:var(--font-firago); line-height: 1.3; flex: 1; word-break: break-word; padding-right: 6px;">${req.place_title || (isGe ? 'ობიექტი' : 'Place')}</h5>
+            <h5 style="margin:0; font-size:0.86rem; font-weight:700; color:var(--heading); font-family:var(--font-firago); line-height: 1.3; flex: 1; word-break: break-word; padding-right: 6px;">${cabinetEscape(req.place_title || (isGe ? 'ობიექტი' : 'Place'))}</h5>
             <div style="display: flex; align-items: center; gap: 4px;">
               ${statusBadge}
               ${deleteBtnHtml}
@@ -919,12 +939,12 @@ async function renderCabinet(more = false, quiet = false) {
             <div class="cabinet-mission-detail cabinet-mission-assistance">
               <span class="cabinet-mission-assistance-icon">${accessibilityIcon(req.assistance_type, 18)}</span>
               <span class="cabinet-mission-label">${isGe ? 'სპეციალური საჭიროება' : 'Special need'}</span>
-              <span class="cabinet-mission-value">${typeLabel}</span>
+              <span class="cabinet-mission-value">${cabinetEscape(typeLabel)}</span>
             </div>
             <div class="cabinet-mission-detail">
               <span class="material-symbols-rounded" aria-hidden="true">place</span>
               <span class="cabinet-mission-label">${isGe ? 'შეხვედრის ადგილი' : 'Meeting point'}</span>
-              <span class="cabinet-mission-value">${req.meeting_point || '-'}</span>
+              <span class="cabinet-mission-value">${cabinetEscape(req.meeting_point || '-')}</span>
             </div>
             <div class="cabinet-mission-detail">
               <span class="material-symbols-rounded" aria-hidden="true">calendar_today</span>
@@ -952,7 +972,11 @@ async function renderCabinet(more = false, quiet = false) {
     window.compactMissionCards?.(listContainer,filteredRequests);
     window.attachFeedMore(listContainer,feed.has_more,()=>renderCabinet(true));
     if (nextCabinetTransition < Infinity && nextCabinetTransition - Date.now() < 2147483000) {
-      cabinetTransitionTimer = setTimeout(() => renderCabinet(), Math.max(0, nextCabinetTransition - Date.now() + 1000));
+      cabinetTransitionTimer = setTimeout(() => {
+        if (listContainer.getClientRects().length && window.cabinetMissionsSubFilter === currentSubFilter) {
+          void renderCabinet(false, true);
+        }
+      }, Math.max(0, nextCabinetTransition - Date.now() + 1000));
     }
 
     // Fetch ratings for all rendered offer badges

@@ -14,11 +14,10 @@
             <!-- GOOGLE SIGN-IN IN DRAWER -->
             <div style="margin: 14px 0 16px 0; display: flex; flex-direction: column; align-items: center; width: 100%;">
               <div id="drawer-google-btn-login" style="width: 100%; display: flex; justify-content: center; min-height: 44px;"></div>
-              <?php if (!empty($facebookLoginEnabled)): ?><a class="facebook-login-button" href="/facebook-auth.php?start=1"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#1877f2" d="M24 12a12 12 0 1 0-13.875 11.854v-8.385H7.078V12h3.047V9.356c0-3.007 1.792-4.669 4.533-4.669 1.313 0 2.686.235 2.686.235v2.953h-1.513c-1.49 0-1.956.925-1.956 1.874V12h3.328l-.532 3.469h-2.796v8.385A12 12 0 0 0 24 12z"/></svg><span><?php echo $is_en ? 'Continue with Facebook' : 'Facebook-ით გაგრძელება'; ?></span></a><?php endif; ?>
               <div style="display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 14px;">
-                <div style="flex: 1; height: 1px; background: var(--border, #e2e8f0);"></div>
-                <span style="font-size: 0.76rem; color: #64748b; font-weight: 500; font-family: var(--font-firago);"><?php echo $is_en ? 'or with email' : 'ან ელ.ფოსტით'; ?></span>
-                <div style="flex: 1; height: 1px; background: var(--border, #e2e8f0);"></div>
+                <div style="flex: 1; height: 1px; background: var(--border, #e7e7e7);"></div>
+                <span style="font-size: 0.76rem; color: #737373; font-weight: 500; font-family: var(--font-firago);"><?php echo $is_en ? 'or with email' : 'ან ელ.ფოსტით'; ?></span>
+                <div style="flex: 1; height: 1px; background: var(--border, #e7e7e7);"></div>
               </div>
             </div>
 
@@ -31,8 +30,8 @@
               <div class="apple-auth-field-wrap">
                 <span class="material-symbols-rounded apple-auth-input-icon" aria-hidden="true">lock</span>
                 <input type="password" id="drawer-login-pass" class="apple-auth-input" placeholder="<?php echo $is_en ? 'Password' : 'პაროლი'; ?>" aria-label="<?php echo $is_en ? 'Password' : 'პაროლი'; ?>" required autocomplete="current-password">
-                <button type="button" class="apple-auth-eye-btn" onclick="togglePasswordVisibility('drawer-login-pass', this)" aria-label="<?php echo $is_en ? 'Toggle password visibility' : 'პაროლის გამოჩენა ან დამალვა'; ?>">
-                  <span class="material-symbols-rounded" aria-hidden="true">visibility</span>
+                <button type="button" class="apple-auth-eye-btn" aria-pressed="false" onclick="togglePasswordVisibility('drawer-login-pass', this)" aria-label="<?php echo $is_en ? 'Toggle password visibility' : 'პაროლის გამოჩენა ან დამალვა'; ?>">
+                  <span class="material-symbols-rounded" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span>
                 </button>
               </div>
 
@@ -56,11 +55,10 @@
             <!-- GOOGLE SIGN-IN / REGISTER IN DRAWER -->
             <div style="margin: 14px 0 16px 0; display: flex; flex-direction: column; align-items: center; width: 100%;">
               <div id="drawer-google-btn-reg" style="width: 100%; display: flex; justify-content: center; min-height: 44px;"></div>
-              <?php if (!empty($facebookLoginEnabled)): ?><a class="facebook-login-button" href="/facebook-auth.php?start=1"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#1877f2" d="M24 12a12 12 0 1 0-13.875 11.854v-8.385H7.078V12h3.047V9.356c0-3.007 1.792-4.669 4.533-4.669 1.313 0 2.686.235 2.686.235v2.953h-1.513c-1.49 0-1.956.925-1.956 1.874V12h3.328l-.532 3.469h-2.796v8.385A12 12 0 0 0 24 12z"/></svg><span><?php echo $is_en ? 'Continue with Facebook' : 'Facebook-ით გაგრძელება'; ?></span></a><?php endif; ?>
               <div style="display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 14px;">
-                <div style="flex: 1; height: 1px; background: var(--border, #e2e8f0);"></div>
-                <span style="font-size: 0.76rem; color: #64748b; font-weight: 500; font-family: var(--font-firago);"><?php echo $is_en ? 'or register with email' : 'ან ელ.ფოსტით რეგისტრაცია'; ?></span>
-                <div style="flex: 1; height: 1px; background: var(--border, #e2e8f0);"></div>
+                <div style="flex: 1; height: 1px; background: var(--border, #e7e7e7);"></div>
+                <span style="font-size: 0.76rem; color: #737373; font-weight: 500; font-family: var(--font-firago);"><?php echo $is_en ? 'or register with email' : 'ან ელ.ფოსტით რეგისტრაცია'; ?></span>
+                <div style="flex: 1; height: 1px; background: var(--border, #e7e7e7);"></div>
               </div>
             </div>
 
@@ -108,16 +106,16 @@
               <div class="apple-auth-field-wrap">
                 <span class="material-symbols-rounded apple-auth-input-icon" aria-hidden="true">lock</span>
                 <input type="password" id="drawer-reg-pass" class="apple-auth-input" placeholder="<?php echo $is_en ? 'Password' : 'პაროლი'; ?>" aria-label="<?php echo $is_en ? 'Password' : 'პაროლი'; ?>" required autocomplete="new-password">
-                <button type="button" class="apple-auth-eye-btn" onclick="togglePasswordVisibility('drawer-reg-pass', this)" aria-label="<?php echo $is_en ? 'Toggle password visibility' : 'პაროლის გამოჩენა ან დამალვა'; ?>">
-                  <span class="material-symbols-rounded" aria-hidden="true">visibility</span>
+                <button type="button" class="apple-auth-eye-btn" aria-pressed="false" onclick="togglePasswordVisibility('drawer-reg-pass', this)" aria-label="<?php echo $is_en ? 'Toggle password visibility' : 'პაროლის გამოჩენა ან დამალვა'; ?>">
+                  <span class="material-symbols-rounded" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span>
                 </button>
               </div>
 
               <div class="apple-auth-field-wrap">
                 <span class="material-symbols-rounded apple-auth-input-icon" aria-hidden="true">shield</span>
                 <input type="password" id="drawer-reg-pass-confirm" class="apple-auth-input" placeholder="<?php echo $is_en ? 'Confirm Password' : 'გაიმეორეთ პაროლი'; ?>" aria-label="<?php echo $is_en ? 'Confirm Password' : 'გაიმეორეთ პაროლი'; ?>" required autocomplete="new-password">
-                <button type="button" class="apple-auth-eye-btn" onclick="togglePasswordVisibility('drawer-reg-pass-confirm', this)" aria-label="<?php echo $is_en ? 'Toggle password visibility' : 'პაროლის გამოჩენა ან დამალვა'; ?>">
-                  <span class="material-symbols-rounded" aria-hidden="true">visibility</span>
+                <button type="button" class="apple-auth-eye-btn" aria-pressed="false" onclick="togglePasswordVisibility('drawer-reg-pass-confirm', this)" aria-label="<?php echo $is_en ? 'Toggle password visibility' : 'პაროლის გამოჩენა ან დამალვა'; ?>">
+                  <span class="material-symbols-rounded" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span>
                 </button>
               </div>
 
@@ -129,7 +127,14 @@
               <div class="apple-auth-options-row">
                 <label class="apple-auth-checkbox-label">
                   <input type="checkbox" id="drawer-reg-agree" required>
-                  <span><?php echo $is_en ? 'I agree to the <a href="/terms" target="_blank" style="color:var(--primary,#0284c7);text-decoration:underline;">Terms of Service</a> and <a href="/privacy" target="_blank" style="color:var(--primary,#0284c7);text-decoration:underline;">Privacy Policy</a>' : 'ვეთანხმები <a href="/terms" target="_blank" style="color:var(--primary,#0284c7);text-decoration:underline;">წესებს</a> და <a href="/privacy" target="_blank" style="color:var(--primary,#0284c7);text-decoration:underline;">კონფიდენციალურობის პოლიტიკას</a>'; ?></span>
+                  <span><?php echo $is_en ? 'I agree to the <a href="/terms" target="_blank" style="color:var(--primary,#da500b);text-decoration:underline;">Terms of Service</a> and <a href="/privacy" target="_blank" style="color:var(--primary,#da500b);text-decoration:underline;">Privacy Policy</a>' : 'ვეთანხმები <a href="/terms" target="_blank" style="color:var(--primary,#da500b);text-decoration:underline;">წესებს</a> და <a href="/privacy" target="_blank" style="color:var(--primary,#da500b);text-decoration:underline;">კონფიდენციალურობის პოლიტიკას</a>'; ?></span>
+                </label>
+              </div>
+
+              <div class="apple-auth-options-row">
+                <label class="apple-auth-checkbox-label verification-program-optin">
+                  <input id="drawer-reg-verification" type="checkbox">
+                  <span data-verification-interest><span data-verification-prefix><?php echo $is_en ? 'I would like to take part in the venue' : 'მსურს მონაწილეობა მივიღო ობიექტების'; ?></span> <a data-verification-program href="https://verify.inclusivemap.app/" target="_blank" rel="noopener noreferrer" style="color:var(--primary,#da500b);text-decoration:underline;"><?php echo $is_en ? 'accessibility verification programme' : 'ხელმისაწვდომობის გადამოწმების პროგრამაში'; ?></a> <span data-verification-optional><?php echo $is_en ? '(optional)' : '(არასავალდებულო)'; ?></span></span>
                 </label>
               </div>
 
@@ -144,4 +149,4 @@
         </div>
       </div>
 
-      
+

@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__.'/request-code-helper.php';
+require_once __DIR__.'/mission-display-title.php';
 // Outing logistics and invitations are separate from the original saved plans.
 function outing_group_schema(PDO $db): void {
     // Keep issued tour numbers even when a plan is deleted; AUTO_INCREMENT allocates atomically.
@@ -14,7 +15,7 @@ function outing_person(PDO $db, string $id): array { $q=$db->prepare('SELECT pay
 function outing_logistics(PDO $db,string $id): array { $q=$db->prepare('SELECT payload FROM outing_logistics WHERE plan_id=?');$q->execute([$id]);return json_decode((string)$q->fetchColumn(),true)?:[]; }
 function outing_member(PDO $db,string $id,string $user): string { if($user==='')return ''; $q=$db->prepare('SELECT status FROM outing_members WHERE plan_id=? AND user_id=?');$q->execute([$id,$user]);return (string)$q->fetchColumn(); }
 function outing_blocked(PDO $db,string $a,string $b): bool {$q=$db->prepare('SELECT 1 FROM community_profile_friends WHERE ((user_a=? AND user_b=?) OR (user_a=? AND user_b=?)) AND (blocked_a=1 OR blocked_b=1)');$q->execute([$a,$b,$b,$a]);return (bool)$q->fetchColumn();}
-function outing_guide(PDO $db,string $id): array { $q=$db->prepare('SELECT g.request_id,g.plan_hash,r.payload FROM outing_guides g LEFT JOIN volunteer_requests r ON r.id=g.request_id COLLATE utf8mb4_unicode_ci WHERE g.plan_id=?');$q->execute([$id]);$row=$q->fetch();if(!$row)return []; $r=json_decode($row['payload']??'',true)?:[];return ['id'=>$row['request_id'],'timestamp'=>(int)($r['timestamp']??0),'group_chat_started'=>!empty($r['outing_group_chat_started']),'request_code'=>$r['request_code']??'','status'=>$r['status']??'cancelled','volunteer_name'=>$r['volunteer_name']??'','volunteer_id'=>$r['volunteer_id']??'','plan_hash'=>$row['plan_hash']]; }
+function outing_guide(PDO $db,string $id): array { $q=$db->prepare('SELECT g.request_id,g.plan_hash,r.payload FROM outing_guides g LEFT JOIN volunteer_requests r ON r.id=g.request_id COLLATE utf8mb4_unicode_ci WHERE g.plan_id=?');$q->execute([$id]);$row=$q->fetch();if(!$row)return []; $r=json_decode($row['payload']??'',true)?:[];return ['id'=>$row['request_id'],'timestamp'=>(int)($r['timestamp']??0),'group_chat_started'=>!empty($r['outing_group_chat_started']),'request_code'=>$r['request_code']??'','display_title'=>$r?imv_mission_display_title($r,(string)($r['place_title']??'')):'','status'=>$r['status']??'cancelled','volunteer_name'=>$r['volunteer_name']??'','volunteer_id'=>$r['volunteer_id']??'','plan_hash'=>$row['plan_hash']]; }
 function outing_group_read(PDO $db,array $row,string $user,bool $admin,bool $public=false): array {
     $row['stops']=json_decode($row['stops_json'],true)?:[];$row['needs']=json_decode($row['needs_json'],true)?:[];
     foreach($row['stops'] as &$stop)$stop['minutes']=(int)($stop['minutes']??30);unset($stop);
@@ -27,9 +28,22 @@ function outing_group_read(PDO $db,array $row,string $user,bool $admin,bool $pub
     }
     $owner=outing_person($db,$row['owner_id']);$row['organizer_name']=$owner['full_name']??$owner['username']??'Inclusive Map';
     $row['my_status']=$public?'':outing_member($db,$row['id'],$user);
+    if (!$public) $row['organizer_avatar'] = $owner['avatar'] ?? '';
     $row['members']=[];
     if(!$public){$q=$db->prepare("SELECT m.user_id,m.status,u.payload FROM outing_members m JOIN users u ON u.id=m.user_id COLLATE utf8mb4_unicode_ci WHERE m.plan_id=? AND m.status<>'withdrawn' ORDER BY m.updated_at");$q->execute([$row['id']]);foreach($q->fetchAll() as $m){$p=json_decode($m['payload'],true)?:[];$row['members'][]=['id'=>$m['user_id'],'name'=>$p['full_name']??$p['username']??'მომხმარებელი','status'=>$m['status']];}$guide=outing_guide($db,$row['id']);unset($guide['volunteer_id'],$guide['plan_hash']);$guide['waiting_for_members']=($guide['status']??'')==='pending'&&outing_waiting_for_members($db,$row['id']);$row['guide']=$guide;}
-    unset($row['owner_id'],$row['stops_json'],$row['needs_json']);if($public||!$row['can_edit'])unset($row['share_token']);if($public)$row['details']['guide_note']='';if($public||!$row['can_edit'])unset($row['details']['phone'],$row['details']['name']);return $row;
+    unset($row['owner_id'],$row['stops_json'],$row['needs_json']);
+    if ($public || !$row['can_edit']) unset($row['share_token'],$row['details']['phone'],$row['details']['name']);
+    if ($public) $row['details']['guide_note']='';
+    if ($public && !$row['is_template']) {
+        $row['notes'] = $row['visit_date'] = '';
+        $row['needs'] = [];
+        $row['organizer_name'] = 'Inclusive Map';
+        $row['details'] = [];
+        $row['stops'] = array_map(static function (array $stop): array {
+            return ['place_id'=>(int)$stop['place_id'], 'minutes'=>(int)$stop['minutes']];
+        }, $row['stops']);
+    }
+    return $row;
 }
 function outing_invitable(PDO $db,string $actor,string $target,bool $admin): bool {
     if($target===$actor||$target==='')return false;$person=outing_person($db,$target);if(!$person||($person['role']??'')!=='requester')return false;
@@ -38,10 +52,12 @@ function outing_invitable(PDO $db,string $actor,string $target,bool $admin): boo
     return true;
 }
 function outing_detail_values(array $input): array {
-    $d=is_array($input['details']??null)?$input['details']:[];$time=outing_text($d['start_time']??'',5);
+    $d=$input['details']??[];$time=outing_text($d['start_time']??'');
     if($time!==''&&!preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/',$time))outing_reply(['ok'=>false,'error'=>'გასვლის დაწყების დრო არასწორია.'],422);
-    $scope=(string)($d['guide_scope']??'none');if(!in_array($scope,['none','whole','stop'],true))outing_reply(['ok'=>false,'error'=>'აირჩიე მეგზურის დახმარების ტიპი.'],422);
-    $minutes=(int)($d['guide_minutes']??120);if($minutes<10||$minutes>1440)outing_reply(['ok'=>false,'error'=>'მეგზურის დრო არასწორია.'],422);
+    $scope=$d['guide_scope']??'none';if(!in_array($scope,['none','whole','stop'],true))outing_reply(['ok'=>false,'error'=>'აირჩიე მეგზურის დახმარების ტიპი.'],422);
+    $minutes=outing_integer($d['guide_minutes']??120);if($minutes===null||$minutes<10||$minutes>1440)outing_reply(['ok'=>false,'error'=>'მეგზურის დრო არასწორია.'],422);
+    $guideStopId=outing_integer($d['guide_stop_id']??0);
+    if($guideStopId===null||$guideStopId<0)outing_reply(['ok'=>false,'error'=>'მეგზურის გაჩერება არასწორია.'],422);
     $lat=$d['meeting_lat']??null;$lng=$d['meeting_lng']??null;
     if($lat!==null||$lng!==null){if(!is_numeric($lat)||!is_numeric($lng)||!is_finite((float)$lat)||!is_finite((float)$lng)||abs((float)$lat)>90||abs((float)$lng)>180)outing_reply(['ok'=>false,'error'=>'შეხვედრის ლოკაცია არასწორია.'],422);$lat=(float)$lat;$lng=(float)$lng;}
     $extra=[];
@@ -101,7 +117,7 @@ function outing_detail_values(array $input): array {
             $extra['tourism']['breaks']=$breaks;
         }
     }
-    $choices=['type'=>['wheelchair','sight','physical','social'],'contact'=>['call','sms','chat'],'language'=>['ka','en','ru','other'],'wheelchair'=>['none','manual','electric'],'vehicle'=>['no','yes'],'animal'=>['no','yes'],'sign'=>['no','preferred','required'],'time-flexibility'=>['fixed','30min','1hour','flexible'],'urgency'=>['normal','soon','urgent']];
+    $choices=['type'=>['wheelchair','sight','physical','social'],'contact'=>['call','sms','chat'],'language'=>['ka','en','ru','other'],'wheelchair'=>['none','manual','electric','scooter'],'vehicle'=>['no','yes'],'animal'=>['no','yes'],'sign'=>['no','preferred','required'],'time-flexibility'=>['fixed','30min','1hour','flexible'],'urgency'=>['normal','soon','urgent']];
     foreach($choices as $key=>$allowed){if(isset($d[$key])){if($key==='language'&&is_string($d[$key])){$langs=explode(',',$d[$key]);if(!$langs||count($langs)>count($allowed)||count(array_unique($langs))!==count($langs)||array_diff($langs,$allowed))outing_reply(['ok'=>false,'error'=>'მოთხოვნის მონაცემები არასწორია.'],422);$extra[$key]=implode(',',$langs);continue;}if(!in_array($d[$key],$allowed,true))outing_reply(['ok'=>false,'error'=>'მოთხოვნის მონაცემები არასწორია.'],422);$extra[$key]=$d[$key];}}
     if(isset($d['schedule_mode'])){if($d['schedule_mode']!=='total')outing_reply(['ok'=>false,'error'=>'დროის ფორმატი არასწორია.'],422);$extra['schedule_mode']='total';}
     if(isset($d['stop_assistance'])){
@@ -109,7 +125,7 @@ function outing_detail_values(array $input): array {
         $help=[];$seen=[];foreach($d['stop_assistance'] as $row){if(!is_array($row))outing_reply(['ok'=>false,'error'=>'დახმარების მონაცემები არასწორია.'],422);$pid=(int)($row['place_id']??0);$type=(string)($row['type']??'');if($pid<1||isset($seen[$pid])||!in_array($type,$choices['type'],true))outing_reply(['ok'=>false,'error'=>'აირჩიე ობიექტის დახმარების ტიპი.'],422);$seen[$pid]=true;$help[]=['place_id'=>$pid,'type'=>$type];}$extra['stop_assistance']=$help;
     }
     foreach(['name'=>140,'phone'=>60] as $key=>$limit){if(isset($d[$key]))$extra[$key]=outing_text($d[$key],$limit);}
-    return array_merge($extra,['meeting_lat'=>$lat,'meeting_lng'=>$lng,'start_time'=>$time,'meeting_point'=>outing_text($d['meeting_point']??'',240),'guide_scope'=>$scope,'guide_stop_id'=>(int)($d['guide_stop_id']??0),'guide_minutes'=>$minutes,'guide_note'=>outing_text($d['guide_note']??'',1000)]);
+    return array_merge($extra,['meeting_lat'=>$lat,'meeting_lng'=>$lng,'start_time'=>$time,'meeting_point'=>outing_text($d['meeting_point']??'',240),'guide_scope'=>$scope,'guide_stop_id'=>$guideStopId,'guide_minutes'=>$minutes,'guide_note'=>outing_text($d['guide_note']??'',1000)]);
 }
 function outing_plan_hash(array $stops,array $needs,string $date,array $details): string { if(($details['meeting_lat']??null)===null&&($details['meeting_lng']??null)===null)unset($details['meeting_lat'],$details['meeting_lng']);return hash('sha256',json_encode([$stops,$needs,$date,$details],JSON_UNESCAPED_UNICODE)); }
 function outing_create_guide(PDO $db,array $plan,string $actor,array $places): array {
@@ -144,7 +160,19 @@ function outing_create_guide(PDO $db,array $plan,string $actor,array $places): a
         $lock=$db->prepare('SELECT * FROM outing_plans WHERE id=? FOR UPDATE');$lock->execute([$plan['id']]);$current=$lock->fetch();
         if(!$current||outing_plan_hash(json_decode($current['stops_json'],true)?:[],json_decode($current['needs_json'],true)?:[],$current['visit_date'],outing_logistics($db,$plan['id']))!==outing_plan_hash($stops,$needs,$plan['visit_date'],$d)){$db->rollBack();outing_reply(['ok'=>false,'error'=>'გეგმა შეიცვალა. განაახლე და სცადე ხელახლა.'],409);}
         $old=outing_guide($db,$plan['id']);if(in_array($old['status']??'',['pending','offered','accepted'],true)){ $db->rollBack();outing_reply(['ok'=>false,'error'=>'ამ გასვლაზე მეგზურის აქტიური მოთხოვნა უკვე არსებობს.'],409); }
-        $id='outing_'.bin2hex(random_bytes(10));$title=$d['guide_scope']==='whole'?($isEnglish?'Tour: ':'გასვლა: ').$plan['title']:($isEnglish?($venue['titleEN']??$venue['titleGE']):($venue['titleGE']??$venue['titleEN']));
+        $id='outing_'.bin2hex(random_bytes(10));
+        $venueTitle = $isEnglish ? ($venue['titleEN'] ?? $venue['titleGE']) : ($venue['titleGE'] ?? $venue['titleEN']);
+        $stopCount = count($snapshot);
+        $title = $stopCount > 1 && $d['guide_scope'] === 'whole'
+            ? ($isEnglish ? 'Tour: ' : 'გასვლა: ').$plan['title']
+            : $venueTitle;
+        if (array_filter(array_column($snapshot, 'tourism_id'))) {
+            if ($stopCount === 1) {
+                $title = ($isEnglish ? 'Tour · ' : 'ტური · ').$venueTitle;
+            } else {
+                $title = $isEnglish ? 'Tour at '.$stopCount.' places' : 'ტური '.$stopCount.' ობიექტზე';
+            }
+        }
         $waiting=outing_waiting_for_members($db,$plan['id']);$request=['outing_waiting'=>$waiting,'id'=>$id,'requester_id'=>$actor,'place_id'=>$selected,'place_title'=>$title,'user_name'=>$person['full_name']??$person['username']??'','user_phone'=>$person['phone'],'assistance_type'=>in_array('wheelchair',$needs,true)?'physical':(in_array('visually_impaired',$needs,true)?'orientation':'social'),'date_time'=>$start->format('Y-m-d').' ('.$start->format('H:i').' - '.$end->format('H:i').')','start_time'=>$start->format('H:i'),'end_time'=>$end->format('H:i'),'hours_calculated'=>round($d['guide_minutes']/60,2),'meeting_point'=>$d['meeting_point'],'comment'=>'გასვლის გაჩერებები: '.$route.'. '.$d['guide_note'],'contact_method'=>'chat','communication_language'=>'ka','wheelchair_type'=>in_array('wheelchair',$needs,true)?($person['wheelchair_sub_type']??'manual'):'none','adapted_vehicle'=>'no','assistance_animal'=>($person['blind_sub_type']??'')==='guide_dog'?'yes':'no','sign_language'=>in_array('hearing_impaired',$needs,true)?'preferred':'no','time_flexibility'=>'fixed','urgency'=>'normal','status'=>'pending','volunteer_name'=>'','volunteer_phone'=>'','timestamp'=>time(),'lat'=>$venue['lat']??0,'lng'=>$venue['lng']??0,'start_lat'=>$d['meeting_lat']??0,'start_lng'=>$d['meeting_lng']??0,'outing_id'=>$plan['id'],'outing_title'=>$plan['title'],'outing_stops'=>$snapshot,'outing_scope'=>$d['guide_scope'],'outing_assistance'=>$stopHelp];
         // Keep the selections from the companion form in the generated mission.
         if($isEnglish)$request['comment']='Tour stops: '.$route.'. '.$d['guide_note'];
@@ -155,6 +183,6 @@ function outing_create_guide(PDO $db,array $plan,string $actor,array $places): a
         $q=$db->prepare('INSERT INTO outing_guides(plan_id,request_id,plan_hash) VALUES(?,?,?) ON DUPLICATE KEY UPDATE request_id=VALUES(request_id),plan_hash=VALUES(plan_hash),created_at=CURRENT_TIMESTAMP');$q->execute([$plan['id'],$id,outing_plan_hash($stops,$needs,$plan['visit_date'],$d)]);$db->commit();
     }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}finally{imv_request_code_unlock($db);}
     try{require_once __DIR__.'/notification-center-helper.php';imv_notice_schema($db);imv_notice_request($db,[],$request);}catch(Throwable $e){error_log('Outing notification center: '.$e->getMessage());}
-    if(!$waiting&&!defined('OUTING_TEST_MODE')){try{require_once __DIR__.'/push_helper.php';maps_push_notify(['exclude_user_id'=>$actor],'ახალი მეგზურის მოთხოვნა',$title,'new_request',$id);}catch(Throwable $e){error_log('Outing notification delivery failed');}}
+    if(!$waiting&&!defined('OUTING_TEST_MODE')){try{require_once __DIR__.'/push_helper.php';maps_push_notify(['exclude_user_id'=>$actor],'ახალი მეგზურის მოთხოვნა','დეტალების სანახავად გახსენით აპი.','new_request',$id);}catch(Throwable $e){error_log('Outing notification delivery failed');}}
     return ['id'=>$id,'status'=>'pending'];
 }

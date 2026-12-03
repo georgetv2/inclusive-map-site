@@ -1,8 +1,8 @@
-<div class="drawer-view" id="drawer-view-statistics">
+<div class="<?= !empty($statisticsStandalone)?'statistics-content active':'drawer-view' ?>" id="drawer-view-statistics">
   <div class="drawer-view-scroll cs-monitor" id="cs-monitor" aria-label="<?= $is_en ? 'City accessibility monitor' : 'ქალაქების ხელმისაწვდომობის მონიტორი' ?>">
     <div class="cs-hero">
       <div class="cs-hero-copy"><span class="cs-eyebrow"><?= $is_en ? 'Inclusive Map · Public data' : 'Inclusive Map · საჯარო მონაცემები' ?></span>
-        <h2><?= $is_en ? 'A clearer picture of access.' : 'ხელმისაწვდომობა რიცხვებში.' ?></h2>
+        <h<?= !empty($statisticsStandalone)?'1':'2' ?>><?= $is_en ? 'A clearer picture of access.' : 'ხელმისაწვდომობა რიცხვებში.' ?></h<?= !empty($statisticsStandalone)?'1':'2' ?>>
         <p><?= $is_en ? 'Compare the accessibility information recorded for places in Georgia. See what is known and what still needs checking.' : 'შეადარე საქართველოს ქალაქებში აღრიცხული ობიექტების ადაპტაციის მონაცემები — რა ვიცით და რა არის ჯერ დასაზუსტებელი.' ?></p>
       </div>
       <video class="cs-animation" muted loop playsinline preload="none" aria-hidden="true" data-src="/assets/animations/statistics-diversity-20261023.mp4"></video>

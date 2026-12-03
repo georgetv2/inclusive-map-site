@@ -41,7 +41,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $lat = floatval($_POST['lat'] ?? 0);
         $lng = floatval($_POST['lng'] ?? 0);
         $category = $_POST['category'] ?? '';
-        $googleMapsLink = $_POST['googleMapsLink'] ?? '';
+        $googleMapsLink = maps_security_google_maps_link($_POST['googleMapsLink'] ?? '');
+        if ($googleMapsLink === null) {
+            $message = 'მიუთითეთ Google Maps-ის მოქმედი ბმული.';
+            $msg_type = 'error';
+            return;
+        }
         
         $features = [];
         if (isset($_POST['feat_wheelchair'])) $features[] = 'wheelchair';
@@ -114,7 +119,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $uploaded=0; foreach($batch as $upload) {
             if (($upload['error']??UPLOAD_ERR_NO_FILE)===UPLOAD_ERR_NO_FILE) continue;
             try { place_photo_save_upload($upload,(int)($id?:$next_id),(string)($_POST['place_photo_category']??''),'admin',true); $uploaded++; }
-            catch(Throwable $error) { $message.=' ფოტო ვერ დაემატა: '.$error->getMessage();$msg_type='error'; }
+            catch(Throwable $error) {
+                error_log('Manager photo upload: ' . $error->getMessage());
+                $message .= $error instanceof InvalidArgumentException ? ' ' . $error->getMessage() : ' ფოტო ვერ დაემატა.';
+                $msg_type='error';
+            }
         }
         if ($uploaded) $message.=' დაემატა '.$uploaded.' ფოტო.';
     }
@@ -180,7 +189,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $message = 'ფოტოს მოქმედება შესრულდა.';
             } catch (Throwable $error) {
-                $message = 'ფოტოს მოქმედება ვერ შესრულდა: ' . $error->getMessage();
+                error_log('Manager photo action: ' . $error->getMessage());
+                $message = 'ფოტოს მოქმედება ვერ შესრულდა.';
                 $msg_type = 'error';
             }
         }
@@ -211,47 +221,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     
     // 4. SAVE CATEGORIES
     if (isset($_POST['save_category'])) {
-        $cat_id = $_POST['cat_id'] ?? '';
-        $cat_nameGE = $_POST['cat_nameGE'] ?? '';
-        $cat_nameEN = $_POST['cat_nameEN'] ?? '';
-        $cat_color = $_POST['cat_color'] ?? '#6b7280';
-        $cat_emoji = $_POST['cat_emoji'] ?? '🏢';
-        $is_edit = isset($_POST['is_edit_cat']) && $_POST['is_edit_cat'] === '1';
-        
-        if ($is_edit) {
-            foreach ($categories as &$c) {
-                if ($c['id'] === $cat_id) {
-                    $c['nameGE'] = $cat_nameGE;
-                    $c['nameEN'] = $cat_nameEN;
-                    $c['color'] = $cat_color;
-                    $c['emoji'] = $cat_emoji;
-                    break;
+        $catId = (string) ($_POST['cat_id'] ?? '');
+        $isEdit = ($_POST['is_edit_cat'] ?? '') === '1';
+        $updates = [
+            'id' => $catId,
+            'nameGE' => $_POST['cat_nameGE'] ?? '',
+            'nameEN' => $_POST['cat_nameEN'] ?? '',
+            'color' => $_POST['cat_color'] ?? '#6b7280',
+            'emoji' => $_POST['cat_emoji'] ?? '🏢',
+        ];
+        try {
+            if (isset($_POST['cat_access_submitted'])) {
+                $selection = $_POST['cat_access'] ?? [];
+                if (!is_array($selection)) throw new InvalidArgumentException('ადაპტაციების არჩევანი არასწორია.');
+                $updates['visibleAccess'] = MapsVenueAccessVisibility::selection($selection);
+            }
+            MapsStore::edit(CATS_PATH, static function (array &$rows) use ($catId, $isEdit, $updates): void {
+                foreach ($rows as $index => $row) {
+                    if ($row['id'] !== $catId) continue;
+                    if (!$isEdit) throw new InvalidArgumentException('კატეგორია ამ ID-ით უკვე არსებობს.');
+                    $rows[$index] = array_replace($row, $updates);
+                    return;
                 }
-            }
-            $message = 'კატეგორია წარმატებით განახლდა!';
-        } else {
-            // Check for duplicate ID
-            $exists = false;
-            foreach ($categories as $c) {
-                if ($c['id'] === $cat_id) $exists = true;
-            }
-            if ($exists) {
-                $message = 'შეცდომა: კატეგორია ამ ID-ით უკვე არსებობს!';
-                $msg_type = 'error';
-            } else {
-                $categories[] = [
-                    'id' => $cat_id,
-                    'nameGE' => $cat_nameGE,
-                    'nameEN' => $cat_nameEN,
-                    'color' => $cat_color,
-                    'emoji' => $cat_emoji
-                ];
-                $message = 'ახალი კატეგორია დაემატა!';
-            }
+                if ($isEdit) throw new InvalidArgumentException('კატეგორია ვერ მოიძებნა.');
+                $rows[] = $updates;
+            });
+            $categories = MapsStore::read(CATS_PATH);
+            $message = $isEdit ? 'კატეგორია წარმატებით განახლდა!' : 'ახალი კატეგორია დაემატა!';
+        } catch (InvalidArgumentException $error) {
+            $message = $error->getMessage();
+            $msg_type = 'error';
+        } catch (Throwable $error) {
+            error_log('Category save: ' . $error->getMessage());
+            $message = 'კატეგორია ვერ შეინახა. სცადეთ ხელახლა.';
+            $msg_type = 'error';
         }
-        if ($msg_type === 'success') save_json(CATS_PATH, $categories);
     }
-    
+
     // 5. DELETE CATEGORY
     if (isset($_POST['delete_cat_id'])) {
         $del_cat = $_POST['delete_cat_id'];
@@ -341,19 +347,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     // 7. DELETE AI SCAN REPORT
     if (isset($_POST['delete_scan_id'])) {
-        $del_scan_id = $_POST['delete_scan_id'];
-        $scans = array_filter($scans, function($s) use ($del_scan_id) {
-            if ($s['id'] === $del_scan_id) {
-                if (isset($s['photo']) && file_exists('../' . $s['photo'])) {
-                    @unlink('../' . $s['photo']);
-                }
-                return false;
-            }
-            return true;
-        });
-        $scans = array_values($scans);
-        save_json(SCANS_PATH, $scans);
-        $message = 'სკანირების რეპორტი წარმატებით წაიშალა!';
+        require_once dirname(__DIR__) . '/scan-photo-storage.php';
+        try {
+            $id = $_POST['delete_scan_id'];
+            if (!is_string($id)) throw new InvalidArgumentException();
+            imv_scan_delete_report(manager_db(), $id);
+            $scans = MapsStore::read(SCANS_PATH);
+            $message = 'სკანირების რეპორტი წარმატებით წაიშალა!';
+        } catch (Throwable $error) {
+            error_log('Scanner report deletion failed');
+            $message = 'სკანირების რეპორტი ვერ წაიშალა. სცადეთ ხელახლა.';
+            $msg_type = 'error';
+        }
     }
     
     // 8. DELETE VOLUNTEER REQUEST
@@ -369,33 +374,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // 9. SAVE/EDIT VOLUNTEER REQUEST
     if (isset($_POST['save_volunteer_request'])) {
-        $req_id = $_POST['req_id'] ?? '';
-        $meeting_point = $_POST['meeting_point'] ?? '';
-        $date_time = $_POST['date_time'] ?? '';
-        $assistance_type = $_POST['assistance_type'] ?? '';
-        $status = $_POST['status'] ?? 'pending';
-        $volunteer_id = $_POST['volunteer_id'] ?? '';
-        $volunteer_name = $_POST['volunteer_name'] ?? '';
-        $volunteer_phone = $_POST['volunteer_phone'] ?? '';
-        $vol_complete = isset($_POST['volunteer_confirmed_complete']) ? true : false;
-        $req_complete = isset($_POST['requester_confirmed_complete']) ? true : false;
-        
-        foreach ($volunteer_requests as &$r) {
-            if ($r['id'] === $req_id) {
-                $r['meeting_point'] = $meeting_point;
-                $r['date_time'] = $date_time;
-                $r['assistance_type'] = $assistance_type;
-                $r['status'] = $status;
-                $r['volunteer_id'] = $volunteer_id;
-                $r['volunteer_name'] = $volunteer_name;
-                $r['volunteer_phone'] = $volunteer_phone;
-                $r['volunteer_confirmed_complete'] = $vol_complete;
-                $r['requester_confirmed_complete'] = $req_complete;
-                break;
-            }
+        $fields = ['meeting_point', 'date_time', 'assistance_type', 'status', 'volunteer_id',
+            'volunteer_name', 'volunteer_phone', 'volunteer_confirmed_complete', 'requester_confirmed_complete'];
+        try {
+            ee_save_mission((string)($_POST['req_id'] ?? ''), array_intersect_key($_POST, array_fill_keys($fields, true)), $users, $places, true);
+            $volunteer_requests = MapsStore::read(REQUESTS_PATH);
+            $message = 'მოთხოვნა წარმატებით განახლდა!';
+        } catch (Throwable $error) {
+            $message = $error instanceof DomainException || $error instanceof InvalidArgumentException
+                ? $error->getMessage() : 'მოთხოვნის განახლება ვერ მოხერხდა.';
+            $msg_type = 'error';
+            error_log('Manager mission save: ' . $error->getMessage());
         }
-        save_json(REQUESTS_PATH, $volunteer_requests);
-        $message = 'მოთხოვნა წარმატებით განახლდა!';
     }
 
     // 10. SAVE/EDIT USER
@@ -594,7 +584,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['save_manual_agreement'])) {
         $code = trim($_POST['code'] ?? '');
         if (empty($code)) {
-            $code = 'IHM68' . rand(1000, 9999);
+            $code = 'IHM-' . strtoupper(bin2hex(random_bytes(8)));
         }
         
         $org_name = trim($_POST['company_name'] ?? '');
@@ -631,7 +621,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $message = "განაცხადი ინვოისით #{$code} წარმატებით განახლდა ფასიან განაცხადებში!";
             } else {
                 $new_entry = [
-                    'id' => 'pr_' . time() . '_' . rand(100, 999),
+                    'id' => 'pr_' . bin2hex(random_bytes(16)),
                     'invoice_code' => $code,
                     'org_name' => $org_name,
                     'company_type' => $company_type,

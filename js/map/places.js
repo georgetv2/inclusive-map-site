@@ -50,7 +50,7 @@
       nearMeRadiusKm = nearbyRadiusKm;
       syncNearMeRadiusControl();
       const slider = document.getElementById('mobile-radius-slider');
-      if (slider) { const pct = ((nearbyRadiusKm - 0.5) / 4.5) * 100; slider.style.background = 'linear-gradient(90deg,#0284c7 0%,#0284c7 ' + pct + '%,#dcecf2 ' + pct + '%,#dcecf2 100%)'; }
+      if (slider) { const pct = ((nearbyRadiusKm - 0.5) / 4.5) * 100; slider.style.background = 'linear-gradient(90deg,#da500b 0%,#da500b ' + pct + '%,#e9e9e9 ' + pct + '%,#e9e9e9 100%)'; }
       const output = document.getElementById('mobile-radius-value');
       if (output) output.textContent = nearbyRadiusKm + ' ' + (currentLanguage === 'ge' ? 'კმ' : 'km');
       if (userLocation && map && map.getSource('user-circle')) map.getSource('user-circle').setData(createUserRadiusGeoJSONCircle([userLocation.lng, userLocation.lat], nearbyRadiusKm));
@@ -163,10 +163,10 @@
               pulsingEl.innerHTML = `<div style="
                 width: 16px;
                 height: 16px;
-                background: #2563eb;
+                background: #be460a;
                 border: 3px solid white;
                 border-radius: 50%;
-                box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.4);
+                box-shadow: 0 0 0 6px rgba(190,70,10, 0.4);
               "></div>`;
               
               userLocationMarker = new mapboxgl.Marker({ element: pulsingEl })
@@ -212,7 +212,7 @@
                 source: 'user-circle',
                 layout: {},
                 paint: {
-                  'fill-color': '#2563eb',
+                  'fill-color': '#be460a',
                   'fill-opacity': 0.08
                 }
               });
@@ -223,7 +223,7 @@
                 source: 'user-circle',
                 layout: {},
                 paint: {
-                  'line-color': '#2563eb',
+                  'line-color': '#be460a',
                   'line-width': 1.5
                 }
               });
@@ -358,11 +358,9 @@
         </button>
       `).join('');
 
-      // The floating search bar starts with common categories in PHP. Add any
-      // newer database categories that actually have places on the map.
+      // Keep the quick filters in sync with the venue catalog, including empty categories.
       const track = document.getElementById('map-filter-chips-track');
       if (!track) return;
-      const available = new Set(places.map(place => place.category));
       const icons = {
         cinema: '<path d="M3 8h18v13H3zM3 3h18v5H3zM7 3l3 5m3-5 3 5"/>',
         theatre: '<path d="M3 3c4 2 7 2 11 0v7a6 6 0 0 1-11 0V3Z"/><path d="M6 8h1m3 0h1m-5 4c2 2 4 2 6 0M15 7l6-2v10a6 6 0 0 1-8 6m3-9h1m1 5-3-1"/>',
@@ -372,7 +370,7 @@
         electronics: '<rect x="2" y="3" width="14" height="11" rx="1"/><path d="M6 18h6m-3-4v4"/><rect x="17" y="8" width="5" height="13" rx="1"/><path d="M19 18h1"/>'
       };
       rawCategories.forEach(category => {
-        if (!available.has(category.id)) return;
+        if (category.id === 'parking' || category.id === 'barrier') return;
         let chip = Array.from(track.querySelectorAll('.cat-chip')).find(item => item.dataset.category === category.id);
         if (!chip) {
           chip = document.createElement('button');
@@ -425,26 +423,27 @@
       }, 150);
     }
 
-    const placeBrands = [
-      { id: 'mcdonalds', title: "McDonald's", ge: 'მაკდონალდსი', en: "McDonald's" },
-      { id: 'wendys', title: "Wendy's", ge: 'ვენდისი', en: "Wendy's" },
-      { id: 'dunkin', title: 'Dunkin', ge: 'დანკინი', en: 'Dunkin' },
-      { id: 'tbc', title: 'TBC Bank', ge: 'თიბისი', en: 'TBC Bank' },
-      { id: 'bog', title: 'Bank of Georgia', ge: 'საქართველოს ბანკი', en: 'Bank of Georgia' },
-      { id: 'liberty', title: 'Liberty Bank', ge: 'ლიბერთი', en: 'Liberty Bank' },
-      { id: 'nikora', title: 'Nikora', ge: 'ნიკორა', en: 'Nikora' },
-      { id: 'carrefour', title: 'Carrefour', ge: 'კარფური', en: 'Carrefour' },
-      { id: 'aversi', title: 'Aversi', ge: 'ავერსი', en: 'Aversi' },
-      { id: 'psp', title: 'PSP', ge: 'პსპ', en: 'PSP' },
-      { id: 'gpc', title: 'GPC', ge: 'ჯიპისი', en: 'GPC' },
-      { id: 'pharmadepot', title: 'Pharmadepot', ge: 'ფარმადეპო', en: 'Pharmadepot' },
-      { id: 'agrohub', title: 'AgroHub', ge: 'აგროჰაბი', en: 'AgroHub' },
-      { id: 'goodwill', title: 'Goodwill', ge: 'გუდვილი', en: 'Goodwill' },
-      { id: 'zoommer', title: 'Zoommer', ge: 'ზუმერი', en: 'Zoommer' },
-      { id: 'alta', title: 'Alta', ge: 'ალტა', en: 'Alta' },
-      { id: 'spar', title: 'Spar', ge: 'სპარი', en: 'Spar' },
-      { id: 'europroduct', title: 'Europroduct', ge: 'ევროპროდუქტი', en: 'Europroduct' }
-    ];
+    const placeBrands = window.imvPlaceBrands || [];
+    const placePermalinkLabels = new WeakMap();
+    function getPlacePermalinkUrl(id, placeRecord) {
+      const english = currentLanguage === 'en';
+      const prefix = english ? '/en' : '';
+      const activeRoute = window.imvPlaceRoute;
+      if (activeRoute?.id === String(id) && activeRoute.alternates?.[english ? 'en' : 'ka']) {
+        return new URL(activeRoute.alternates[english ? 'en' : 'ka'], location.origin).href;
+      }
+      const place = placeRecord || places.find(item => String(item.id) === String(id));
+      if (!place || place.category === 'tourism') return new URL(prefix + '/?place=' + encodeURIComponent(id), location.origin).href;
+      const labels = placePermalinkLabels.get(place) || place;
+      const brand = placeBrands.find(item => item.title === labels.titleEN);
+      const slug = value => Array.from(String(value || '').toLowerCase().replace(/['’]/g, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, ''))
+        .slice(0, 72).join('').replace(/-+$/, '');
+      const label = key => String(labels[key + (english ? 'EN' : 'GE')] || '').trim() || String(labels[key + (english ? 'GE' : 'EN')] || '').trim();
+      const brandPath = brand ? '/' + encodeURIComponent(slug(english ? brand.en : brand.ge)) : '';
+      const segment = slug(label(brand ? 'address' : 'title')) || (brand ? 'branch' : 'place');
+      return new URL(prefix + '/places' + brandPath + '/' + encodeURIComponent(segment) + '-' + encodeURIComponent(id), location.origin).href;
+    }
+
     let activePlaceBrand = '';
 
     const rowScrollAnimations = new WeakMap();
@@ -524,7 +523,7 @@
         const address = (currentLanguage === 'ge' ? place.addressGE : place.addressEN).toLowerCase();
         const matchesSearch = title.includes(searchQuery) || address.includes(searchQuery);
 
-        const matchesFeatures = activeFeatures.length === 0 || activeFeatures.every(f => (place.features || []).includes(f));
+        const matchesFeatures = activeFeatures.length === 0 || activeFeatures.every(f => placeMatchesAccessFilter(place,f));
 
         return (!window.imvSensoryMatches || window.imvSensoryMatches(place)) && matchesBrand && matchesCategory && matchesSearch && matchesFeatures && (!activeCity || place._filterCity === activeCity);
       });
@@ -578,7 +577,7 @@
               card.insertAdjacentHTML('afterbegin', placeCardCoverHtml(id));
             }
           });
-          document.querySelectorAll('#places-list .place-category-card[data-place-id]').forEach(card => {
+          document.querySelectorAll('#places-list .place-category-card[data-place-id],#drawer-saved-places-list .place-category-card[data-place-id],#cabinet-saved-places-list .place-category-card[data-place-id]').forEach(card => {
             const src = placeCardCovers[card.dataset.placeId];
             if (src) card.querySelector('.place-category-media').innerHTML = `<img src="${src}" alt="" loading="lazy" decoding="async">`;
           });
@@ -593,7 +592,7 @@
     }
 
     // Render single place card HTML string
-    function renderPlaceCardHtml(place) {
+    function renderPlaceCardHtml(place, compact=false) {
       // Lazy transliterate Georgian titles and addresses to English on render
       if (currentLanguage === 'en') {
         if (place.addressGE && (!place.addressEN || place.addressEN === place.addressGE || /[ა-ჰ]/.test(place.addressEN))) {
@@ -604,6 +603,7 @@
         }
       }
 
+      if(compact)return renderPlaceCategoryTile(place,true,true,Boolean(window.imvPlaceRoute?.brand));
       const title = currentLanguage === 'ge' ? place.titleGE : place.titleEN;
       const address = currentLanguage === 'ge' ? place.addressGE : place.addressEN;
       const catKey = 'cat' + place.category.charAt(0).toUpperCase() + place.category.slice(1);
@@ -619,7 +619,7 @@
       ` : '';
       
       const distanceHtml = (place.distance !== undefined) ? `
-        <span class="feature-badge" style="background-color: rgba(37, 99, 235, 0.08); border: none; color: #2563eb; font-weight: 400;">
+        <span class="feature-badge" style="background-color: rgba(190,70,10, 0.08); border: none; color: #be460a; font-weight: 400;">
           <img src="assets/fci/mind_map.svg" style="width: 16px; height: 16px; vertical-align: middle; display: inline-block; " alt="" /> ${place.distance < 1 
             ? Math.round(place.distance * 1000) + (currentLanguage === 'ge' ? ' მეტრი' : ' m')
             : place.distance.toFixed(1) + (currentLanguage === 'ge' ? ' კმ' : ' km')}
@@ -627,28 +627,6 @@
       ` : '';
 
       const featuresHtml = renderPlaceAccessFeatures(place);
-
-      const reviews = getPlaceAccessibilityDetails(place);
-      const rampPercent = reviews.rampTotal > 0 ? Math.round((reviews.ramp / reviews.rampTotal) * 100) : null;
-      const toiletPercent = reviews.toiletTotal > 0 ? Math.round((reviews.toilet / reviews.toiletTotal) * 100) : null;
-      const spacePercent = reviews.spaceTotal > 0 ? Math.round((reviews.space / reviews.spaceTotal) * 100) : null;
-
-      const breakdownHtml = activePlaceId === place.id ? `
-        <div class="accessibility-breakdown-card" style="margin-top: 12px; border-top: 1px dashed var(--border); padding-top: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 0.78rem;">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span style="display: inline-flex; align-items: center; gap: 4px;"><span class="a11y-icon" aria-hidden="true" style="font-size: 15px; color: #0284c7;" aria-hidden="true" data-a11y-icon="wheelchair"></span> ${currentLanguage === 'ge' ? 'პანდუსი / შესასვლელი' : 'Entrance / Ramp'}</span>
-            <strong style="color: ${rampPercent === null ? 'var(--text-light)' : rampPercent >= 70 ? '#22c55e' : rampPercent >= 40 ? '#eab308' : '#ef4444'}">${rampPercent === null ? (currentLanguage === 'ge' ? 'უცნობია' : 'Unknown') : rampPercent + '%'}</strong>
-          </div>
-          <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span style="display: inline-flex; align-items: center; gap: 4px;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #0284c7;" aria-hidden="true">wc</span> ${currentLanguage === 'ge' ? 'საპირფარეშო' : 'Restroom'}</span>
-            <strong style="color: ${toiletPercent === null ? 'var(--text-light)' : toiletPercent >= 70 ? '#22c55e' : toiletPercent >= 40 ? '#eab308' : '#ef4444'}">${toiletPercent === null ? (currentLanguage === 'ge' ? 'უცნობია' : 'Unknown') : toiletPercent + '%'}</strong>
-          </div>
-          <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span style="display: inline-flex; align-items: center; gap: 4px;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 15px; color: #0284c7;" aria-hidden="true">chair</span> ${currentLanguage === 'ge' ? 'შიდა სივრცე' : 'Interior Space'}</span>
-            <strong style="color: ${spacePercent === null ? 'var(--text-light)' : spacePercent >= 70 ? '#22c55e' : spacePercent >= 40 ? '#eab308' : '#ef4444'}">${spacePercent === null ? (currentLanguage === 'ge' ? 'უცნობია' : 'Unknown') : spacePercent + '%'}</strong>
-          </div>
-        </div>
-      ` : '';
 
       const hoursInfo = getPlaceOpeningHours(place);
       const todayHours = hoursInfo.schedule[new Date().getDay()];
@@ -670,8 +648,8 @@
               <span class="place-tag" style="background-color: ${config.color}10; color: ${config.color}; border: none;">
                 ${cleanCatLabel}
               </span>
-              <button class="btn-action btn-action-secondary btn-action-icon-only" data-save-place-id="${place.id}" onclick="event.stopPropagation(); toggleSavePlace(${place.id}, event)" aria-label="${isPlaceSaved(place.id) ? (currentLanguage === 'ge' ? 'შენახულია' : 'Saved') : (currentLanguage === 'ge' ? 'შენახვა' : 'Save')}" style="width: 26px; height: 26px; flex-shrink: 0; padding: 0; border-radius: 8px; color: #475569; border: none; background: ${isPlaceSaved(place.id) ? 'rgba(234, 179, 8, 0.15)' : '#ffffff'}; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; box-sizing: border-box; transition: all 0.2s;">
-                <img src="assets/fci/bookmark.svg" style="width: 15px; height: 15px; vertical-align: middle; display: inline-block; filter: ${isPlaceSaved(place.id) ? 'none' : 'grayscale(100%) opacity(0.45)'};" alt="" alt="" aria-hidden="true" /></button>
+              <button class="btn-action btn-action-secondary btn-action-icon-only" ${placeBookmarkAttributes(place.id)} onclick="event.stopPropagation(); toggleSavePlace(${place.id}, event)" style="width: 26px; height: 26px; flex-shrink: 0; padding: 0; border-radius: 8px; color: #545454; border: none; background: #ffffff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; box-sizing: border-box; transition: all 0.2s;">
+                ${placeBookmarkIcon(15)}</button>
             </div>
           </div>
           ${verifiedHtml ? `<div class="place-verified-row">${verifiedHtml}</div>` : ''}
@@ -682,7 +660,7 @@
           </div>
 
                     <!-- Features Left, Rating + Rate Button Right (Strict Single Unbroken Row) -->
-          <div class="place-rating-section" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; gap: 6px; margin-top: 4px; padding-top: 4px; border-top: 1px dashed rgba(226, 232, 240, 0.7); overflow: hidden; box-sizing: border-box; width: 100%;">
+          <div class="place-rating-section" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; gap: 6px; margin-top: 4px; padding-top: 4px; border-top: 1px dashed rgba(231,231,231, 0.7); overflow: hidden; box-sizing: border-box; width: 100%;">
             <div class="place-features-strip" style="display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; min-width: 0; flex: 1;">
               ${distanceHtml}
               ${featuresHtml}
@@ -694,7 +672,7 @@
               <button 
                 class="btn-action btn-action-rate" 
                 onclick="event.stopPropagation(); openReviewModal(${place.id})"
-                style="padding: 0 7px; font-size: 0.70rem; font-weight: 500; border-radius: 8px; border: none; background: #f1f5f9; color: var(--text, #334155); cursor: pointer; display: inline-flex; align-items: center; gap: 3px; height: 25px; font-family: var(--font-firago); box-sizing: border-box; white-space: nowrap; flex-shrink: 0;"
+                style="padding: 0 7px; font-size: 0.70rem; font-weight: 500; border-radius: 8px; border: none; background: var(--palette-surface, #f8f8f8); color: var(--text, #404040); cursor: pointer; display: inline-flex; align-items: center; gap: 3px; height: 25px; font-family: var(--font-firago); box-sizing: border-box; white-space: nowrap; flex-shrink: 0;"
                 aria-label="${currentLanguage === 'ge' ? 'შეაფასე ობიექტის ხელმისაწვდომობა' : 'Rate Place Accessibility'}"
               >
                 <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 14px; opacity: 0.75;" aria-hidden="true">rate_review</span> <span aria-hidden="true">${currentLanguage === 'ge' ? 'შეაფასე' : 'Rate'}</span>
@@ -702,10 +680,8 @@
             </div>
           </div>
 
-          ${breakdownHtml}
-
           ${place.category==='parking'?`<p style="font-size:13px;color:var(--primary)">${escapeCategoryText(parkingSpacesLabel(place))}</p>`:''}
-          ${canRequestPlaceCompanion(place)?`<div class="place-actions" style="margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(226, 232, 240, 0.7);">
+          ${canRequestPlaceCompanion(place)?`<div class="place-actions" style="margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(231,231,231, 0.7);">
             <button class="btn-action btn-action-companion place-list-companion" onclick="event.stopPropagation(); openRequestCompanionModal(${place.id})" aria-label="${currentLanguage === 'ge' ? 'მეგზურის მოთხოვნა' : 'Request a companion'}">
               <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 17px;">volunteer_activism</span>
               <span>${currentLanguage === 'ge' ? 'მეგზურის მოთხოვნა' : 'Request a companion'}</span>
@@ -724,6 +700,19 @@
       return String(value || '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
     }
 
+    function renderPlaceCategoryTile(place, actions=false, includeCompanion=true, permalink=false) {
+
+          const brand = placeBrands.find(item => item.title === place.titleEN);
+          const cover = placeCardCovers[place.id] || venuePhotoUrl(place);
+          const fallback = brand ? `<img class="place-category-brand" src="assets/brands/${brand.id}.${['carrefour', 'agrohub', 'goodwill', 'zoommer', 'alta', 'spar', 'europroduct'].includes(brand.id) ? 'svg' : 'png'}" alt="" loading="lazy">` : `<span class="material-symbols-rounded" aria-hidden="true">place</span>`;
+          const title = currentLanguage === 'ge' ? place.titleGE : place.titleEN;
+          const address = currentLanguage === 'ge' ? place.addressGE : place.addressEN;
+          const featureBadges = renderPlaceAccessFeatures(place);
+          const link = permalink ? escapeCategoryText(getPlacePermalinkUrl(place.id, place)) : '';
+          const openTag = link ? `<a href="${link}" style="text-decoration:none"` : '<button type="button"';
+          return `<div class="place-category-card${activePlaceId === place.id ? ' active' : ''}" data-place-id="${place.id}" id="place-card-${place.id}">${openTag} class="place-category-open" aria-label="${escapeCategoryText(title)}"><span class="place-category-media">${cover ? `<img src="${cover}" alt="" loading="lazy" decoding="async">` : fallback}</span><span class="place-category-caption"><span class="place-category-card-title">${escapeCategoryText(title)}</span></span><span class="place-category-card-address">${escapeCategoryText(address)}</span>${link ? '</a>' : '</button>'}${actions ? `<button type="button" class="place-category-save" ${placeBookmarkAttributes(place.id)} onclick="toggleSavePlace(${place.id},event)">${placeBookmarkIcon()}</button>` : ''}${window.imvSensoryVenueBadge ? window.imvSensoryVenueBadge(place) : ''}${featureBadges ? `<span class="place-category-features">${featureBadges}${actions ? `<button type="button" class="place-category-rate" onclick="event.stopPropagation();openReviewModal(${place.id})" aria-label="${currentLanguage === 'ge' ? 'შეაფასე' : 'Rate'}"><span class="material-symbols-rounded" aria-hidden="true">star</span></button>` : ''}</span>` : ''}${place.category==='parking'?`<span style="font-size:12px;padding:0 10px 10px;color:var(--primary)">${escapeCategoryText(parkingSpacesLabel(place))}</span>`:''}${includeCompanion&&canRequestPlaceCompanion(place)?`<button type="button" class="place-category-companion" aria-label="${currentLanguage === 'ge' ? 'მეგზურის მოთხოვნა' : 'Request a companion'}"><span class="material-symbols-rounded" aria-hidden="true">volunteer_activism</span><span>${currentLanguage === 'ge' ? 'მეგზურის მოთხოვნა' : 'Request a companion'}</span></button>`:""}</div>`;
+    }
+
     function renderPlaceCategorySections(filtered, start = 0, count = 4) {
       const groups = new Map();
       filtered.forEach(place => {
@@ -737,22 +726,33 @@
       };
       return [...groups].slice(start, start + count).map(([category, categoryPlaces]) => {
         const label = names[category]?.[currentLanguage === 'ge' ? 0 : 1] || getCategoryLabelWithoutEmoji((rawCategories.find(item => item.id === category) || {})[currentLanguage === 'ge' ? 'nameGE' : 'nameEN'] || category);
-        return `<section class="place-category-section"><div class="place-category-heading"><button type="button" class="place-category-title" data-category-all="${escapeCategoryText(category)}">${escapeCategoryText(label)} <span>${categoryPlaces.length}</span></button><span class="place-row-actions">${categoryPlaces.length > 20 ? `<button type="button" class="place-category-more" data-category-all="${escapeCategoryText(category)}">${currentLanguage === 'ge' ? 'ყველა ობიექტი' : 'All places'}</button>` : ''}<span class="place-row-nav"><button type="button" class="place-row-arrow" data-category-scroll="-1" aria-label="${currentLanguage === 'ge' ? 'წინა ობიექტები' : 'Previous places'}">‹</button><button type="button" class="place-row-arrow" data-category-scroll="1" aria-label="${currentLanguage === 'ge' ? 'შემდეგი ობიექტები' : 'Next places'}">›</button></span></span></div><div class="place-category-row">${categoryPlaces.slice(0, 20).map(place => {
-          const brand = placeBrands.find(item => item.title === place.titleEN);
-          const cover = placeCardCovers[place.id] || venuePhotoUrl(place);
-          const fallback = brand ? `<img class="place-category-brand" src="assets/brands/${brand.id}.${['carrefour', 'agrohub', 'goodwill', 'zoommer', 'alta', 'spar', 'europroduct'].includes(brand.id) ? 'svg' : 'png'}" alt="" loading="lazy">` : `<span class="material-symbols-rounded" aria-hidden="true">place</span>`;
-          const title = currentLanguage === 'ge' ? place.titleGE : place.titleEN;
-          const address = currentLanguage === 'ge' ? place.addressGE : place.addressEN;
-          const featureBadges = renderPlaceAccessFeatures(place);
-          return `<div class="place-category-card" data-place-id="${place.id}" id="place-card-${place.id}"><button type="button" class="place-category-open" aria-label="${escapeCategoryText(title)}"><span class="place-category-media">${cover ? `<img src="${cover}" alt="" loading="lazy" decoding="async">` : fallback}</span><span class="place-category-card-title">${escapeCategoryText(title)}</span><span class="place-category-card-address">${escapeCategoryText(address)}</span></button>${window.imvSensoryVenueBadge ? window.imvSensoryVenueBadge(place) : ''}${featureBadges ? `<span class="place-category-features">${featureBadges}</span>` : ''}${place.category==='parking'?`<span style="font-size:12px;padding:0 10px 10px;color:var(--primary)">${escapeCategoryText(parkingSpacesLabel(place))}</span>`:''}${canRequestPlaceCompanion(place)?`<button type="button" class="place-category-companion" aria-label="${currentLanguage === 'ge' ? 'მეგზურის მოთხოვნა' : 'Request a companion'}"><span class="material-symbols-rounded" aria-hidden="true">volunteer_activism</span><span>${currentLanguage === 'ge' ? 'მეგზურის მოთხოვნა' : 'Request a companion'}</span></button>`:""}</div>`;
-        }).join('')}</div></section>`;
+        return `<section class="place-category-section"><div class="place-category-heading"><button type="button" class="place-category-title" data-category-all="${escapeCategoryText(category)}">${escapeCategoryText(label)} <span>${categoryPlaces.length}</span></button><span class="place-row-actions">${categoryPlaces.length > 20 ? `<button type="button" class="place-category-more" data-category-all="${escapeCategoryText(category)}">${currentLanguage === 'ge' ? 'ყველა ობიექტი' : 'All places'}</button>` : ''}<span class="place-row-nav"><button type="button" class="place-row-arrow" data-category-scroll="-1" aria-label="${currentLanguage === 'ge' ? 'წინა ობიექტები' : 'Previous places'}">‹</button><button type="button" class="place-row-arrow" data-category-scroll="1" aria-label="${currentLanguage === 'ge' ? 'შემდეგი ობიექტები' : 'Next places'}">›</button></span></span></div><div class="place-category-row" data-category-row="${escapeCategoryText(category)}">${categoryPlaces.slice(0, 6).map(place => renderPlaceCategoryTile(place)).join('')}</div></section>`;
       }).join('');
+    }
+
+    // Only build offscreen carousel cards when the reader approaches them.
+    function setupPlaceCategoryRowLoading(container) {
+      for (const row of container.querySelectorAll('[data-category-row]')) {
+        if (row._imvRowLoading) continue;
+        row._imvRowLoading = true;
+        const items = currentFilteredPlaces.filter(place => place.category === row.dataset.categoryRow).slice(0, 20);
+        let rendered = row.children.length;
+        if (rendered >= items.length) continue;
+        const loadMore = () => {
+          if (row.scrollWidth - row.clientWidth - row.scrollLeft > row.clientWidth) return;
+          const batch = items.slice(rendered, rendered + 3);
+          rendered += batch.length;
+          row.insertAdjacentHTML('beforeend', batch.map(place => renderPlaceCategoryTile(place)).join(''));
+          if (rendered >= items.length) row.removeEventListener('scroll', loadMore);
+        };
+        row.addEventListener('scroll', loadMore, {passive:true});
+      }
     }
 
     // Attach scroll listener to sidebar for infinite scroll batches
     function setupInfiniteScrollListener(listContainer) {
       listContainer.onscroll = () => {
-        if (isGroupedPlacesView()) return;
+        if (isVolunteerMode || isGroupedPlacesView()) return;
         if (listContainer.scrollTop + listContainer.clientHeight >= listContainer.scrollHeight - 200) {
           if (renderedPlacesCount < currentFilteredPlaces.length) {
             const nextBatch = currentFilteredPlaces.slice(renderedPlacesCount, renderedPlacesCount + 40);
@@ -764,7 +764,7 @@
             }
             
             const tempDiv = document.createElement('div');
-            tempDiv.innerHTML = nextBatch.map(place => renderPlaceCardHtml(place)).join('');
+            tempDiv.innerHTML = nextBatch.map(place => renderPlaceCardHtml(place,true)).join('');
             while (tempDiv.firstChild) {
               listContainer.appendChild(tempDiv.firstChild);
             }
@@ -785,6 +785,7 @@
 
       const listContainer = document.getElementById('places-list');
       if (!listContainer) return;
+      listContainer.onscroll = null;
       listContainer.classList.toggle('category-grid-view', activeCategory !== 'all' || !!activePlaceBrand);
       listContainer.classList.toggle('category-selected-view', activeCategory !== 'all');
       if (!listContainer.dataset.categoryBound) {
@@ -813,19 +814,26 @@
             openRequestCompanionModal(Number(tile.dataset.placeId));
             return;
           }
-          if (tile) openPlaceDetails(Number(tile.dataset.placeId));
+          if (tile) {
+            const link = event.target.closest('a.place-category-open');
+            if (link) {
+              if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+              event.preventDefault();
+            }
+            openPlaceDetails(Number(tile.dataset.placeId));
+          }
         });
         listContainer.dataset.categoryBound = 'true';
       }
 
-      // If places database is still loading, show animated skeleton loader
-      if (typeof places === 'undefined' || !places || places.length === 0) {
-        listContainer.innerHTML = `
-          <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 20px; gap: 12px; color: var(--text-light); font-family: var(--font-firago);">
-            <div class="typing-dots" style="margin-bottom: 4px;"><span></span><span></span><span></span></div>
-            <span style="font-size: 0.82rem;">${currentLanguage === 'en' ? 'Loading accessible places...' : 'იტვირთება ადაპტირებული ობიექტები...'}</span>
-          </div>
-        `;
+      if (placeCatalogLoading) {
+        if (!listContainer.querySelector('.imv-skeleton--places')) {
+          listContainer.innerHTML = imvLoadingSkeleton('places', currentLanguage === 'en' ? 'Loading places…' : 'ობიექტები იტვირთება…');
+        }
+        return;
+      }
+      if (placeCatalogFailed) {
+        listContainer.textContent = currentLanguage === 'en' ? 'Could not load places.' : 'ობიექტები ვერ ჩაიტვირთა.';
         return;
       }
 
@@ -855,15 +863,17 @@
 
       if (isGroupedPlacesView()) {
         listContainer.innerHTML = renderPlaceCategorySections(filtered);
+        setupPlaceCategoryRowLoading(listContainer);
         let renderedSections = 4;
         listContainer.onscroll = () => {
-          if (!isGroupedPlacesView() || listContainer.scrollTop + listContainer.clientHeight < listContainer.scrollHeight - 400) return;
+          if (isVolunteerMode || !isGroupedPlacesView() || listContainer.scrollTop + listContainer.clientHeight < listContainer.scrollHeight - 400) return;
           const nextSections = renderPlaceCategorySections(currentFilteredPlaces, renderedSections);
           if (!nextSections) {
             listContainer.onscroll = null;
             return;
           }
           listContainer.insertAdjacentHTML('beforeend', nextSections);
+          setupPlaceCategoryRowLoading(listContainer);
           renderedSections += 4;
         };
         updateVisibleMarkers();
@@ -873,7 +883,7 @@
       // Reset scroll rendering batch size
       renderedPlacesCount = 40;
       const initialBatch = filtered.slice(0, renderedPlacesCount);
-      listContainer.innerHTML = (categoryBrowseOrigin ? `<button type="button" class="place-category-back" data-category-back><span aria-hidden="true">←</span> ${currentLanguage === 'ge' ? 'უკან კატეგორიებზე' : 'Back to categories'}</button>` : '') + initialBatch.map(place => renderPlaceCardHtml(place)).join('');
+      listContainer.innerHTML = (categoryBrowseOrigin ? `<button type="button" class="place-category-back" data-category-back>${currentLanguage === 'ge' ? 'უკან კატეგორიებზე' : 'Back to categories'}</button>` : '') + initialBatch.map(place => renderPlaceCardHtml(place,true)).join('');
       
       // Setup infinite scroll
       setupInfiniteScrollListener(listContainer);
@@ -951,7 +961,7 @@
       if (!selectedSource) return;
       const selectedId = window.tourismMapMode ? window.imvTourismSelectedPlaceId : activePlaceId;
       const selected = selectedId == null ? null : filtered.find(place => Number(place.id) === Number(selectedId));
-      const selectedKey = selected ? `${selected.id}:${selected.category}:${selected.lat}:${selected.lng}` : '';
+      const selectedKey = selected ? `${selected.id}:${selected.category}:${selected.lat}:${selected.lng}:${!!selected.verified}` : '';
       if (selectedSource === lastSelectedPinSource && selectedKey === lastSelectedPinKey) return;
       // A new selected-pin source is already empty; avoid retessellating the places layer.
       if (!selected && selectedSource !== lastSelectedPinSource) {
@@ -963,12 +973,12 @@
         type: 'FeatureCollection',
         features: selected ? [{
           type: 'Feature',
-          properties: { id: selected.id, category: selected.category },
+          properties: { id: selected.id, category: selected.category, verified:!!selected.verified },
           geometry: { type: 'Point', coordinates: [selected.lng, selected.lat] }
         }] : []
       });
       if (map.getLayer('unclustered-point')) {
-        map.setFilter('unclustered-point', ['!=', ['get', 'id'], selected ? selected.id : -1]);
+        map.setFilter('unclustered-point', ['all', ['!', ['has', 'point_count']], ['!=', ['get', 'id'], selected ? selected.id : -1]]);
       }
       lastSelectedPinSource = selectedSource;
       lastSelectedPinKey = selectedKey;
@@ -983,7 +993,7 @@
         ? (window.imvParkingPinsEnabled===true?places.filter(place=>place.category==='parking'):[])
         : window.tourismMapMode ? (window.imvTourismMapPlaces||[])
         : getFilteredPlaces().filter(place=>place.category!=='parking'||window.imvParkingPinsEnabled===true);
-      const markerKey = filtered.map(place => `${place.id}:${place.category}:${place.lat}:${place.lng}`).join('|');
+      const markerKey = filtered.map(place => `${place.id}:${place.category}:${place.lat}:${place.lng}:${!!place.verified}`).join('|');
       if (source === lastMarkerSource && markerKey === lastMarkerKey) {
         updateSelectedPin(filtered);
         return;
@@ -995,7 +1005,8 @@
           type: 'Feature',
           properties: {
             id: place.id,
-            category: place.category
+            category: place.category,
+            verified:!!place.verified
           },
           geometry: {
             type: 'Point',
@@ -1033,7 +1044,6 @@
       const address = escapeCategoryText((isGe ? place.addressGE || place.addressEN : place.addressEN || place.addressGE) || '');
       const cover = placeCardCovers[id] || venuePhotoUrl(place);
       const features = renderPlaceAccessFeatures(place);
-      const saved = isPlaceSaved(id);
       const preview = document.createElement('section');
       preview.id = 'mobile-place-preview';
       preview.className = 'mobile-place-preview';
@@ -1047,7 +1057,7 @@
             <button type="button" class="mobile-place-preview-title" data-preview-action="details">${title}</button>
             <div class="mobile-place-preview-actions">
               <button type="button" data-preview-action="route" title="${isGe ? 'მარშრუტი' : 'Route'}" aria-label="${isGe ? 'მარშრუტი' : 'Route'}"><span class="material-symbols-rounded" aria-hidden="true">directions</span></button>
-              <button type="button" data-preview-action="save" aria-pressed="${saved}" title="${isGe ? 'შენახვა' : 'Save'}" aria-label="${isGe ? 'შენახვა' : 'Save'}"><span class="material-symbols-rounded" aria-hidden="true">${saved ? 'bookmark' : 'bookmark_border'}</span></button>
+              <button type="button" data-preview-action="save" ${placeBookmarkAttributes(id)}>${placeBookmarkIcon()}</button>
               <button type="button" data-preview-action="share" aria-expanded="false" aria-controls="mobile-place-preview-share-menu" title="${isGe ? 'გაზიარება' : 'Share'}" aria-label="${isGe ? 'გაზიარება' : 'Share'}"><span class="material-symbols-rounded" aria-hidden="true">ios_share</span></button>
             </div>
           </div>
@@ -1076,7 +1086,7 @@
           return;
         }
         if (action === 'facebook' || action === 'whatsapp' || action === 'copy') {
-          const url = `${window.location.origin}${window.location.pathname}?place=${id}`;
+          const url = getPlacePermalinkUrl(id);
           if (action === 'facebook') window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`, '_blank', 'noopener,noreferrer');
           if (action === 'whatsapp') window.open(`https://wa.me/?text=${encodeURIComponent(`${placeTitle} ${url}`)}`, '_blank', 'noopener,noreferrer');
           if (action === 'copy') {
@@ -1091,12 +1101,7 @@
         shareMenu.hidden = true;
         shareButton.setAttribute('aria-expanded', 'false');
         if (action === 'close') closeMobilePlacePreview(true);
-        if (action === 'save') {
-          toggleSavePlace(id, event);
-          const isSaved = isPlaceSaved(id);
-          button.setAttribute('aria-pressed', String(isSaved));
-          button.querySelector('.material-symbols-rounded').textContent = isSaved ? 'bookmark' : 'bookmark_border';
-        }
+        if (action === 'save') toggleSavePlace(id, event);
         if (action === 'details' || action === 'route' || action === 'companion') {
           closeMobilePlacePreview();
           if (action === 'details') openPlaceDetails(id);
@@ -1130,43 +1135,10 @@
       const cleanCatLabel = getCategoryLabelWithoutEmoji(catLabel);
       const config = categoryConfig[place.category] || { color: '#6b7280', emoji: '🏢' };
 
-      const popupFeaturesHtml = (place.features || []).map(f => {
-        let iconName = 'accessible';
-        let labelGe = 'პანდუსი';
-        let labelEn = 'Ramp';
-        if (f === 'wheelchair') {
-          labelGe = 'ეტლით ხელმისაწვდომი';
-          labelEn = 'Wheelchair accessible';
-        } else if (f === 'toilet') {
-          iconName = 'wc';
-          labelGe = 'საპირფარეშო';
-          labelEn = 'Accessible WC';
-        } else if (f === 'parking') {
-          iconName = 'local_parking';
-          labelGe = 'პარკინგი';
-          labelEn = 'Parking';
-        } else if (f === 'seating') {
-          iconName = 'chair';
-          labelGe = 'ადაპტირებული დასაჯდომი';
-          labelEn = 'Accessible seating';
-        } else if (f === 'braille') {
-          iconName = 'braille';
-          labelGe = 'ბრაილი';
-          labelEn = 'Braille';
-        } else if (f === 'path') {
-          iconName = 'route';
-          labelGe = 'ბილიკი';
-          labelEn = 'Accessible Path';
-        }
-        const lbl = currentLanguage === 'ge' ? labelGe : labelEn;
-        if (window.innerWidth > 768) {
-          return `<span class="popup-feature-badge accessible" role="img" tabindex="0" aria-label="${lbl}" title="${lbl}" style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0;">${accessibilityIcon(f, 20)}</span>`;
-        }
-        return `<span class="popup-feature-badge accessible" title="${lbl}">${accessibilityIcon(f, 14)} ${lbl}</span>`;
-      }).join(' ');
+      const popupFeaturesHtml = renderPlaceAccessFeatures(place, window.innerWidth <= 768, true);
 
       const popupDistanceHtml = (place.distance !== undefined) ? `
-        <span class="popup-feature-badge" style="background-color: rgba(37, 99, 235, 0.08); color: #2563eb; font-weight: 400;">
+        <span class="popup-feature-badge" style="background-color: rgba(190,70,10, 0.08); color: #be460a; font-weight: 400;">
           <img src="assets/fci/mind_map.svg" style="width: 16px; height: 16px; vertical-align: middle; display: inline-block; " alt="" /> ${place.distance < 1 
             ? Math.round(place.distance * 1000) + (currentLanguage === 'ge' ? ' მ' : ' m')
             : place.distance.toFixed(1) + (currentLanguage === 'ge' ? ' კმ' : ' km')}
@@ -1180,10 +1152,6 @@
         </div>
       ` : '';
 
-      const reviews = getPlaceAccessibilityDetails(place);
-      const rampPercent = reviews.rampTotal > 0 ? Math.round((reviews.ramp / reviews.rampTotal) * 100) : null;
-      const toiletPercent = reviews.toiletTotal > 0 ? Math.round((reviews.toilet / reviews.toiletTotal) * 100) : null;
-      const spacePercent = reviews.spaceTotal > 0 ? Math.round((reviews.space / reviews.spaceTotal) * 100) : null;
 
       const openStatus = checkIfOpen(place);
       const popupStatusHtml = openStatus.open === null ? '' : `
@@ -1228,9 +1196,7 @@
             <span>${currentLanguage === 'ge' ? 'დეტალურად ნახვა' : 'View details'}</span>
           </button>
           <div class="desktop-pin-secondary">
-            <button type="button" class="desktop-pin-save" aria-pressed="${isPlaceSaved(place.id)}" data-save-place-id="${place.id}" onclick="toggleSavePlace(${place.id}, event)" title="${isPlaceSaved(place.id) ? (currentLanguage === 'ge' ? 'შენახულია' : 'Saved') : (currentLanguage === 'ge' ? 'შენახვა' : 'Save')}" aria-label="${currentLanguage === 'ge' ? 'ობიექტის შენახვა' : 'Save place'}">
-              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 4h12v17l-6-4-6 4z"></path></svg>
-            </button>
+            <button type="button" class="desktop-pin-save" ${placeBookmarkAttributes(place.id)} onclick="toggleSavePlace(${place.id}, event)">${placeBookmarkIcon()}</button>
             <button type="button" onclick="startAccessibleRoute(${place.id})"><span class="material-symbols-rounded" aria-hidden="true">directions</span><span>${currentLanguage === 'ge' ? 'მარშრუტი' : 'Route'}</span></button>
             ${canRequestPlaceCompanion(place)?`<button type="button" onclick="openRequestCompanionModal(${place.id})"><span class="material-symbols-rounded" aria-hidden="true">volunteer_activism</span><span>${currentLanguage === 'ge' ? 'მეგზურის მოთხოვნა' : 'Request companion'}</span></button>`:""}
           </div>
@@ -1242,9 +1208,7 @@
           ${popupVerifiedHtml ? '<div style="margin-bottom: 4px;">' + popupVerifiedHtml + '</div>' : ''}
           <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 2px;">
             <div class="popup-title" style="margin: 0; flex: 1;">${title}</div>
-            <button data-save-place-id="${place.id}" onclick="toggleSavePlace(${place.id}, event)" title="${isPlaceSaved(place.id) ? (currentLanguage === 'ge' ? 'შენახულია' : 'Saved') : (currentLanguage === 'ge' ? 'შენახვა' : 'Save')}" style="background: none; border: none; cursor: pointer; padding: 0; line-height: 1; flex-shrink: 0;">
-              <img src="assets/fci/bookmark.svg" style="width: 20px; height: 20px; vertical-align: middle; display: inline-block; filter: ${isPlaceSaved(place.id) ? 'none' : 'grayscale(100%) opacity(0.45)'};" alt="" />
-            </button>
+            <button type="button" ${placeBookmarkAttributes(place.id)} onclick="toggleSavePlace(${place.id}, event)" style="background: none; border: none; cursor: pointer; padding: 0; line-height: 1; flex-shrink: 0;">${placeBookmarkIcon(20)}</button>
           </div>
           <div class="popup-address">
             <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"/><circle cx="12" cy="10" r="3"/></svg>
@@ -1256,26 +1220,10 @@
           </div>
           ${Number.isFinite(Number(place.rating)) && place.rating !== null ? `<div style="display: flex; align-items: center; gap: 4px; margin-top: 8px; font-size: 0.8rem; font-weight: 400; color: #eab308;">★ <span style="color: var(--text);">${Number(place.rating).toFixed(1)}</span></div>` : ''}
 
-          <!-- Accessibility Breakdown -->
-          <div class="accessibility-breakdown" style="margin-top: 8px; border-top: 1px dashed var(--border); padding-top: 8px; font-size: 0.72rem; display: flex; flex-direction: column; gap: 4px;">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-              <span style="display: inline-flex; align-items: center; gap: 4px;"><span class="a11y-icon" aria-hidden="true" style="font-size: 14px; color: #0284c7;" data-a11y-icon="wheelchair"></span> ${currentLanguage === 'ge' ? 'პანდუსი / შესასვლელი' : 'Entrance / Ramp'}</span>
-              <strong style="color: ${rampPercent === null ? 'var(--text-light)' : rampPercent >= 70 ? '#22c55e' : rampPercent >= 40 ? '#eab308' : '#ef4444'}">${rampPercent === null ? (currentLanguage === 'ge' ? 'უცნობია' : 'Unknown') : rampPercent + '%'}</strong>
-            </div>
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-              <span style="display: inline-flex; align-items: center; gap: 4px;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 14px; color: #0284c7;">wc</span> ${currentLanguage === 'ge' ? 'საპირფარეშო' : 'Restroom'}</span>
-              <strong style="color: ${toiletPercent === null ? 'var(--text-light)' : toiletPercent >= 70 ? '#22c55e' : toiletPercent >= 40 ? '#eab308' : '#ef4444'}">${toiletPercent === null ? (currentLanguage === 'ge' ? 'უცნობია' : 'Unknown') : toiletPercent + '%'}</strong>
-            </div>
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-              <span style="display: inline-flex; align-items: center; gap: 4px;"><span class="material-symbols-rounded" aria-hidden="true" style="font-size: 14px; color: #0284c7;">chair</span> ${currentLanguage === 'ge' ? 'შიდა სივრცე' : 'Interior Space'}</span>
-              <strong style="color: ${spacePercent === null ? 'var(--text-light)' : spacePercent >= 70 ? '#22c55e' : spacePercent >= 40 ? '#eab308' : '#ef4444'}">${spacePercent === null ? (currentLanguage === 'ge' ? 'უცნობია' : 'Unknown') : spacePercent + '%'}</strong>
-            </div>
-          </div>
-
           <div style="margin-top: 10px; display: flex; flex-direction: column; gap: 6px; width: 100%;">
             <button onclick="openPlaceDetails(${place.id})" class="btn-action" style="width: 100%; padding: 7px 12px; border: 1px solid var(--border); background: var(--surface, white); color: var(--text); border-radius: 10px; cursor: pointer; font-family: var(--font-firago); height: 34px;">${currentLanguage === 'ge' ? 'ობიექტის დეტალები' : 'Place details'}</button>
             <div style="display: flex; gap: 6px; width: 100%;">
-              <button onclick="startAccessibleRoute(${place.id})" class="btn-action" style="padding: 7px 10px; font-size: 0.74rem; border: none; background: #0284c7; color: white; display: flex; align-items: center; justify-content: center; gap: 4px; border-radius: 10px; cursor: pointer; font-family: var(--font-firago); height: 34px; font-weight: 400; box-sizing: border-box; flex: 1; margin: 0;">
+              <button onclick="startAccessibleRoute(${place.id})" class="btn-action" style="padding: 7px 10px; font-size: 0.74rem; border: none; background: #da500b; color: white; display: flex; align-items: center; justify-content: center; gap: 4px; border-radius: 10px; cursor: pointer; font-family: var(--font-firago); height: 34px; font-weight: 400; box-sizing: border-box; flex: 1; margin: 0;">
                 <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 16px;">directions</span> <span>${currentLanguage === 'ge' ? 'მარშრუტი' : 'Route'}</span>
               </button>
               <button onclick="openReviewModal(${place.id})" class="btn-action" style="padding: 6px 10px; font-size: 0.72rem; border: 1.5px solid var(--primary); background: transparent; color: var(--primary); display: flex; align-items: center; justify-content: center; gap: 4px; border-radius: 10px; cursor: pointer; font-family: var(--font-firago); height: 34px; box-sizing: border-box; flex: 1; margin: 0;">
@@ -1326,8 +1274,8 @@
         const place = places.find(item => Number(item.id) === activePlaceId);
         if (place) {
           const backButton = list.querySelector('[data-category-back]');
-          if (backButton) backButton.insertAdjacentHTML('afterend', renderPlaceCardHtml(place));
-          else list.insertAdjacentHTML('afterbegin', renderPlaceCardHtml(place));
+          if (backButton) backButton.insertAdjacentHTML('afterend', renderPlaceCardHtml(place,true));
+          else list.insertAdjacentHTML('afterbegin', renderPlaceCardHtml(place,true));
           card = list.querySelector(`#place-card-${activePlaceId}`);
         }
         if (card) {
@@ -1374,7 +1322,7 @@
           renderedPlacesCount = Math.min(currentFilteredPlaces.length, idx + 20);
           const batch = currentFilteredPlaces.slice(0, renderedPlacesCount);
           const listContainer = document.getElementById('places-list');
-          listContainer.innerHTML = batch.map(place => renderPlaceCardHtml(place)).join('');
+          listContainer.innerHTML = batch.map(place => renderPlaceCardHtml(place,true)).join('');
           setupInfiniteScrollListener(listContainer);
           activeCard = document.getElementById(`place-card-${placeId}`);
         }

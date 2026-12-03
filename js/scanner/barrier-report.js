@@ -167,10 +167,6 @@ async function submitBarrierReport(event) {
     });
     const data = await res.json();
     if (data.success) {
-      try {
-        const ids = barrierLocalIds();
-        localStorage.setItem('inclusive_map_barrier_report_ids', JSON.stringify([data.id, ...ids.filter(id => id !== data.id)].slice(0, 30)));
-      } catch (_) {}
       document.getElementById('barrier-report-form')?.reset();
       removeBarrierPhoto();
       showBarrierReportsPage(true);
@@ -191,13 +187,6 @@ function barrierIsEnglish() {
   return typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
 }
 
-function barrierLocalIds() {
-  try {
-    const ids = JSON.parse(localStorage.getItem('inclusive_map_barrier_report_ids') || '[]');
-    return Array.isArray(ids) ? ids.filter(id => /^[a-f0-9]{32}$/.test(id)).slice(0, 30) : [];
-  } catch (_) { return []; }
-}
-
 function barrierEmptyMessage(message) {
   const node = document.createElement('div');
   node.className = 'barrier-empty';
@@ -215,9 +204,9 @@ function renderBarrierCard(report) {
     : { pending: 'განხილვაშია', verified: 'დადასტურებულია', in_progress: 'მუშავდება', resolved: 'მოგვარებულია', rejected: 'არ დადასტურდა' };
   const card = document.createElement('article');
   card.className = 'barrier-card';
-  if (typeof report.photo_path === 'string' && /^uploads\/barriers\/[a-f0-9]{32}\.(jpg|png|webp)$/.test(report.photo_path)) {
+  if (typeof report.photo_path === 'string' && /^\/barrier-photo\.php\?id=[a-f0-9]{32}$/.test(report.photo_path)) {
     const photo = document.createElement('img');
-    photo.src = '/' + report.photo_path;
+    photo.src = report.photo_path;
     photo.alt = isEn ? 'Barrier photo' : 'ბარიერის ფოტო';
     photo.loading = 'lazy';
     card.appendChild(photo);
@@ -298,7 +287,6 @@ async function showMyBarrierReports() {
   barrierListMode = 'mine';
   const request = ++barrierListRequest;
   const isEn = barrierIsEnglish();
-  const ids = barrierLocalIds();
   const panel = document.getElementById('barrier-public-list');
   document.getElementById('barrier-my-button').classList.add('active');
   document.getElementById('barrier-my-button').textContent = isEn ? 'All reports' : 'ყველა შეტყობინება';
@@ -307,7 +295,7 @@ async function showMyBarrierReports() {
   document.getElementById('barrier-list-count').textContent = '';
   panel.replaceChildren(barrierEmptyMessage(isEn ? 'Loading reports…' : 'შეტყობინებები იტვირთება…'));
   try {
-    const response = await fetch('/barrier_reports.php?scope=mine&ids=' + encodeURIComponent(ids.join(',')), { cache: 'no-store' });
+    const response = await fetch('/barrier_reports.php?scope=mine', { cache: 'no-store' });
     const data = await response.json();
     if (!response.ok || !data.success) throw new Error('Reports unavailable');
     if (request !== barrierListRequest || barrierListMode !== 'mine') return;

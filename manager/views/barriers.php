@@ -1,10 +1,13 @@
 <?php if ($active_tab === 'barriers' && empty($_GET['edit'])): ?>
 <?php
 require_once dirname(__DIR__, 2) . '/app/Support/BarrierReports.php';
-$barrierRows = [];$barrierPage=max(1,(int)($_GET['page']??1));$barrierOffset=($barrierPage-1)*50;
+$barrierRows = [];$barrierPage=max(1,min(10000,(int)($_GET['page']??1)));$barrierOffset=($barrierPage-1)*50;
 $barrierError = '';
 try {
-    $barrierRows = barrier_reports_db()->query('SELECT id,category,severity,address,description,latitude,longitude,photo_path,status,moderator_note,created_at FROM barrier_reports ORDER BY created_at DESC LIMIT 51 OFFSET '.$barrierOffset)->fetchAll();
+    $query = barrier_reports_db()->prepare('SELECT id,category,severity,address,description,latitude,longitude,photo_path,status,moderator_note,created_at FROM barrier_reports ORDER BY created_at DESC LIMIT 51 OFFSET ?');
+    $query->bindValue(1, $barrierOffset, PDO::PARAM_INT);
+    $query->execute();
+    $barrierRows = $query->fetchAll();
 } catch (Throwable $error) {
     error_log('Barrier manager list: ' . $error->getMessage());
     $barrierError = 'ბარიერების სია ვერ ჩაიტვირთა.';
@@ -40,7 +43,8 @@ $barrierStatusLabels = [
             <tbody>
             <?php foreach ($barrierRows as $barrier): ?>
                 <tr>
-                    <td><a href="<?= htmlspecialchars(place_photo_manager_url($barrier['photo_path']), ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer"><img src="<?= htmlspecialchars(place_photo_manager_url($barrier['photo_path']), ENT_QUOTES, 'UTF-8') ?>" alt="ბარიერის ფოტო" style="width:88px;height:88px;object-fit:cover;border-radius:10px;"></a></td>
+                    <?php $photoUrl = htmlspecialchars(barrier_photo_url($barrier), ENT_QUOTES, 'UTF-8'); ?>
+                    <td><?php if ($photoUrl !== ''): ?><a href="<?= $photoUrl ?>" target="_blank" rel="noopener noreferrer"><img src="<?= $photoUrl ?>" alt="ბარიერის ფოტო" style="width:88px;height:88px;object-fit:cover;border-radius:10px;"></a><?php endif; ?></td>
                     <td style="min-width:190px;">
                         <strong><?= htmlspecialchars($barrierCategoryLabels[$barrier['category']] ?? $barrier['category'], ENT_QUOTES, 'UTF-8') ?></strong><br>
                         <span style="color:var(--text-muted);font-size:.85rem;"><?= htmlspecialchars($barrier['address'], ENT_QUOTES, 'UTF-8') ?></span><br>

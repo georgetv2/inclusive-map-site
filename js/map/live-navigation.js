@@ -8,7 +8,7 @@ async function ensurePlacesLoadedAndRendered() {
     const [catRes, configRes, placesRes] = await Promise.all([
       fetch('/data_api.php?set=categories'),
       fetch('data_api.php?set=config&scope=public&t=' + configBuster),
-      fetch('/data_api.php?set=places')
+      fetch('/data_api.php?set=places&scope=map')
     ]);
 
     rawCategories = await catRes.json();
@@ -68,8 +68,8 @@ function startLiveUserTrackingOnMap() {
         el.className = 'smart-nav-live-user-dot';
         el.innerHTML = `
           <div style="position: relative; width: 22px; height: 22px;">
-            <div style="position: absolute; inset: 0; border-radius: 50%; background: #0284c7; border: 3px solid white; box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.4), 0 4px 12px rgba(0,0,0,0.3); z-index: 2;"></div>
-            <div style="position: absolute; inset: -8px; border-radius: 50%; background: rgba(2, 132, 199, 0.3); animation: userGpsPulse 2s infinite ease-out; z-index: 1;"></div>
+            <div style="position: absolute; inset: 0; border-radius: 50%; background: #da500b; border: 3px solid white; box-shadow: 0 0 0 2px rgba(218,80,11, 0.4), 0 4px 12px rgba(0,0,0,0.3); z-index: 2;"></div>
+            <div style="position: absolute; inset: -8px; border-radius: 50%; background: rgba(218,80,11, 0.3); animation: userGpsPulse 2s infinite ease-out; z-index: 1;"></div>
           </div>
         `;
         liveUserGpsMarker = new mapboxgl.Marker({ element: el })
@@ -187,7 +187,7 @@ function drawNavigatorRouteOnMap(route, origin, destination, waypoints = []) {
           filter: ['!=', ['get', 'mode'], 'WALK'],
           layout: { 'line-join': 'round', 'line-cap': 'round' },
           paint: {
-            'line-color': ['case', ['==', ['get', 'mode'], 'SUBWAY'], '#7c3aed', '#0284c7'],
+            'line-color': ['case', ['==', ['get', 'mode'], 'SUBWAY'], '#b34209', '#da500b'],
             'line-width': 5,
             'line-opacity': 0.95
           }
@@ -200,7 +200,7 @@ function drawNavigatorRouteOnMap(route, origin, destination, waypoints = []) {
           filter: ['==', ['get', 'mode'], 'WALK'],
           layout: { 'line-join': 'round', 'line-cap': 'round' },
           paint: {
-            'line-color': '#475569',
+            'line-color': '#545454',
             'line-width': 4,
             'line-dasharray': [1, 1.5],
             'line-opacity': 1
@@ -231,13 +231,13 @@ function drawNavigatorRouteOnMap(route, origin, destination, waypoints = []) {
       (route.segments || [{mode:'WALK',coordinates:route.geometry?.coordinates}]).forEach(segment=>{
         const midpoint=navigatorSegmentMidpoint(segment.coordinates);
         if(!midpoint || !modeIcons[segment.mode])return;
-        const color=segment.mode==='WALK'?'#475569':segment.mode==='SUBWAY'?'#7c3aed':'#0284c7';
+        const color=segment.mode==='WALK'?'#545454':segment.mode==='SUBWAY'?'#b34209':'#da500b';
         const label=segment.mode==='WALK'?(en?'Walking':'ფეხით'):segment.mode==='SUBWAY'?(en?'Metro':'მეტრო'):(en?'Bus':'ავტობუსი');
         const element=document.createElement('div');
         element.className='smart-nav-mode-marker';element.dataset.mode=segment.mode;
         element.setAttribute('role','img');element.setAttribute('aria-label',label);element.title=label;
         element.style.pointerEvents='none';
-        element.innerHTML='<div style="width:30px;height:30px;display:flex;align-items:center;justify-content:center;background:#fff;color:'+color+';border:2px solid '+color+';border-radius:10px;box-shadow:0 2px 8px rgba(15,23,42,.2)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+modeIcons[segment.mode]+'</svg></div>';
+        element.innerHTML='<div style="width:30px;height:30px;display:flex;align-items:center;justify-content:center;background:#fff;color:'+color+';border:2px solid '+color+';border-radius:10px;box-shadow:0 2px 8px rgba(23,23,23,.2)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+modeIcons[segment.mode]+'</svg></div>';
         navigatorMarkers.push(new mapboxgl.Marker({element,anchor:'center'}).setLngLat(midpoint).addTo(map));
       });
 
@@ -249,9 +249,9 @@ function drawNavigatorRouteOnMap(route, origin, destination, waypoints = []) {
         element.setAttribute('role','img');element.setAttribute('aria-label',(en?'Metro station: ':'მეტროს სადგური: ')+label);
         element.style.cssText='position:relative;width:18px;height:18px;pointer-events:none;';
         const symbol=document.createElement('span');symbol.textContent='M';symbol.setAttribute('aria-hidden','true');
-        symbol.style.cssText='display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:18px;height:18px;background:#fff;border:2px solid #7c3aed;border-radius:50%;color:#6d28d9;font:bold 10px/1 Arial,sans-serif;box-shadow:0 1px 4px rgba(15,23,42,.18);';
+        symbol.style.cssText='display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:18px;height:18px;background:#fff;border:2px solid #b34209;border-radius:50%;color:#9a3908;font:bold 10px/1 Arial,sans-serif;box-shadow:0 1px 4px rgba(23,23,23,.18);';
         const name=document.createElement('span');name.textContent=label;
-        name.style.cssText='position:absolute;left:22px;top:0;display:block;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 5px;border-radius:5px;background:rgba(255,255,255,.95);color:#5b21b6;font:500 11px/1.3 var(--font-firago,Arial,sans-serif);box-shadow:0 1px 3px rgba(15,23,42,.12);';
+        name.style.cssText='position:absolute;left:22px;top:0;display:block;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 5px;border-radius:5px;background:rgba(255,255,255,.95);color:#802f07;font:500 11px/1.3 var(--font-firago,Arial,sans-serif);box-shadow:0 1px 3px rgba(23,23,23,.12);';
         element.append(symbol,name);
         navigatorMarkers.push(new mapboxgl.Marker({element,anchor:'center'}).setLngLat([station.lon,station.lat]).addTo(map));
       });
@@ -270,7 +270,7 @@ function drawNavigatorRouteOnMap(route, origin, destination, waypoints = []) {
           const char = String.fromCharCode(67 + idx);
           const wpEl = document.createElement('div');
           wpEl.className = 'smart-nav-marker waypoint';
-          wpEl.innerHTML = `<div style="width: 26px; height: 26px; border-radius: 50%; background: #8b5cf6; border: 3px solid white; box-shadow: 0 4px 12px rgba(0,0,0,0.25); display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 11px;">${char}</div>`;
+          wpEl.innerHTML = `<div style="width: 26px; height: 26px; border-radius: 50%; background: #d64f0b; border: 3px solid white; box-shadow: 0 4px 12px rgba(0,0,0,0.25); display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 11px;">${char}</div>`;
           const mWp = new mapboxgl.Marker({ element: wpEl }).setLngLat([wp.lng, wp.lat]).addTo(map);
           navigatorMarkers.push(mWp);
         }
@@ -279,7 +279,7 @@ function drawNavigatorRouteOnMap(route, origin, destination, waypoints = []) {
       if (destination && destination.lat && destination.lng) {
         const destEl = document.createElement('div');
         destEl.className = 'smart-nav-marker destination';
-        destEl.innerHTML = '<div style="width: 26px; height: 26px; border-radius: 50%; background: #0284c7; border: 3px solid white; box-shadow: 0 4px 12px rgba(0,0,0,0.25); display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 11px;">B</div>';
+        destEl.innerHTML = '<div style="width: 26px; height: 26px; border-radius: 50%; background: #da500b; border: 3px solid white; box-shadow: 0 4px 12px rgba(0,0,0,0.25); display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 11px;">B</div>';
         const mDest = new mapboxgl.Marker({ element: destEl }).setLngLat([destination.lng, destination.lat]).addTo(map);
         navigatorMarkers.push(mDest);
       }

@@ -10,7 +10,7 @@ function tourism_admin_search_text($item) {
     return implode(' ', [$item['name'] ?? '', $item['nameKa'] ?? '', $item['city'] ?? '', $tourismCityNamesKa[$item['city'] ?? ''] ?? '', $region, $tourismRegionNames[$region] ?? '', $item['id'] ?? '']);
 }
 try { $tourismPlaces = tourism_catalogue()['places']; }
-catch (Throwable $error) { $tourismPlaces = []; $message = $error->getMessage(); $msg_type = 'error'; }
+catch (Throwable $error) { $tourismPlaces = []; error_log('Tourism catalogue: ' . $error->getMessage()); $message = 'ტურიზმის მონაცემები ვერ ჩაიტვირთა.'; $msg_type = 'error'; }
 $tourismId = is_scalar($_GET['edit'] ?? null) ? (string)$_GET['edit'] : '';
 $tourismEditing = null;
 foreach ($tourismPlaces as $item) if (($item['id'] ?? '') === $tourismId) { $tourismEditing = $item; break; }

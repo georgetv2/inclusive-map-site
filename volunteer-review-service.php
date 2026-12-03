@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/db_bridge.php';
+require_once __DIR__.'/security-controls.php';
 
 // The original review records remain the source of truth. Auxiliary tables hold
 // uniqueness, moderation and private feedback without deleting historical data.
@@ -37,19 +38,23 @@ function vr_public(PDO $db,string $volunteer,int $page=1,string $sort='newest',i
     $page=max(1,min(10000,$page));$limit=max(1,min(30,$limit));
     $q=$db->prepare("SELECT r.rating,COUNT(*) n FROM volunteer_reviews r JOIN volunteer_review_state s ON s.review_id=r.id AND s.status='published' WHERE r.volunteer_id=? GROUP BY r.rating");$q->execute([$volunteer]);$distribution=[1=>0,2=>0,3=>0,4=>0,5=>0];$count=0;$sum=0;foreach($q as $r){$rating=(int)$r['rating'];if($rating<1||$rating>5)continue;$distribution[$rating]=(int)$r['n'];$count+=(int)$r['n'];$sum+=$rating*(int)$r['n'];}
     $order=$sort==='highest'?'r.rating DESC,r.id DESC':($sort==='lowest'?'r.rating ASC,r.id DESC':"COALESCE(JSON_EXTRACT(r.payload,'$.timestamp'),0) DESC,r.id DESC");
-    $q=$db->prepare("SELECT r.payload FROM volunteer_reviews r JOIN volunteer_review_state s ON s.review_id=r.id AND s.status='published' WHERE r.volunteer_id=? ORDER BY $order LIMIT $limit OFFSET ".(($page-1)*$limit));$q->execute([$volunteer]);$reviews=[];
+    $q=$db->prepare("SELECT r.payload FROM volunteer_reviews r JOIN volunteer_review_state s ON s.review_id=r.id AND s.status='published' WHERE r.volunteer_id=? ORDER BY $order LIMIT ? OFFSET ?");
+    $q->bindValue(1,$volunteer);$q->bindValue(2,$limit,PDO::PARAM_INT);$q->bindValue(3,($page-1)*$limit,PDO::PARAM_INT);$q->execute();$reviews=[];
     foreach($q as $r){$p=json_decode($r['payload'],true)?:[];$stamp=(int)($p['timestamp']??0);if(!$stamp)$stamp=(int)strtotime($p['date_time']??$p['created_at']??$p['rated_at']??'');$reviews[]=['id'=>$p['id'],'rating'=>(int)$p['rating'],'comment'=>(string)($p['comment']??''),'timestamp'=>$stamp,'created_at'=>$stamp?gmdate('c',$stamp):null,'requester_name'=>'მომხმარებელი','requester_avatar'=>'','place_title'=>'','verified_mission'=>true,'criteria'=>$p['criteria']??[]];}
     return ['success'=>true,'reviews'=>$reviews,'average_rating'=>$count?round($sum/$count,1):null,'review_count'=>$count,'distribution'=>$distribution,'page'=>$page,'has_more'=>$page*$limit<$count,'sort'=>$sort];
 }
 function vr_submit(PDO $db,string $user,array $input): array {
-    $requestId=(string)($input['request_id']??'');$rating=$input['rating']??0;
-    if(!is_int($rating)||$rating<1||$rating>5||$requestId==='')throw new InvalidArgumentException('invalid_rating');
+    $requestId=$input['request_id']??null;$rating=$input['rating']??0;
+    $requestedVolunteer=$input['volunteer_id']??'';
+    if(!is_int($rating)||$rating<1||$rating>5||!maps_security_mission_id($requestId))throw new InvalidArgumentException('invalid_rating');
+    if($requestedVolunteer!==''&&!maps_security_mission_id($requestedVolunteer))throw new InvalidArgumentException('not_eligible');
     if(isset($input['criteria'])&&!is_array($input['criteria']))throw new InvalidArgumentException('invalid_criteria');
-    $comment=trim((string)($input['comment']??''));if(mb_strlen($comment)>2000)throw new InvalidArgumentException('comment_long');$criteria=[];
+    $comment=$input['comment']??'';if(!is_string($comment))throw new InvalidArgumentException('invalid_criteria');
+    $comment=trim($comment);if(mb_strlen($comment)>2000)throw new InvalidArgumentException('comment_long');$criteria=[];
     foreach(['respect','communication','agreement','comfort'] as $key){$v=$input['criteria'][$key]??null;if($v!==null&&!in_array($v,['yes','partly','no','na'],true))throw new InvalidArgumentException('invalid_criteria');if($v!==null)$criteria[$key]=$v;}
-    return vr_transaction($db,function()use($db,$user,$input,$requestId,$rating,$comment,$criteria){
+    return vr_transaction($db,function()use($db,$user,$requestedVolunteer,$requestId,$rating,$comment,$criteria){
         $request=vr_request($db,$requestId);$volunteer=(string)($request['volunteer_id']??'');
-        if(!vr_eligible($request,$user,$volunteer)||(!empty($input['volunteer_id'])&&(string)$input['volunteer_id']!==$volunteer))throw new DomainException('not_eligible');
+        if(!vr_eligible($request,$user,$volunteer)||($requestedVolunteer!==''&&$requestedVolunteer!==$volunteer))throw new DomainException('not_eligible');
         $q=$db->prepare('SELECT review_id FROM volunteer_review_claims WHERE request_id=?');$q->execute([$requestId]);$existing=$q->fetchColumn();
         if($existing)return ['success'=>true,'already_saved'=>true,'review_id'=>$existing];
         if(!empty($request['rating']))throw new DomainException('needs_review');
@@ -62,10 +67,17 @@ function vr_submit(PDO $db,string $user,array $input): array {
     });
 }
 function vr_case(PDO $db,string $user,array $input): array {
-    $id=(string)($input['request_id']??'');$reviewId=(string)($input['review_id']??'');$kind=(string)($input['kind']??'report');$text=trim((string)($input['message']??''));
+    $id=$input['request_id']??'';$reviewId=$input['review_id']??'';$kind=$input['kind']??'report';$text=$input['message']??null;
+    if(!is_string($text)||($id!==''&&!maps_security_mission_id($id))
+        ||($reviewId!==''&&!maps_security_mission_id($reviewId))||($id===''&&$reviewId===''))throw new InvalidArgumentException('case_invalid');
+    $text=trim($text);
     if(!in_array($kind,['report','appeal','feedback'],true)||mb_strlen($text)<5||mb_strlen($text)>2000)throw new InvalidArgumentException('case_invalid');
     return vr_transaction($db,function()use($db,$user,$id,$reviewId,$kind,$text){
-        if($reviewId!==''){$review=vr_review($db,$reviewId);if(!$review)throw new DomainException('not_found');$id=(string)$review['request_id'];}
+        if($reviewId!==''){
+            $review=vr_review($db,$reviewId);
+            if(!$review||($id!==''&&$id!==($review['request_id']??''))||($kind==='appeal'&&$user!==($review['volunteer_id']??'')))throw new DomainException('not_eligible');
+            $id=(string)$review['request_id'];
+        }
         $request=vr_request($db,$id);$owner=(string)($request['requester_id']??'');$volunteer=(string)($request['volunteer_id']??'');$participant=false;
         if(!empty($request['outing_id'])){$q=$db->prepare("SELECT 1 FROM outing_members WHERE plan_id=? AND user_id=? AND status='accepted'");$q->execute([$request['outing_id'],$user]);$participant=(bool)$q->fetchColumn();}
         if($user===''||(!$participant&&$user!==$owner&&$user!==$volunteer)||($kind==='appeal'&&($user!==$volunteer||$reviewId===''))||($kind==='feedback'&&($request['status']??'')!=='completed'))throw new DomainException('not_eligible');

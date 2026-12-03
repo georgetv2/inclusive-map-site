@@ -149,6 +149,7 @@
     });
 
     window.openAuthModal = function() {
+      window.rememberPlaceForAuth?.();
       const modalCheck = document.getElementById('auth-modal');
       if (modalCheck && (modalCheck.classList.contains('active') || modalCheck.style.display === 'flex')) {
         if (typeof window.closeAuthModal === 'function') {
@@ -190,6 +191,11 @@
           window.openCabinetModal();
         });
         return;
+      }
+      const drawerProfile = document.getElementById('drawer-view-cabinet');
+      if (window.innerWidth <= 768 && drawerProfile?.classList.contains('active')) {
+        window.togglePlacesDrawer?.(false);
+        drawerProfile.classList.remove('active');
       }
       const modalCheck = document.getElementById('cabinet-modal');
       if (modalCheck && (modalCheck.classList.contains('active') || modalCheck.style.display === 'flex')) {

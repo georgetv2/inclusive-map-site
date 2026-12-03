@@ -34,7 +34,14 @@ $pcrRows = array_slice($pcrRows, 0, 30);
 <h3><a href="/?place=<?= (int)$pcrRow['place_id'] ?>" target="_blank" rel="noopener"><?= pcr_escape($pcrRow['place_title']) ?></a></h3>
 <p><strong><?= pcr_escape($pcrCategories[$pcrRow['category']] ?? $pcrRow['category']) ?></strong> · <?= pcr_escape($pcrRow['created_at']) ?> · <?= pcr_escape($pcrStatuses[$pcrRow['status']] ?? $pcrRow['status']) ?></p>
 <p style="white-space:pre-wrap;overflow-wrap:anywhere"><?= pcr_escape($pcrRow['description']) ?></p>
-<?php if (preg_match('~^(?:/uploads/place-corrections/[a-f0-9]{32}|/private-image\.php\?file=correction_[a-f0-9]{32})\.(jpg|png|webp)$~D', $pcrRow['photo_path'])): ?><a href="<?= pcr_escape($pcrRow['photo_path']) ?>" target="_blank" rel="noopener"><img src="<?= pcr_escape($pcrRow['photo_path']) ?>" alt="შეტყობინების ფოტო" loading="lazy" style="max-width:240px;max-height:180px;object-fit:contain;border-radius:10px"></a><?php endif; ?>
+<?php
+$photoUrl = '';
+if (preg_match('~\A/private-image\.php\?file=correction_[a-f0-9]{32}\.(?:jpg|png|webp)\z~', $pcrRow['photo_path'])) {
+    $photoUrl = $pcrRow['photo_path'];
+} elseif (preg_match('~\A/uploads/place-corrections/[a-f0-9]{32}\.(?:jpg|png|webp)\z~', $pcrRow['photo_path'])) {
+    $photoUrl = '/manager/correction-photo.php?id=' . rawurlencode($pcrRow['id']);
+}
+if ($photoUrl !== ''): ?><a href="<?= pcr_escape($photoUrl) ?>" target="_blank" rel="noopener"><img src="<?= pcr_escape($photoUrl) ?>" alt="შეტყობინების ფოტო" loading="lazy" style="max-width:240px;max-height:180px;object-fit:contain;border-radius:10px"></a><?php endif; ?>
 <p>გამომგზავნი: <?= pcr_escape($pcrUser['full_name'] ?? $pcrRow['username'] ?? 'წაშლილი მომხმარებელი') ?><?php if ($pcrRow['username']): ?> (@<?= pcr_escape($pcrRow['username']) ?>)<?php endif; ?></p>
 <form method="post" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
 <input type="hidden" name="csrf_token" value="<?= pcr_escape($_SESSION['csrf_token']) ?>"><input type="hidden" name="correction_id" value="<?= pcr_escape($pcrRow['id']) ?>">

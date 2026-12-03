@@ -82,7 +82,7 @@
     transform-origin: left center !important;
     padding: 0 5px !important;
     background: #fff !important;
-    color: #0284c7 !important;
+    color: #da500b !important;
     font-weight: 500 !important;
     z-index: 2 !important;
     pointer-events: none !important;
@@ -93,7 +93,7 @@
   }
   body.dark-theme #auth-modal .input-group label {
     background: #1c1c1e !important;
-    color: #38bdf8 !important;
+    color: #f79a6b !important;
   }
 }
 

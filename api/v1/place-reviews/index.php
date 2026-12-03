@@ -10,8 +10,8 @@ if($method==='GET'&&api_bearer_token()){$viewer=api_require_user();$viewerId=(st
 if($method!=='GET'){
  $origin=(string)($_SERVER['HTTP_ORIGIN']??'');if($origin!==''&&strtolower((string)parse_url($origin,PHP_URL_HOST))!==strtolower(explode(':',$_SERVER['HTTP_HOST']??'')[0]))api_problem('forbidden_origin','Forbidden origin.',403);
  if(stripos((string)($_SERVER['CONTENT_TYPE']??''),'application/json')!==0)api_problem('invalid_content_type','JSON content type required.',415);
- $user=api_require_user();$viewerId=(string)$user['id'];$body=api_read_json();
- if(($user['auth_source']??'session')!=='token'&&!hash_equals($_SESSION['place_review_csrf'],(string)($body['csrf']??'')))api_problem('invalid_csrf','Reload the form and try again.',403);
+ $user=api_require_user();$viewerId=(string)$user['id'];$body=api_read_json(null, 8192);
+ if(($user['auth_source']??'session')!=='token'&&(!is_string($body['csrf']??null)||!hash_equals($_SESSION['place_review_csrf'],$body['csrf'])))api_problem('invalid_csrf','Reload the form and try again.',403);
  $placeId=filter_var($body['place_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);if(!is_int($placeId))api_problem('invalid_review','Invalid place.',422);
 }elseif(isset($_GET['place_id'])){$placeId=filter_var($_GET['place_id'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);if(!is_int($placeId))api_problem('invalid_review','Invalid place.',422);}
 try{
@@ -21,7 +21,9 @@ try{
   if($category===false)api_problem('unknown_place','Place not found.',404);
   if($method!=='GET'){
    $choices=null;if($method==='POST'){if(!is_array($body['choices']??null))api_problem('invalid_review','Invalid review.',422);try{$choices=imv_place_review_choices($body['choices'],(string)$category);}catch(InvalidArgumentException $e){api_problem($e->getMessage(),$e->getMessage()==='empty_review'?'Answer at least one question you observed.':'Invalid answer for this place.',422);}}
-   $saved=imv_place_review_save($db,$placeId,$viewerId,$choices);$reviews=$saved['reviews'];$mine=$saved['my_review'];
+   try{$saved=imv_place_review_save($db,$placeId,$viewerId,$choices);}
+   catch(DomainException $error){api_problem('user_missing','Account unavailable.',401);}
+   $reviews=$saved['reviews'];$mine=$saved['my_review'];
   }else{$q=$db->prepare('SELECT payload FROM place_reviews WHERE place_id=?');$q->execute([$placeId]);$reviews=json_decode((string)$q->fetchColumn(),true)?:[];$mine=$viewerId!==''?($reviews[$viewerId]??null):null;}
   $response=['ok'=>true,'place_id'=>$placeId,'summary'=>imv_place_review_summary($reviews,(string)$category),'my_review'=>$mine,'criteria'=>imv_place_review_criteria((string)$category)];
  }else{

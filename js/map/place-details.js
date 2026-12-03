@@ -3,12 +3,29 @@ let placeDetailsRestoreExpandedDrawer = false;
 let placeDetailsPreviousMapCamera = null;
 let placeDetailsLayoutObserver = null;
 let placeDetailsPhotos = [];
+let placeDetailsReadController = null;
+function placeWebsiteHref(value) {
+  if (typeof value !== 'string' || !/^https?:\/\//i.test(value) || /[\\\x00-\x20\x7f]/.test(value)) return '';
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase().replace(/\.+$/, '');
+    if (url.username || url.password || url.port || !/\.[a-z][a-z0-9-]*$/.test(host)
+        || /\.(?:local|localhost|internal|home|lan)$/.test(host)) return '';
+    return url.href;
+  } catch {
+    return '';
+  }
+}
+
 async function openPlaceCorrection(placeId, button) {
   const form = button.closest('.place-details-summary')?.querySelector('.place-correction-form');
   if (!form || !form.matches('.place-correction-form')) return;
   form.hidden = !form.hidden;
   if (form.hidden) return;
   const en = currentLanguage === 'en';
+  const file = form.elements.photo, caption = form.querySelector('[data-file-caption]');
+  file.onchange = () => { caption.textContent = file.files[0]?.name || caption.dataset.fileCaption; };
+  file.onchange();
   const status = form.querySelector('.place-correction-status');
   const submit = form.querySelector('[type="submit"]');
   if (form.dataset.csrf) { submit.disabled = false; form.elements.category.focus(); return; }
@@ -65,6 +82,17 @@ async function submitPlaceCorrection(event, placeId) {
 let placePhotoLightboxIndex = 0;
 let placePhotoLightboxPreviousFocus = null;
 
+function placePhotoSourceUrl(value) {
+  if (typeof value !== 'string' || !value || value.length > 2048) return '';
+  try {
+    const url = new URL(value);
+    if (url.username || url.password) return '';
+    if (url.origin === 'https://commons.wikimedia.org' && url.pathname.startsWith('/wiki/File:')) return url.href;
+    if (url.origin === 'https://www.google.com' && url.pathname.startsWith('/maps/')) return url.href;
+  } catch (_) {}
+  return '';
+}
+
 function renderPlacePhotoLightbox() {
   const viewer = document.getElementById('place-photo-lightbox');
   const photo = placeDetailsPhotos[placePhotoLightboxIndex];
@@ -78,7 +106,7 @@ function renderPlacePhotoLightbox() {
   viewer.querySelector('.place-photo-lightbox-caption').textContent = label;
   viewer.querySelector('.place-photo-lightbox-count').textContent = `${placePhotoLightboxIndex + 1} / ${placeDetailsPhotos.length}`;
   const credit = viewer.querySelector('.place-photo-lightbox-credit');
-  const source = /^https:\/\/(?:commons\.wikimedia\.org\/wiki\/File:|www\.google\.com\/maps\/)/.test(photo.source_url || '') ? photo.source_url : '';
+  const source = placePhotoSourceUrl(photo.source_url);
   credit.hidden = !photo.credit;
   if (photo.credit) {
     credit.textContent = photo.license ? `${photo.credit} · ${photo.license}` : photo.credit;
@@ -156,18 +184,29 @@ document.addEventListener('keydown', event => {
 });
 
 function useSinglePanePlaceDetails() {
-  return window.innerWidth <= 1800 && getComputedStyle(document.documentElement).getPropertyValue('--palette-single-pane').trim() === '1';
+  return window.innerWidth > 768;
 }
 
 function syncPlaceDetailsDesktopLayout() {
   if (window.innerWidth <= 768 || !document.body.classList.contains('place-details-open')) return;
   const rail = document.getElementById('apple-desktop-rail');
   const drawer = document.querySelector('.desktop-left-column');
+  if(document.body.classList.contains('desktop-command-shell')){
+    // The shell already knows its dimensions; avoid forcing layout after DOM insertion.
+    const expanded=document.body.classList.contains('palette-rail-expanded');
+    const left=(expanded?216:72)+16;
+    const width=drawer?.classList.contains('places-expanded')?Math.max(550,Math.min(760,innerWidth-290)):550;
+    const values={'--place-details-left':left+'px','--place-details-width':Math.min(width,innerWidth-left-16)+'px'};
+    for(const [key,value]of Object.entries(values))if(document.body.style.getPropertyValue(key)!==value)document.body.style.setProperty(key,value);
+    return;
+  }
   const railCollapsed = rail?.classList.contains('collapsed') || rail?.classList.contains('rail-collapsed') || drawer?.classList.contains('rail-collapsed');
   const railRight = rail ? rail.getBoundingClientRect().right : (railCollapsed ? 68 : 216);
   const drawerOpen = drawer && !drawer.classList.contains('drawer-closed');
-  const left = window.innerWidth >= 1250 && drawerOpen ? drawer.getBoundingClientRect().right : railRight;
-  const width = Math.min(440, window.innerWidth - left);
+  const shellGap=document.body.classList.contains('desktop-command-shell')?16:0;
+  const left = (useSinglePanePlaceDetails()?railRight:(window.innerWidth >= 1250 && drawerOpen ? drawer.getBoundingClientRect().right : railRight))+shellGap;
+  const contentWidth=drawer?.classList.contains('places-expanded')?drawer.getBoundingClientRect().width:(parseFloat(getComputedStyle(document.body).getPropertyValue('--shell-content-width'))||440);
+  const width = Math.min(contentWidth, window.innerWidth - left-shellGap);
   const leftValue = `${Math.round(left)}px`;
   const widthValue = `${Math.round(width)}px`;
   if (document.body.style.getPropertyValue('--place-details-left') !== leftValue) {
@@ -190,19 +229,8 @@ function escapePlaceDetail(value) {
   })[char]);
 }
 
-function togglePlaceDetailsSave(placeId, event) {
-  toggleSavePlace(placeId, event);
-  const button = document.querySelector('#place-details-overlay .place-details-save');
-  if (!button) return;
-  const saved = isPlaceSaved(placeId);
-  button.classList.toggle('active', saved);
-  button.setAttribute('aria-pressed', String(saved));
-  button.setAttribute('aria-label', currentLanguage === 'en' ? (saved ? 'Remove from saved' : 'Save place') : (saved ? 'შენახულებიდან ამოღება' : 'ობიექტის შენახვა'));
-  button.querySelector('.material-symbols-rounded').textContent = saved ? 'bookmark' : 'bookmark_border';
-}
-
 async function sharePlaceDetails(placeId) {
-  const url = `${window.location.origin}${window.location.pathname}?place=${placeId}`;
+  const url = getPlacePermalinkUrl(placeId);
   const title = document.querySelector('#place-details-overlay .place-details-heading h2')?.textContent || document.title;
   if (navigator.share) {
     try { await navigator.share({ title, url }); } catch (error) { if (error.name !== 'AbortError') console.error(error); }
@@ -262,14 +290,15 @@ function loadAvailablePlacePhoto(photo) {
 }
 
 async function loadPlacePhotos(placeId) {
+  const signal = placeDetailsReadController?.signal;
   const gallery = document.getElementById('place-details-gallery');
   if (!gallery) return;
   const isEn = currentLanguage === 'en';
   try {
-    const response = await fetch(`api/v1/place-photos/?place_id=${placeId}`, { credentials: 'same-origin' });
+    const response = await fetch(`api/v1/place-photos/?place_id=${placeId}`, { credentials: 'same-origin', signal });
     if (!response.ok) throw new Error('photos unavailable');
     const data = await response.json();
-    if (!gallery.isConnected || gallery.dataset.placeId !== String(placeId)) return;
+    if (signal?.aborted || !gallery.isConnected || gallery.dataset.placeId !== String(placeId)) return;
     let photos = (Array.isArray(data.photos) ? data.photos : []).filter(photo =>
       placePhotoLabels[photo.category] &&
       /^(?:https:\/\/images\.inclusivemap\.app\/)?uploads\/place-photos\/[a-f0-9]{32}-(thumb|full)\.(webp|jpg)$/.test(photo.thumb) &&
@@ -289,7 +318,7 @@ async function loadPlacePhotos(placeId) {
     }
     const requestedPhotoCount = photos.length;
     photos = (await Promise.all(photos.map(loadAvailablePlacePhoto))).filter(Boolean);
-    if (!gallery.isConnected || gallery.dataset.placeId !== String(placeId)) return;
+    if (signal?.aborted || !gallery.isConnected || gallery.dataset.placeId !== String(placeId)) return;
     const unavailable = requestedPhotoCount > 0 && !photos.length;
     const unavailableText = isEn ? 'Photo is temporarily unavailable from its source.' : 'ფოტო წყაროდან დროებით ვერ იტვირთება.';
     placeDetailsPhotos = photos;
@@ -307,26 +336,26 @@ async function loadPlacePhotos(placeId) {
         <button type="button" class="place-details-hero-nav place-details-hero-next" onclick="stepPlaceHeroPhoto(1)" aria-label="${isEn ? 'Next photo' : 'შემდეგი ფოტო'}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
         <span class="place-details-hero-count" aria-live="polite" aria-atomic="true">${heroIndex + 1} / ${photos.length}</span>` : ''}
         <div class="place-details-hero-tools">
-          <button type="button" class="place-details-save${isPlaceSaved(placeId) ? ' active' : ''}" onclick="togglePlaceDetailsSave(${placeId}, event)" aria-pressed="${isPlaceSaved(placeId)}" aria-label="${isEn ? (isPlaceSaved(placeId) ? 'Remove from saved' : 'Save place') : (isPlaceSaved(placeId) ? 'შენახულებიდან ამოღება' : 'ობიექტის შენახვა')}"><span class="material-symbols-rounded" aria-hidden="true">${isPlaceSaved(placeId) ? 'bookmark' : 'bookmark_border'}</span></button>
+          <button type="button" class="place-details-save" ${placeBookmarkAttributes(placeId)} onclick="toggleSavePlace(${placeId}, event)">${placeBookmarkIcon()}</button>
           <button type="button" onclick="sharePlaceDetails(${placeId})" aria-label="${isEn ? 'Share place' : 'ობიექტის გაზიარება'}"><span class="material-symbols-rounded" aria-hidden="true">ios_share</span></button>
         </div>`;
     }
     gallery.innerHTML = photos.length ? photos.map((photo, index) => {
       const label = placePhotoLabels[photo.category][isEn ? 1 : 0];
-      const source = /^https:\/\/(?:commons\.wikimedia\.org\/wiki\/File:|www\.google\.com\/maps\/)/.test(photo.source_url || '') ? photo.source_url : '';
+      const source = placePhotoSourceUrl(photo.source_url);
       const credit = photo.credit ? `<a class="place-details-photo-credit" href="${escapePlaceDetail(source || photo.full)}" target="_blank" rel="noopener noreferrer">${escapePlaceDetail(photo.credit)}${photo.license ? ` · ${escapePlaceDetail(photo.license)}` : ''}</a>` : '';
       return `<div class="place-details-photo-item"><button type="button" class="place-details-photo" onclick="openPlacePhotoLightbox(${index})" aria-label="${isEn ? 'Enlarge' : 'გადიდება'}: ${label}"><img src="${photo.thumb}" alt="${label}" loading="lazy" decoding="async" width="480" height="320"><span>${label}</span></button>${credit}</div>`;
     }).join('') : `<p class="place-details-no-photos">${unavailable ? unavailableText : (isEn ? 'No photos yet' : 'ფოტოები ჯერ არ არის')}</p>`;
     document.querySelectorAll('#place-details-overlay .place-details-criterion-photos').forEach(container => {
       const matching = photos.map((photo, index) => ({ photo, index }))
         .filter(({ photo }) => photo.category === container.dataset.photoCategory);
-      container.parentElement.querySelector('.place-details-photo-note').hidden = !matching.length;
       container.innerHTML = matching.length ? `<div class="place-details-criterion-photo-grid">${matching.map(({ photo, index }) => `
         <button type="button" onclick="openPlacePhotoLightbox(${index})" aria-label="${isEn ? 'Enlarge photo' : 'ფოტოს გადიდება'}: ${escapePlaceDetail(placePhotoLabels[photo.category][isEn ? 1 : 0])}">
           <img src="${photo.thumb}" alt="${escapePlaceDetail(placePhotoLabels[photo.category][isEn ? 1 : 0])}" loading="lazy" decoding="async" width="480" height="320">
         </button>`).join('')}</div>` : `<div class="place-details-photo-placeholder"><span class="material-symbols-rounded" aria-hidden="true">image</span><span>${isEn ? 'No photo of this space yet' : 'ამ სივრცის ფოტო ჯერ არ არის'}</span></div>`;
     });
   } catch (_) {
+    if (signal?.aborted) return;
     if (gallery.isConnected && gallery.dataset.placeId === String(placeId)) {
       gallery.textContent = isEn ? 'Photos are unavailable' : 'ფოტოები ვერ ჩაიტვირთა';
       const status = document.querySelector('#place-details-hero [role="status"]');
@@ -374,6 +403,8 @@ async function submitPlacePhoto(event, placeId) {
 function closePlaceDetails() {
   const overlay = document.getElementById('place-details-overlay');
   if (!overlay || overlay.hidden) return;
+  placeDetailsReadController?.abort();
+  placeDetailsReadController = null;
   closePlacePhotoLightbox();
   overlay.hidden = true;
   document.body.classList.remove('place-details-open');
@@ -390,7 +421,7 @@ function closePlaceDetails() {
   placeDetailsRestoreExpandedDrawer = false;
   document.body.style.removeProperty('--place-details-left');
   document.body.style.removeProperty('--place-details-width');
-  if (typeof map !== 'undefined' && map?.resize) requestAnimationFrame(() => map.resize());
+  if (innerWidth<=768&&typeof map !== 'undefined' && map?.resize) requestAnimationFrame(() => map.resize());
   if (window.innerWidth > 768 && placeDetailsPreviousMapCamera && typeof map !== 'undefined' && map) {
     if (typeof activePopup !== 'undefined' && activePopup) activePopup.remove();
     map.easeTo({ ...placeDetailsPreviousMapCamera, duration: 350, retainPadding: false });
@@ -404,12 +435,15 @@ function closePlaceDetails() {
   }
 }
 
-function openPlaceDetails(placeId) {
+function openPlaceDetails(placeId, { mapReady } = {}) {
   const id = Number(placeId);
-  window.imvSensoryRefresh?.();
   if (!Number.isInteger(id)) return;
   const place = Array.isArray(places) ? places.find(item => Number(item.id) === id) : null;
   if (!place) return;
+  placeDetailsReadController?.abort();
+  placeDetailsReadController = new AbortController();
+  const readSignal = placeDetailsReadController.signal;
+  window.imvSensoryRefresh?.();
   const drawer = document.querySelector('.desktop-left-column');
   if (!document.body.classList.contains('place-details-open')) {
     placeDetailsRestoreExpandedDrawer = window.innerWidth > 768 && !!drawer?.classList.contains('places-expanded');
@@ -423,8 +457,8 @@ function openPlaceDetails(placeId) {
     void drawer.offsetWidth;
     requestAnimationFrame(() => drawer.style.removeProperty('transition'));
   }
-  if (window.innerWidth > 768 && (window.innerWidth <= 1800 || useSinglePanePlaceDetails()) && drawer && !drawer.classList.contains('drawer-closed')) {
-    drawer.classList.add('place-details-auto-hidden', 'drawer-closed');
+  if (window.innerWidth > 768 && useSinglePanePlaceDetails() && drawer && !drawer.classList.contains('drawer-closed')) {
+    drawer.classList.add('place-details-auto-hidden');
     if (!useSinglePanePlaceDetails()) document.getElementById('rail-btn-places')?.classList.remove('active');
   }
   placeDetailsPhotos = [];
@@ -434,34 +468,47 @@ function openPlaceDetails(placeId) {
   const isParking=place.category==='parking';
   const checkedAt = details.checkedAt || place.accessibilityCheckedAt || '';
   const title = escapePlaceDetail(isEn ? (place.titleEN || place.titleGE) : (place.titleGE || place.titleEN));
-  const address = escapePlaceDetail(isEn ? (place.addressEN || place.addressGE) : (place.addressGE || place.addressEN));
-  const criteria = isParking ? [['parking',isEn?'Accessible parking spaces':'შშმ პარკირების ადგილები']] : [
-    ['entrance', isEn ? 'Entrance and ramp' : 'შესასვლელი და პანდუსი'],
-    ['interior', isEn ? 'Interior space' : 'შიდა სივრცე'],
-    ['restroom', isEn ? 'Restroom' : 'სველი წერტილი'],
-    ['parking', isEn ? 'Parking' : 'პარკინგი']
-  ];
-  const criterionIconPaths = {
-    entrance: '<path d="M4 21h16M6 21V3h12v18M14 12h.01"/>',
-    interior: '<path d="M6 14V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v9M4 12v6h16v-6M6 18v3M18 18v3M4 14h16"/>',
-    restroom: '<path d="M5 3h6v9H5zM5 12h15a6 6 0 0 1-6 6h-3M11 18v3h7M16 18l2 3"/>',
-    parking: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/>'
+  let englishAddress = place.addressEN || place.addressGE || '';
+  if (isEn) {
+    englishAddress = englishAddress.replace(/რუსთავის\s+გზატკეცილი/gu, 'Rustavi Highway')
+      .replace(/\brustavis\s+(?:hwy\.?|highway|gzatketsili)\b/gi, 'Rustavi Highway');
+  }
+  if (isEn && /[ა-ჰ]/u.test(englishAddress) && typeof transliterateGeorgianToEnglish === 'function') {
+    englishAddress = transliterateGeorgianToEnglish(englishAddress);
+  }
+  const address = escapePlaceDetail(isEn ? englishAddress : (place.addressGE || place.addressEN));
+  const criteria = placeAccessCategories.filter(([key]) => isPlaceAccessVisible(place, key)).map(([key, ka, en, icon]) => [key, isEn ? en : ka, icon]);
+  const summary = String(details[isEn ? 'summaryEN' : 'summaryGE'] || '').trim();
+  const summaryText = summary ? escapePlaceDetail(summary) : (isEn ? 'Information is unknown.' : 'ინფორმაცია უცნობია.');
+  const detailsForCategory = key => {
+    const lines = [];
+    const answerLabel = state => state === 'yes' ? (isEn ? 'Yes' : 'კი') : (isEn ? 'No' : 'არა');
+    const extraFields = key === 'interior' ? [['seating', isEn ? 'Accessible seating' : 'ადაპტირებული დასაჯდომი']]
+      : key === 'parking' && !isParking ? [['parking_exists', isEn ? 'On-site parking' : 'საკუთარი პარკინგი']]
+      : [];
+    for (const [field, label] of extraFields) {
+      const state = placeAccessFieldStatus(place, field);
+      if (state !== 'unknown') lines.push(label + ': ' + answerLabel(state));
+    }
+    if (key === 'parking' && parkingSpacesLabel(place)) lines.push(parkingSpacesLabel(place));
+    return [...new Set(lines)].map(escapePlaceDetail).join('<br>');
   };
-  const knownFeatures = new Set(place.features || []);
-  const criterionFeatures = {
-    entrance: [['wheelchair', isEn ? 'Wheelchair-accessible entrance' : 'ეტლით ხელმისაწვდომი შესასვლელი'], ['ramp', isEn ? 'Ramp listed' : 'პანდუსი მითითებულია']],
-    interior: [['seating', isEn ? 'Wheelchair-accessible seating' : 'ეტლით ხელმისაწვდომი დასაჯდომი ადგილი'], ['path', isEn ? 'Accessible path listed' : 'ადაპტირებული ბილიკი მითითებულია']],
-    restroom: [['toilet', isEn ? 'Accessible restroom' : 'ადაპტირებული საპირფარეშო']],
-    parking: [['parking', isEn ? 'Accessible parking' : 'შშმ პარკინგი']]
+  const categoryComments = key => {
+    const locale = isEn ? 'EN' : 'GE';
+    const fallback = isEn ? 'GE' : 'EN';
+    const note = kind => {
+      const values = [details[key + kind + locale], details[key + kind + fallback]];
+      return values.find(value => typeof value === 'string' && value.trim())?.trim() || '';
+    };
+    const admin = note('AdminComment'), verified = note('Comment');
+    return [
+      admin && `<article class="place-access-comment"><small>${isEn ? 'Administrator' : 'ადმინისტრატორი'}</small><p>${escapePlaceDetail(admin)}</p></article>`,
+      verified && `<article class="place-access-comment" data-verify-comment><small>Verify</small><p>${escapePlaceDetail(verified)}</p></article>`
+    ].filter(Boolean).join('');
   };
-  const value = key => {
-    const text = String(details[key + (isEn ? 'EN' : 'GE')] || '').trim();
-    if (text) return escapePlaceDetail(text);
-    const labels = (criterionFeatures[key] || []).filter(([feature]) => knownFeatures.has(feature)).map(([, label]) => label);
-    return labels.length ? labels.map(escapePlaceDetail).join('<br>') : `<span class="place-details-unknown">${isEn ? 'Information is unknown.' : 'ინფორმაცია უცნობია.'}</span>`;
-  };
-  const features = renderPlaceAccessFeatures(place, true, window.imvSensoryPlaceHtml ? window.imvSensoryPlaceHtml(id, true) : '');
-  const osmWheelchair = place.verified ? null : place.osmAccessibility?.wheelchair;
+  const features = renderPlaceAccessFeatures(place, true, true);
+  const osmWheelchair = place.verified || !isPlaceAccessVisible(place, 'entrance')
+    ? null : place.osmAccessibility?.wheelchair;
   const wheelchairStatus = osmWheelchair === 'yes'
     ? (isEn ? 'Wheelchair access: yes (OSM)' : 'ეტლით ხელმისაწვდომობა: დიახ (OSM)')
     : osmWheelchair === 'limited'
@@ -482,7 +529,10 @@ function openPlaceDetails(placeId) {
     overlay.addEventListener('click', event => { if (event.target === overlay) closePlaceDetails(); });
     document.body.appendChild(overlay);
     document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && !overlay.hidden) closePlaceDetails();
+      if (event.key !== 'Escape' || overlay.hidden) return;
+      const info = overlay.querySelector('.place-details-info-action[aria-expanded="true"]');
+      if (info) { info.click(); info.focus(); return; }
+      closePlaceDetails();
     });
   }
 
@@ -490,11 +540,12 @@ function openPlaceDetails(placeId) {
     : document.querySelector(`#place-card-${id} .place-title-open`);
   const initialCover = (typeof placeCardCovers !== 'undefined' && placeCardCovers[id]) ||
     (typeof venuePhotoUrl === 'function' ? venuePhotoUrl(place) : '');
+  const visitAction=`<button type="button" class="public-person-action public-person-visit-place" onclick="markPublicPersonVisited(${id},this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21.801 10A10 10 0 1 1 17 3.335"/><path d="m9 11 3 3L22 4"/></svg><span data-visit-label>${isEn ? 'I have been here' : 'აქ ნამყოფი ვარ'}</span></button>`;
   overlay.innerHTML = `
     <section class="place-details-panel" role="dialog" aria-modal="${window.innerWidth <= 768}" aria-label="${title}">
       <div class="place-details-top">
         <button type="button" class="place-details-back" onclick="closePlaceDetails()" aria-label="${isEn ? 'Back to places' : 'ობიექტების სიაში დაბრუნება'}">
-          <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span> ${isEn ? 'Back' : 'უკან'}
+           ${isEn ? 'Back' : 'უკან'}
         </button>
         <button type="button" class="place-details-close" onclick="closePlaceDetails()" aria-label="${isEn ? 'Close' : 'დახურვა'}">&times;</button>
       </div>
@@ -505,30 +556,39 @@ function openPlaceDetails(placeId) {
             : `<div class="place-details-photo-placeholder" role="status">${isEn ? 'Loading photo…' : 'იტვირთება ფოტო…'}</div>`}</div>
           <div class="place-details-heading">
             <span class="place-details-eyebrow">${isEn ? 'Place details' : 'ობიექტის დეტალები'}</span>
-            <h2>${title}</h2>
-            <p>${address || (isEn ? 'Address unknown' : 'მისამართი უცნობია')}</p>
+            <div class="place-details-photo-caption"><h2>${title}</h2>
+            <p>${address || (isEn ? 'Address unknown' : 'მისამართი უცნობია')}</p></div>
             <div class="place-details-meta">
+              <div class="place-details-status-row">
               <div class="place-details-verification${place.verified ? ' is-verified' : ''}">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="m23 12-2.44-2.79.34-3.69-3.61-.82L15.4 1.5 12 2.96 8.6 1.5 6.71 4.69 3.1 5.51l.34 3.69L1 12l2.44 2.8-.34 3.69 3.61.82L8.6 22.5l3.4-1.47 3.4 1.46 1.89-3.19 3.61-.82-.34-3.68L23 12zm-13 5-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
-                <div class="place-details-verification-copy"><span>${place.verified ? (isEn ? 'Verification confirmed' : 'ვერიფიკაცია დადასტურებულია') : (isEn ? 'Verification unconfirmed' : 'ვერიფიკაცია დაუდასტურებელია')}</span></div>
+                ${placeAccessVerificationMark(20)}
+                <div class="place-details-verification-copy"><span>${place.verified ? (isEn ? 'Verified' : 'ვერიფიცირებული') : (isEn ? 'Unverified' : 'არავერიფიცირებული')}</span></div>
               </div>
+              <div class="place-details-status-actions">
+                <button type="button" class="place-details-minor-action place-details-rate" title="${isEn ? 'Rate' : 'შეფასება'}" aria-label="${isEn ? 'Rate' : 'შეფასება'}" onclick="openReviewModal(${id})"><span aria-hidden="true" style="display:grid;place-items:center;width:20px;height:20px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg></span><span>${isEn ? 'Rate' : 'შეფასება'}</span></button>
+              ${window.imvSensoryPlaceActionHtml ? window.imvSensoryPlaceActionHtml(id) : ''}
+                <button type="button" class="place-details-minor-action place-details-info-action" aria-expanded="false" aria-controls="place-details-info-options"><span class="material-symbols-rounded" aria-hidden="true">business_center</span><span>${isEn ? 'Information' : 'ინფორმაცია'}</span></button>
+              </div>
+              <div id="place-details-info-options" class="place-details-info-options" hidden>
+                ${!isParking ? `<a href="${isEn ? '/en/business' : '/business'}?topic=request&amp;place=${encodeURIComponent(id)}" target="_blank" rel="noopener noreferrer">${isEn ? 'Edit' : 'რედაქტირება'}</a>` : ''}
+                <button type="button" class="place-correction-trigger">${isEn ? 'Report' : 'რეპორტი'}</button>
+              </div>
+              </div>
+              ${window.imvSensoryPlacePanelHtml ? window.imvSensoryPlacePanelHtml(id) : ''}
               ${rating ? `<span>${isEn ? 'Member rating' : 'მომხმარებლების შეფასება'} · ${rating}</span>` : ''}
             </div>
           </div>
-          <section class="place-details-access-summary" aria-label="${isEn ? 'Accessibility summary' : 'ადაპტაციების შეჯამება'}"><h3>${isEn ? 'Accessibility' : 'ადაპტაციები'}</h3><div class="place-details-access-grid">${features}</div></section>
+          ${criteria.length ? `<section class="place-details-access-summary" aria-label="${isEn ? 'Accessibility summary' : 'ადაპტაციების შეჯამება'}"><h3>${isEn ? 'Accessibility' : 'ადაპტაციები'}</h3><div class="place-details-access-grid">${features}</div></section>` : ''}
           <div class="place-details-actions">
-            <button type="button" class="place-details-minor-action" onclick="openReviewModal(${id})"><span class="material-symbols-rounded" aria-hidden="true">rate_review</span><span>${isEn ? 'Rate' : 'შეფასება'}</span></button>
-            <button type="button" class="place-details-minor-action imv-primary-route" onclick="closePlaceDetails(); startAccessibleRoute(${id})"><span class="material-symbols-rounded" aria-hidden="true">route</span><span>${isEn ? 'Route' : 'მარშრუტი'}</span></button>
-            ${!isParking&&place.companionEnabled!==false?`<button type="button" class="place-details-guide-action" onclick="closePlaceDetails(); openRequestCompanionModal(${id})"><span class="material-symbols-rounded" aria-hidden="true">volunteer_activism</span>${isEn ? 'Request companion' : 'მოითხოვე მეგზური'}</button>`:''}
+            ${!isParking&&place.companionEnabled!==false?`<button type="button" class="place-details-guide-action" onclick="if(typeof currentUser==='undefined'||!currentUser?.id){openAuthModal();}else{closePlaceDetails();openRequestCompanionModal(${id});}"><span class="material-symbols-rounded" aria-hidden="true">volunteer_activism</span>${isEn ? 'Request companion' : 'მოითხოვე მეგზური'}</button>`:''}
+            <button type="button" class="place-details-route-action imv-primary-route" title="${isEn ? 'Route' : 'მარშრუტი'}" aria-label="${isEn ? 'Route' : 'მარშრუტი'}"><span aria-hidden="true" data-mission-icon="route"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg></span><span>${isEn ? 'Route' : 'მარშრუტი'}</span></button>
           </div>
-          <div class="place-details-business-link">${!isParking ? `<span class="material-symbols-rounded" aria-hidden="true">business_center</span><span>${isEn ? 'Your business?' : 'თქვენი ობიექტია?'}</span>` : ''}<div class="place-details-business-actions">${!isParking ? `<a href="${isEn ? '/en/business' : '/business'}?place=${encodeURIComponent(id)}#business-form" target="_blank" rel="noopener noreferrer">${isEn ? 'Edit' : 'რედაქტირება'}</a>` : ''}<button type="button" class="place-correction-trigger" onclick="openPlaceCorrection(${id},this)">${isEn ? 'Report' : 'რეპორტი'}</button></div></div>
-          <button type="button" class="public-person-action public-person-visit-place" onclick="markPublicPersonVisited(${id},this)">${isEn ? 'I have been here' : 'აქ ნამყოფი ვარ'}</button>
           <form class="place-correction-form" hidden onsubmit="submitPlaceCorrection(event,${id})">
             <h3>${isEn ? 'Report incorrect information' : 'შეგვატყობინე უზუსტობა'}</h3>
             <p class="imv-help">${isEn ? 'Tell us what needs correcting. Our team can contact you through the administration chat.' : 'მოგვწერე, რა არის შესასწორებელი. საჭიროების შემთხვევაში ადმინისტრაცია ჩატში დაგიკავშირდება.'}</p>
             <label class="imv-field"><span class="imv-field-label">${isEn ? 'What is incorrect?' : 'რა არის არასწორი?'}</span><select name="category" class="imv-input" required><option value="" selected disabled>${isEn ? 'Choose a category' : 'აირჩიე კატეგორია'}</option>${[['accessibility','ადაპტაცია','Accessibility'],['address','მისამართი / ლოკაცია','Address / location'],['hours','სამუშაო საათები','Opening hours'],['closed','ობიექტი დახურულია','Place is closed'],['other','სხვა','Other']].map(([key,ge,en])=>`<option value="${key}">${isEn?en:ge}</option>`).join('')}</select></label>
             <label class="imv-field"><span class="imv-field-label">${isEn ? 'Describe the correction' : 'აღწერე უზუსტობა'}</span><textarea name="description" class="imv-input" rows="3" minlength="10" maxlength="3000" required placeholder="${isEn ? 'What changed or needs correcting?' : 'რა შეიცვალა ან როგორ უნდა გასწორდეს?'}"></textarea></label>
-            <label class="imv-field"><span class="imv-field-label">${isEn ? 'Photo (optional, up to 5 MB)' : 'ფოტო (არასავალდებულო, მაქს. 5 MB)'}</span><input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+            <label class="imv-field"><span class="imv-field-label">${isEn ? 'Photo (optional, up to 5 MB)' : 'ფოტო (არასავალდებულო, მაქს. 5 MB)'}</span><span class="imv-file-control"><input name="photo" type="file" accept="image/jpeg,image/png,image/webp"><span data-file-caption="${isEn ? 'Choose photo' : 'ფოტოს არჩევა'}">${isEn ? 'Choose photo' : 'ფოტოს არჩევა'}</span></span></label>
             <p class="place-correction-status" role="status" aria-live="polite"></p>
             <div class="place-correction-actions"><button type="button" class="imv-btn imv-btn-secondary" onclick="this.closest('form').hidden=true">${isEn ? 'Cancel' : 'გაუქმება'}</button><button type="submit" class="imv-btn imv-btn-primary" disabled>${isEn ? 'Send report' : 'გაგზავნა'}</button></div>
           </form>
@@ -542,10 +602,44 @@ function openPlaceDetails(placeId) {
           <div class="place-details-scroll">
             <section class="place-details-tab-panel" data-tab-panel="accessibility" role="tabpanel">
               ${wheelchairStatus ? `<div class="place-details-info-note">${wheelchairStatus}</div>` : ''}
-              ${isParking?`<div class="place-details-info-note"><span>${value('summary')} ${/^https:\/\/ms\.gov\.ge\//.test(place.sourceUrl||'')?`<a style="font:inherit" href="${escapePlaceDetail(place.sourceUrl)}" target="_blank" rel="noopener noreferrer">${isEn?'Municipal source':'მუნიციპალური წყარო'}</a>`:''}</span></div>`:''}
-              <div class="place-details-criteria">${criteria.map(([key, label]) => `
-                <section class="place-details-criterion" id="place-details-criterion-${key}"><div class="place-details-criterion-body"><div class="place-details-criterion-photos" data-photo-category="${key}"><div class="place-details-photo-placeholder"><span class="material-symbols-rounded" aria-hidden="true">image</span><span>${isEn ? 'No photo of this space yet' : 'ამ სივრცის ფოტო ჯერ არ არის'}</span></div></div><div class="place-details-criterion-copy"><strong class="place-details-criterion-title"><svg class="place-details-criterion-title-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${criterionIconPaths[key]}</svg><span>${label}</span></strong>${checkedAt ? `<small class="place-details-criterion-date">${isEn ? 'Information dated: ' : 'მონაცემების თარიღი: '}${escapePlaceDetail(checkedAt)}</small>` : ''}<p>${value(key)}</p><small class="place-details-photo-note" hidden>${isEn ? 'Photo shows the space; accessibility is not verified.' : 'ფოტო აჩვენებს სივრცეს; ადაპტაცია დადასტურებული არ არის.'}</small><details class="place-details-criterion-all"><summary>${isEn ? 'View all information' : 'ყველა მონაცემის ნახვა'}</summary><ul>${(criterionFeatures[key] || []).map(([feature, featureLabel]) => `<li>${escapePlaceDetail(featureLabel)}: ${knownFeatures.has(feature) ? (isEn ? 'Listed' : 'მითითებულია') : (isEn ? 'Unconfirmed' : 'დაუდასტურებელია')}</li>`).join('')}</ul><small>${isEn ? 'A photo shows the space; it does not verify accessibility.' : 'ფოტო სივრცეს აჩვენებს; ფოტო თავისთავად ადაპტაციას არ ადასტურებს.'}</small></details></div></div></section>
-              `).join('')}</div>
+              ${isParking?`<div class="place-details-info-note"><span>${summaryText} ${/^https:\/\/ms\.gov\.ge\//.test(place.sourceUrl||'')?`<a style="font:inherit" href="${escapePlaceDetail(place.sourceUrl)}" target="_blank" rel="noopener noreferrer">${isEn?'Municipal source':'მუნიციპალური წყარო'}</a>`:''}</span></div>`:''}
+              ${!isParking && criteria.length ? `<div class="place-access-contribution" data-place-id="${id}">
+                <div class="place-details-place-actions">
+                <button type="button" class="place-details-add-access" data-access-toggle aria-expanded="false" aria-controls="place-access-options-${id}">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><g><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M8 12h8"/><path d="M12 8v8"/></g></svg><span>${isEn ? 'Add information' : 'ინფორმაციის დამატება'}</span>
+                </button>
+                ${visitAction}</div>
+                <div id="place-access-options-${id}" class="place-access-panel" hidden>
+                  <div class="place-access-choices" role="group" aria-label="${isEn ? 'Accessibility category' : 'ადაპტაციის კატეგორია'}">
+                    ${criteria.map(([key, label]) => `<button type="button" data-access-section="${key}">${label}</button>`).join('')}
+                  </div>
+                  <div class="place-access-inline" hidden></div>
+                </div>
+                <p class="place-access-feedback" role="status"></p>
+              </div>` : `<div class="place-details-place-actions is-parking">${visitAction}</div>`}
+              <div class="place-details-criteria">${criteria.map(([key, label, icon]) => {
+                const status = placeAccessStatus(place, key);
+                const extra = detailsForCategory(key);
+                const checks = (key === 'entrance' ? ['step_free', 'ramp'] : [key])
+                  .map(field => place.verificationChecks?.[field])
+                  .filter(check => check?.answer === status || (status === 'no' && check?.answer === 'na'));
+                const criterionDate = status === 'unknown' ? '' :
+                  checks.map(check => check.checkedAt).filter(Boolean).sort().pop() || (place.verified ? checkedAt : '');
+                return `<section class="place-details-criterion" id="place-details-criterion-${key}">
+                  <div class="place-details-criterion-body">
+                    <div class="place-details-criterion-photos" data-photo-category="${key}"><div class="place-details-photo-placeholder"><span class="material-symbols-rounded" aria-hidden="true">image</span><span>${isEn ? 'No photo of this space yet' : 'ამ სივრცის ფოტო ჯერ არ არის'}</span></div></div>
+                    <div class="place-details-criterion-heading">
+                      <strong class="place-details-criterion-title">${placeAccessCategoryIcon(icon,18)}<span>${label}</span></strong>
+                      <span class="place-details-criterion-status" data-access-state="${status}">${status === 'yes' ? placeAccessVerificationMark(13) : ''}${placeAccessStatusLabel(status,isEn)}</span>
+                    </div>
+                    <div class="place-details-criterion-copy">
+                      ${extra ? `<p>${extra}</p>` : ''}
+                      ${criterionDate ? `<small class="place-details-criterion-date">${isEn ? 'Verified on: ' : 'გადამოწმების თარიღი: '}${escapePlaceDetail(criterionDate)}</small>` : ''}
+                    </div>
+                  </div>
+                  <div class="place-details-criterion-comments" data-access-comments="${key}">${categoryComments(key)}</div>
+                </section>`;
+              }).join('')}</div>
             </section>
             <section class="place-details-tab-panel" data-tab-panel="photos" role="tabpanel" hidden>
               <h3>${isEn ? 'Place and accessibility photos' : 'ობიექტისა და ადაპტაციის ფოტოები'}</h3>
@@ -553,13 +647,40 @@ function openPlaceDetails(placeId) {
             </section>
             <section class="place-details-tab-panel" data-tab-panel="about" role="tabpanel" hidden>
               <h3>${isEn ? 'About this place' : 'ობიექტის შესახებ'}</h3>
-              <p>${value('summary')}</p>
+              <p>${summaryText}</p>
               <div class="place-details-about-address"><strong>${isEn ? 'Address' : 'მისამართი'}</strong><span>${address || (isEn ? 'Unknown' : 'უცნობია')}</span></div>
+              ${[['phone',isEn?'Phone':'ტელეფონი'],['email',isEn?'Email':'ელფოსტა'],['website',isEn?'Website':'ვებსაიტი']].filter(([key])=>typeof place[key]==='string'&&place[key].trim()).map(([key,label])=>{const text=place[key].trim();let href='';if(key==='phone'&&/^[+0-9().\s-]+$/.test(text))href='tel:'+text.replace(/[^+0-9]/g,'');if(key==='email'&&/^[^\s@]+@[^\s@]+$/.test(text))href='mailto:'+text;if(key==='website')href=placeWebsiteHref(text);return `<div class="place-details-about-address"><strong>${label}</strong>${href?`<a href="${escapePlaceDetail(href)}"${key==='website'?' target="_blank" rel="noopener noreferrer"':''}>${escapePlaceDetail(text)}</a>`:`<span>${escapePlaceDetail(text)}</span>`}</div>`;}).join('')}
             </section>
           </div>
         </div>
       </div>
     </section>`;
+  const infoButton = overlay.querySelector('.place-details-info-action');
+  const infoOptions = overlay.querySelector('.place-details-info-options');
+  const closeInfoOptions = () => {
+    infoOptions.hidden = true;
+    infoButton.setAttribute('aria-expanded', 'false');
+  };
+  infoButton.addEventListener('click', () => {
+    infoOptions.hidden = !infoOptions.hidden;
+    infoButton.setAttribute('aria-expanded', String(!infoOptions.hidden));
+  });
+  infoOptions.addEventListener('click', event => {
+    if (!event.target.closest('a,button')) return;
+    closeInfoOptions();
+    infoButton.focus();
+    const report = event.target.closest('.place-correction-trigger');
+    if (report) openPlaceCorrection(id, report);
+  });
+  document.addEventListener('click', event => {
+    if (!infoOptions.hidden && !infoOptions.contains(event.target) && !infoButton.contains(event.target)) closeInfoOptions();
+  }, { signal: readSignal });
+  overlay.querySelector('.place-details-actions .imv-primary-route')?.addEventListener('click', async event => {
+    await window.imvWaitForIconAnimation?.(event.currentTarget);
+    if (readSignal.aborted) return;
+    closePlaceDetails();
+    startAccessibleRoute(id);
+  }, {once:true});
   overlay.hidden = false;
   document.body.classList.add('place-details-open');
   syncPlaceDetailsDesktopLayout();
@@ -571,7 +692,17 @@ function openPlaceDetails(placeId) {
       .filter(Boolean).forEach(element => placeDetailsLayoutObserver.observe(element, { attributes: true, attributeFilter: ['class'] }));
   }
   loadPlacePhotos(id);
-  overlay.querySelector('.place-details-back').focus();
+  const badge = overlay.querySelector('.place-details-verification');
+  fetch('/place-current.php?id='+id,{cache:'no-store',signal:readSignal}).then(response=>response.ok?response.json():null).then(result=>{
+    if(readSignal.aborted||typeof result?.place?.verified!=='boolean')return;
+    place.verified=result.place.verified;
+    if(!badge?.isConnected)return;
+    badge.classList.toggle('is-verified',place.verified);
+    badge.querySelector('.place-details-verification-copy span').textContent=place.verified?(currentLanguage==='en'?'Verified':'ვერიფიცირებული'):(currentLanguage==='en'?'Unverified':'არავერიფიცირებული');
+  }).catch(()=>{});
+
+  loadPlaceAccessibilityComments(id);
+  overlay.querySelector('.place-details-back').focus({preventScroll:true});
   const url = new URL(window.location.href);
   url.searchParams.set('place', String(id));
   history.replaceState(history.state, '', url.toString());
@@ -582,24 +713,72 @@ function openPlaceDetails(placeId) {
     document.querySelectorAll('.place-card.active').forEach(card => card.classList.remove('active'));
     document.getElementById(`place-card-${id}`)?.classList.add('active');
   }
-  if (typeof map !== 'undefined' && map && typeof map.flyTo === 'function') {
-    const panelRight = overlay.querySelector('.place-details-panel').getBoundingClientRect().right;
-    map.flyTo({
+  const focusMap = () => {
+    if (readSignal.aborted || typeof map === 'undefined' || !map || typeof map.flyTo !== 'function') return;
+    const panelRight = document.body.classList.contains('desktop-command-shell')
+      ? parseFloat(document.body.style.getPropertyValue('--place-details-left'))+parseFloat(document.body.style.getPropertyValue('--place-details-width'))
+      : window.innerWidth>768?overlay.querySelector('.place-details-panel').getBoundingClientRect().right:0;
+    const camera = {
       center: [place.lng, place.lat],
       zoom: Math.max(map.getZoom(), 15),
       padding: window.innerWidth > 768 ? { left: Math.round(panelRight + 12), right: 0 } : { bottom: 0 },
       retainPadding: false,
       essential: true
-    });
+    };
+    if (mapReady) map.jumpTo(camera);
+    else map.flyTo(camera);
     if (typeof mapboxgl !== 'undefined' && typeof activePopup !== 'undefined') {
       activePopup = new mapboxgl.Popup({
         offset: [0, -20],
+        anchor: 'bottom',
         closeButton: false,
         className: 'place-details-map-label'
       }).setLngLat([place.lng, place.lat]).setHTML(`<strong>${title}</strong>`).addTo(map);
     }
-  }
+  };
+  if (mapReady) mapReady.then(focusMap);
+  else focusMap();
 }
 
 window.openPlaceDetails = openPlaceDetails;
 window.closePlaceDetails = closePlaceDetails;
+
+async function loadPlaceAccessibilityComments(placeId, page = 0) {
+  const panel = document.querySelector('.place-details-criteria');
+  if (!panel) return;
+  const signal = placeDetailsReadController?.signal;
+  try {
+    const response = await fetch('/place-accessibility-comments.php?place_id=' + encodeURIComponent(placeId) + '&page=' + page, {signal});
+    if (!response.ok) return;
+    const data = await response.json();
+    if (signal?.aborted || !panel.isConnected) return;
+    const sections = new Map([...panel.querySelectorAll('[data-access-comments]')].map(el => [el.dataset.accessComments, el]));
+    const existing = new Set([...panel.querySelectorAll('[data-comment-id]')].map(el => el.dataset.commentId));
+    for (const comment of data.comments || []) {
+      const target = sections.get(comment.section);
+      const id = String(comment.id);
+      if (!target || existing.has(id) || typeof comment.text !== 'string') continue;
+      const fallback = target.querySelector('[data-verify-comment]');
+      if (fallback?.querySelector('p')?.textContent === comment.text.trim()) fallback.remove();
+      const article = document.createElement('article');
+      article.className = 'place-access-comment';
+      article.dataset.commentId = id;
+      const by = document.createElement('small');
+      by.textContent = [comment.author, comment.date].filter(Boolean).join(' · ');
+      const text = document.createElement('p');
+      text.textContent = comment.text;
+      article.append(by, text);
+      target.append(article);
+      existing.add(id);
+    }
+    panel.querySelector('.access-comments-more')?.remove();
+    if (data.more) {
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'place-details-add-access access-comments-more';
+      more.textContent = currentLanguage === 'en' ? 'More comments' : 'სხვა კომენტარები';
+      more.onclick = () => { more.disabled = true; loadPlaceAccessibilityComments(placeId, page + 1); };
+      panel.append(more);
+    }
+  } catch {}
+}

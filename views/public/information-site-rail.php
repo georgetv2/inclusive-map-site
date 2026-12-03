@@ -6,7 +6,7 @@ $railLink = static function(string $slug) use ($railPrefix): string { return $ra
 ?>
 <aside class="info-site-rail" aria-label="<?php echo $is_en ? 'Site navigation' : 'საიტის ნავიგაცია'; ?>">
   <a class="info-site-brand" href="<?php echo $is_en ? '/en' : '/'; ?>">
-    <img src="/images/logo-desktop-heart-20261014-opt.webp" alt="Inclusive Map"><span>BETA</span>
+    <img src="/images/inclusivemap-wordmark-round-dot.webp" width="560" height="88" alt="Inclusive Map"><span>BETA</span>
   </a>
   <nav class="info-site-mainnav">
     <a href="<?php echo $is_en ? '/en' : '/'; ?>"><span class="material-symbols-rounded">map</span><?php echo $is_en ? 'Map' : 'რუკა'; ?></a>

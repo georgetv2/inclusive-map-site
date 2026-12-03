@@ -35,9 +35,18 @@
         }
         .main-content {
             flex: 1;
+            min-width: 0;
             padding: 30px;
-            overflow-y: auto;
-            max-width: calc(100vw - 260px);
+        }
+        .manager-mobile-header { display: none; }
+        @media (max-width: 768px) {
+            body { display: block; }
+            .manager-mobile-header { display: flex; padding: 10px 14px; background: var(--sidebar-bg); border-bottom: 1px solid var(--border); }
+            #manager-menu-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+            .sidebar { display: none; width: 100%; border-right: 0; border-bottom: 1px solid var(--border); }
+            .sidebar.is-open { display: flex; }
+            .main-content { padding: 14px; }
+            .main-content .card { padding: 14px; }
         }
         
         /* Typography */
@@ -243,10 +252,18 @@
         .table-responsive {
             overflow-x: auto;
             width: 100%;
+            max-width: 100%;
+            min-width: 0;
             border: 1px solid var(--border);
             border-radius: 8px;
             background: #ffffff;
         }
+        .table-responsive:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+        .manager-user-search, .manager-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 12px; }
+        .manager-user-search input { flex: 1 1 14rem; min-width: 0; }
+        .manager-user-avatar { display: block; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 1px solid var(--border); }
+        .manager-outings .outing-app[data-admin="1"] .outing-stops { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+        .ee-verification select[name="verification_status"] { width: 100%; white-space: nowrap; }
         table {
             width: 100%;
             border-collapse: collapse;

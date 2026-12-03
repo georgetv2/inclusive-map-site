@@ -4,7 +4,7 @@ function init(){
  var search=document.getElementById('mobile-search-target');if(!search)return;
  var en=document.documentElement.lang==='en';
  var header=document.createElement('header');header.id='active-mobile-map-header';header.className='active-mobile-map-header';
- header.innerHTML='<a class="ammh-logo" href="/" aria-label="Inclusive Maps"><img src="/images/logo-mobile-heart-20261014-opt.webp" alt="Inclusive Maps"></a><div class="ammh-search-slot"></div><button class="ammh-more" type="button" aria-label="მეტი"><span class="material-symbols-rounded">menu</span></button><div class="ammh-menu"><button data-a="projects"><span class="material-symbols-rounded">diversity_3</span> პროექტები</button><button data-a="ge">🇬🇪 ქართული</button><button data-a="en">🇬🇧 English</button><button data-a="theme"><span class="material-symbols-rounded">dark_mode</span> თემა</button><button data-a="add"><span class="material-symbols-rounded">business_center</span> ბიზნესისთვის</button></div>';
+ header.innerHTML='<a class="ammh-logo" href="/" aria-label="Inclusive Maps"><img src="/images/inclusivemap-mark-20261112.webp" alt="Inclusive Maps"></a><div class="ammh-search-slot"></div><button class="ammh-more" type="button" aria-label="მეტი"><span class="material-symbols-rounded">menu</span></button><div class="ammh-menu"><button data-a="projects"><span class="material-symbols-rounded">diversity_3</span> პროექტები</button><button data-a="ge">🇬🇪 ქართული</button><button data-a="en">🇬🇧 English</button><button data-a="theme"><span class="material-symbols-rounded">dark_mode</span> თემა</button><button data-a="add"><span class="material-symbols-rounded">business_center</span> ბიზნესისთვის</button></div>';
  document.body.appendChild(header);header.querySelector('.ammh-search-slot').appendChild(search);
  if(en){
   header.querySelector('.ammh-logo').href='/en';
@@ -106,8 +106,8 @@ function init(){
  }
  [guide,scannerButton,assistantButton].forEach(function(button){var label=button.querySelector('.mqc2-label').textContent;button.setAttribute('aria-label',label);button.title=label});
  var mobileFormFocus=false;
- function syncMobileShellBounds(){
-  if(innerWidth>768||mobileFormFocus)return;
+ function syncMobileShellBounds(force){
+  if(innerWidth>768||(mobileFormFocus&&force!==true))return;
   var headerRect=header.getBoundingClientRect();
   var rowStyle=getComputedStyle(row);
   var gap=parseFloat(rowStyle.columnGap||rowStyle.gap)||7;
@@ -127,6 +127,38 @@ function init(){
  addEventListener('orientationchange',syncMobileShellBounds,{passive:true});
  window.addEventListener('tourism-mode',syncMobileShellBounds);
  if(typeof ResizeObserver!=='undefined')new ResizeObserver(syncMobileShellBounds).observe(row);
+ // Reuse actual window visibility, including lazily mounted dialogs and nested windows.
+ // Keep the map tools mounted so their selected states survive opening a window.
+ var windowSelector='.drawer-view,.scanner-modal-overlay,.modal-overlay,#place-details-overlay,dialog,[role="dialog"],#ai-chat-panel';
+ var windowFrame=null;
+ function syncMapWindowTools(){
+  windowFrame=null;
+  var open=innerWidth<=768&&Array.from(document.querySelectorAll(windowSelector)).some(function(element){
+   if(element.hidden||element.getAttribute('aria-hidden')==='true'||!element.getClientRects().length)return false;
+   if(element.classList.contains('drawer-view')){
+    var column=element.closest('.desktop-left-column');
+    if(!element.classList.contains('active')||column?.classList.contains('drawer-closed'))return false;
+    if(element.id==='drawer-view-places'&&document.getElementById('sidebar')?.classList.contains('maps-hidden'))return false;
+   }
+   var style=getComputedStyle(element);
+   return style.display!=='none'&&style.visibility!=='hidden';
+  });
+  if(document.body.classList.contains('mobile-map-window-open')!==open){
+   document.body.classList.toggle('mobile-map-window-open',open);
+   syncMobileShellBounds(true);
+  }
+ }
+ function scheduleMapWindowTools(){
+  if(windowFrame===null)windowFrame=requestAnimationFrame(syncMapWindowTools);
+ }
+ new MutationObserver(function(records){
+  if(records.some(function(record){
+   if(record.type==='attributes')return record.target===document.body||record.target.matches(windowSelector)||!!record.target.querySelector(windowSelector);
+   return Array.from(record.addedNodes).concat(Array.from(record.removedNodes)).some(function(node){return node.nodeType===1&&(node.matches(windowSelector)||!!node.querySelector(windowSelector));});
+  }))scheduleMapWindowTools();
+ }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden','open','aria-hidden']});
+ addEventListener('resize',scheduleMapWindowTools,{passive:true});
+ scheduleMapWindowTools();
  if(window.visualViewport){visualViewport.addEventListener('resize',syncMobileShellBounds,{passive:true});visualViewport.addEventListener('scroll',syncMobileShellBounds,{passive:true})}
  setTimeout(syncMobileShellBounds,350);
  setTimeout(syncMobileShellBounds,900);
@@ -153,13 +185,12 @@ function init(){
  // Reuse existing guide/scanner actions inside the mobile navigation drawer.
  var legacyPlans=menu.querySelector('[data-open-outings]');
  var menuItems={};menu.querySelectorAll('[data-a]').forEach(function(button){menuItems[button.dataset.a]=button});
- menu.innerHTML='<div class="ammh-nav-heading"><img src="/images/logo-desktop-heart-20261014-opt.webp" alt="Inclusive Map"><button type="button" data-menu-close aria-label="'+(en?'Close menu':'მენიუს დახურვა')+'"><span class="material-symbols-rounded" aria-hidden="true">close</span></button></div><div class="ammh-nav-scroll"><div class="ammh-nav-section ammh-nav-main"><p class="ammh-nav-caption">'+(en?'Explore':'აღმოაჩინე')+'</p></div><div class="ammh-nav-section ammh-nav-tools"><p class="ammh-nav-caption">'+(en?'Tools':'ხელსაწყოები')+'</p></div></div><div class="ammh-nav-footer"><p class="ammh-nav-caption">'+(en?'Language':'ენა')+'</p><div class="ammh-nav-languages"></div><div class="ammh-nav-theme"></div></div>';
+ menu.innerHTML='<div class="ammh-nav-heading"><img class="ammh-nav-brand-mark" src="/images/inclusivemap-mark-20261112.webp" alt="Inclusive Map"><button type="button" data-menu-close aria-label="'+(en?'Close menu':'მენიუს დახურვა')+'"><span class="material-symbols-rounded" aria-hidden="true">close</span></button></div><div class="ammh-nav-scroll"><div class="ammh-nav-section ammh-nav-main"><p class="ammh-nav-caption">'+(en?'Explore':'აღმოაჩინე')+'</p></div><div class="ammh-nav-section ammh-nav-tools"><p class="ammh-nav-caption">'+(en?'Tools':'ხელსაწყოები')+'</p></div></div><div class="ammh-nav-footer"><p class="ammh-nav-caption">'+(en?'Language':'ენა')+'</p><div class="ammh-nav-languages"></div><div class="ammh-nav-theme"></div></div>';
  var flags=window.siteConfig&&window.siteConfig.features||{},mainLinks=menu.querySelector('.ammh-nav-main'),tools=menu.querySelector('.ammh-nav-tools');
  var placesButton=document.createElement('button');placesButton.type='button';placesButton.dataset.a='places';placesButton.innerHTML='<span class="material-symbols-rounded" aria-hidden="true">location_on</span><span>'+(en?'Accessible places':'ადაპტირებული ობიექტები')+'</span>';mainLinks.appendChild(placesButton);
  if(legacyPlans)mainLinks.appendChild(legacyPlans);
  if(flags.projects!==false)mainLinks.appendChild(menuItems.projects);
  var tourismButton=document.createElement('button');tourismButton.type='button';tourismButton.dataset.a='tourism';tourismButton.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8z"/></svg><span>'+(en?'Inclusive tourism':'ინკლუზიური ტურიზმი')+'</span>';mainLinks.appendChild(tourismButton);
- var statsButton=document.createElement('button');statsButton.type='button';statsButton.dataset.a='statistics';statsButton.innerHTML='<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20h16M6 16v-5m6 5V4m6 12V8"/></svg><span>'+(en?'City statistics':'ქალაქების სტატისტიკა')+'</span>';mainLinks.appendChild(statsButton);
  mainLinks.appendChild(menuItems.add);
  if(flags.onboarding!==false){guide.setAttribute('data-onboarding','true');guide.querySelector('.mqc2-label').textContent=en?'Map guide':'გზამკვლევი';guide.setAttribute('aria-label',en?'Map guide':'გზამკვლევი');guide.title=en?'Map guide':'გზამკვლევი';tools.appendChild(guide)}
  if(flags.scanner!==false)tools.appendChild(scannerPanel);
@@ -315,11 +346,8 @@ function init(){
   var separated=volunteer||requester;
   var en=typeof currentLanguage!=='undefined'&&currentLanguage==='en';
   var button=document.getElementById('mobile-companion-btn');
-  var missionButton=document.getElementById('mobile-missions-btn');
   var label=document.getElementById('mobile-nav-companion-label');
   var text=volunteer?(en?'Missions':'მისიები'):(en?'Companion':'მეგზური');
-  if(missionButton)missionButton.style.display=requester?'flex':'none';
-  document.body.classList.toggle('mobile-requester-missions',!!requester);
   var routeLabel=document.getElementById('mobile-nav-route-label');
   if(routeLabel)routeLabel.textContent=requester?(en?'Route':'გზა'):(en?'Route':'მარშრუტი');
   var profileLabel=document.querySelector('#mobile-auth-profile-area .mobile-nav-label');

@@ -129,11 +129,11 @@
       const btnP = document.getElementById('btn-route-mode-pedestrian');
       
       if (mode === 'wheelchair') {
-        if (btnW) { btnW.style.background = '#ffffff'; btnW.style.color = '#0284c7'; btnW.style.fontWeight = '700'; }
-        if (btnP) { btnP.style.background = 'transparent'; btnP.style.color = '#64748b'; btnP.style.fontWeight = '600'; }
+        if (btnW) { btnW.style.background = '#ffffff'; btnW.style.color = '#da500b'; btnW.style.fontWeight = '700'; }
+        if (btnP) { btnP.style.background = 'transparent'; btnP.style.color = '#737373'; btnP.style.fontWeight = '600'; }
       } else {
-        if (btnP) { btnP.style.background = '#ffffff'; btnP.style.color = '#0284c7'; btnP.style.fontWeight = '700'; }
-        if (btnW) { btnW.style.background = 'transparent'; btnW.style.color = '#64748b'; btnW.style.fontWeight = '600'; }
+        if (btnP) { btnP.style.background = '#ffffff'; btnP.style.color = '#da500b'; btnP.style.fontWeight = '700'; }
+        if (btnW) { btnW.style.background = 'transparent'; btnW.style.color = '#737373'; btnW.style.fontWeight = '600'; }
       }
 
       if (currentRouteData && currentRouteData.startCoords && currentRouteData.endCoords) {
@@ -272,11 +272,11 @@
             : (step.maneuver.instruction || 'Continue straight');
           
           return `
-            <div style="display: flex; gap: 10px; align-items: flex-start; background: #f8fafc; padding: 8px 12px; border-radius: 12px; font-size: 0.78rem; transition: all 0.3s ease;">
-              <span style="background: #0284c7; color: white; width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 400; flex-shrink: 0; margin-top: 1px;">${idx + 1}</span>
-              <div style="flex: 1; color: var(--text, #334155); font-weight: 400; font-family: var(--font-firago);">
+            <div style="display: flex; gap: 10px; align-items: flex-start; background: var(--palette-surface, #f8f8f8); padding: 8px 12px; border-radius: 12px; font-size: 0.78rem; transition: all 0.3s ease;">
+              <span style="background: #da500b; color: white; width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 400; flex-shrink: 0; margin-top: 1px;">${idx + 1}</span>
+              <div style="flex: 1; color: var(--text, #404040); font-weight: 400; font-family: var(--font-firago);">
                 ${stepInstruction}
-                <div style="font-size: 0.7rem; color: #64748b !important; font-weight: 400; margin-top: 2px;">${Math.round(step.distance)} ${isGe ? 'მ' : 'm'}</div>
+                <div style="font-size: 0.7rem; color: #737373 !important; font-weight: 400; margin-top: 2px;">${Math.round(step.distance)} ${isGe ? 'მ' : 'm'}</div>
               </div>
             </div>
           `;
@@ -303,10 +303,10 @@
             pulsingEl.innerHTML = `<div style="
               width: 18px;
               height: 18px;
-              background: #0284c7;
+              background: #da500b;
               border: 3px solid white;
               border-radius: 50%;
-              box-shadow: 0 0 0 8px rgba(2, 132, 199, 0.35);
+              box-shadow: 0 0 0 8px rgba(218,80,11, 0.35);
             "></div>`;
             userLocationMarker = new mapboxgl.Marker({ element: pulsingEl })
               .setLngLat([userLng, userLat])
@@ -386,7 +386,7 @@
           'line-cap': 'round'
         },
         paint: {
-          'line-color': '#0284c7',
+          'line-color': '#da500b',
           'line-width': 10,
           'line-opacity': 0.3
         }
@@ -401,7 +401,7 @@
           'line-cap': 'round'
         },
         paint: {
-          'line-color': '#0284c7',
+          'line-color': '#da500b',
           'line-width': 5,
           'line-opacity': 0.95
         }

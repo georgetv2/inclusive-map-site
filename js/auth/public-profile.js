@@ -1,3 +1,4 @@
+let publicPersonFriendsObserver;
 // Public profiles share the existing map drawer, including direct profile links.
 let publicPersonRequest = 0;
 let publicPersonData = null;
@@ -11,6 +12,7 @@ const publicPersonText = (ge, en) => publicPersonEn() ? en : ge;
 function publicPersonIcon(name) {
   const paths = {
     place: '<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+    chat: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M8 12h.01M12 12h.01M16 12h.01"/>',
     mail: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/>',
     edit: '<path d="m16 3 5 5-12 12H4v-5L16 3Z"/><path d="m14 5 5 5"/>',
     link: '<path d="m10 13 4-4M8 15H6a4 4 0 0 1 0-8h4M16 9h2a4 4 0 0 1 0 8h-4"/>',
@@ -24,13 +26,13 @@ function publicPersonIcon(name) {
 
 function updatePublicProfileReturnControls() {
   const mission = publicPersonReturnContext === 'missions';
-  const backLabel = mission ? publicPersonText('← მისიებში', '← Missions') : publicPersonText('← უკან', '← Back');
+  const backLabel = mission ? publicPersonText('მისიებში', 'Missions') : publicPersonText('უკან', 'Back');
   const headerButton = document.querySelector('#drawer-view-public-profile .public-person-mobile-header button');
   if (headerButton) {
     headerButton.classList.toggle('returns-to-cabinet', publicPersonReturnToCabinet || mission);
     headerButton.setAttribute('aria-label', mission ? publicPersonText('უკან მისიებში', 'Back to missions') : publicPersonReturnToCabinet ? publicPersonText('უკან პროფილში', 'Back to profile') : publicPersonText('პროფილის დახურვა', 'Close profile'));
     const label = headerButton.querySelector('.public-person-return-label');
-    if (label) label.textContent = mission ? backLabel : publicPersonReturnToCabinet ? publicPersonText('← პროფილში', '← Back') : '';
+    if (label) label.textContent = mission ? backLabel : publicPersonReturnToCabinet ? publicPersonText('პროფილში', 'Back') : '';
   }
   const desktopButton = document.querySelector('#drawer-view-public-profile .public-person-origin-back');
   if (desktopButton) desktopButton.textContent = backLabel;
@@ -76,6 +78,7 @@ async function openPublicProfile(codeOrId, fromHistory = false, returnToCabinet 
 }
 
 function closePublicProfileModal() {
+  publicPersonFriendsObserver?.disconnect();
   ++publicPersonRequest;
   publicPersonData = null;
   const previous = publicPersonReturn;
@@ -113,9 +116,15 @@ function safePublicProfileImage(value) {
   } catch (_) { return '/assets/hub_logo.png'; }
 }
 
+function publicPersonGalleryImage(value) {
+  if (typeof value !== 'string' || !/^(?:\/?|https:\/\/images\.inclusivemap\.app\/)uploads\/place-photos\/[a-f0-9]{32}-(?:full|thumb)\.(?:webp|jpg)$/.test(value)) return '';
+  return new URL(value, window.location.origin).href;
+}
+
 function renderPublicProfile(p) {
   const container = document.getElementById('public-person-content');
   if (!container) return;
+  publicPersonFriendsObserver?.disconnect();
   const t = publicPersonText, e = escapePublicProfileText;
   const isOwn = p.is_own === true && typeof currentUser !== 'undefined' &&
     !!currentUser?.id && String(currentUser.id) === String(p.id);
@@ -146,15 +155,15 @@ function renderPublicProfile(p) {
       <div class="public-person-identity-body">
         <div class="public-person-avatar">${p.avatar ? `<img src="${safePublicProfileImage(p.avatar)}" alt="${e(name)}">` : `<span>${e(initials)}</span>`}</div>
         <div class="public-person-info">
-          <h2>${e(name)}</h2>
+          <div class="public-person-name-row"><h2>${e(name)}</h2>${!isOwn?publicPersonHeaderFriend(p):''}</div>
           <div class="public-person-status-row">${role ? `<span class="public-person-role">${role}</span>` : ''}
-          <div class="vr-profile-review-tools">${p.role==='volunteer'?`<button type="button" class="vr-profile-rating" data-profile-volunteer-reviews aria-label="${Number(p.total_reviews)>0?Number(p.avg_rating).toFixed(1)+' / 5 · '+Number(p.total_reviews)+' '+t('შეფასება','reviews'):t('ჯერ არ შეფასებულა','Not rated yet')}" title="${Number(p.total_reviews)>0?Number(p.avg_rating).toFixed(1)+' / 5 · '+Number(p.total_reviews)+' '+t('შეფასება','reviews'):t('ჯერ არ შეფასებულა','Not rated yet')}"><strong>★ ${Number(p.total_reviews)>0?Number(p.avg_rating).toFixed(1):'—'}</strong>${Number(p.total_reviews)>0?`<span>(${Number(p.total_reviews)})</span>`:''}</button>`:''}</div></div>${!isOwn?publicPersonHeaderFriend(p):''}${p.role==='volunteer'&&p.training_completed?`<span class="vr-profile-training">✓ ${t('კურსი გავლილია','Training completed')}</span>`:''}
+          <div class="vr-profile-review-tools">${p.role==='volunteer'?`<button type="button" class="vr-profile-rating" data-profile-volunteer-reviews aria-label="${Number(p.total_reviews)>0?Number(p.avg_rating).toFixed(1)+' / 5 · '+Number(p.total_reviews)+' '+t('შეფასება','reviews'):t('ჯერ არ შეფასებულა','Not rated yet')}" title="${Number(p.total_reviews)>0?Number(p.avg_rating).toFixed(1)+' / 5 · '+Number(p.total_reviews)+' '+t('შეფასება','reviews'):t('ჯერ არ შეფასებულა','Not rated yet')}"><strong>★ ${Number(p.total_reviews)>0?Number(p.avg_rating).toFixed(1):'—'}</strong>${Number(p.total_reviews)>0?`<span>(${Number(p.total_reviews)})</span>`:''}</button>`:''}</div>${p.role==='volunteer'&&p.training_completed?`<span class="vr-profile-training">✓ ${t('კურსი გავლილია','Training completed')}</span>`:''}${p.role==='volunteer'?`<span class="public-person-mission-total">${Number(p.completed_missions)||0} ${t('მისია','missions')}</span>`:''}</div>
         </div>
         ${isOwn ? `<div class="public-person-actions public-person-identity-actions">
           <button type="button" class="public-person-action" data-profile-edit aria-label="${t('პროფილის რედაქტირება', 'Edit profile')}" title="${t('პროფილის რედაქტირება', 'Edit profile')}">${publicPersonIcon('edit')}</button>
         </div>` : ''}
-        <div class="public-person-intro-row"><div class="public-person-intro" aria-label="${t('ჩემს შესახებ', 'About me')}">${p.bio ? `<p class="public-person-bio">${e(p.bio)}</p>` : ''}<p class="public-person-meta">${p.languages ? e(p.languages) : ''}${p.languages && joined ? ' · ' : ''}${joined ? t('პროექტს შემოუერთდა', 'Joined the project') + ' ' + e(joined) : ''}</p></div><div class="public-person-impact">${projectsEnabled ? `<span data-project-metric>${metric(projects.length, t('პროექტი', 'Projects'))}</span>` : ''}${p.role === 'volunteer' ? metric(Number(p.completed_missions) || 0, t('დასრულებული მისია', 'Completed missions')) + metric(Number(p.volunteer_hours) || 0, t('მოხალისეობის საათი', 'Volunteer hours')) : ''}</div></div>
-        <div class="public-person-mobile-stats"><div><strong>${friends.length}</strong><span>${t('მეგობარი', 'Friends')}</span></div><div><strong>${visitIds.length}</strong><span>${t('ვიზიტი', 'Visits')}</span></div>${projectsEnabled ? `<div><strong>${projects.length}</strong><span>${t('პროექტი', 'Projects')}</span></div>` : ''}</div>
+        <div class="public-person-intro-row"><div class="public-person-intro" aria-label="${t('ჩემს შესახებ', 'About me')}">${p.bio ? `<p class="public-person-bio">${e(p.bio)}</p>` : ''}<p class="public-person-meta">${p.languages ? e(p.languages) : ''}${p.languages && joined ? ' · ' : ''}${joined ? t('პროექტს შემოუერთდა', 'Joined the project') + ' ' + e(joined) : ''}</p></div><div class="public-person-impact"></div></div>
+        <div class="public-person-mobile-stats"><div><strong>${friends.length}</strong><span>${t('მეგობარი', 'Friends')}</span></div><div><strong>${visitIds.length}</strong><span>${t('ვიზიტი', 'Visits')}</span></div></div>
       </div>
     </article>
     <nav class="public-person-tabs" aria-label="${t('პროფილის სექციები','Profile sections')}">${[['overview',t('მიმოხილვა','Overview')],['visits',t('ვიზიტები','Visits')],['friends',t('მეგობრები','Friends')]].map(([key,label])=>`<button type="button" data-person-section="${key}" aria-pressed="${publicPersonSection===key}">${label}${key==='visits' ? ` <span>${visitIds.length}</span>` : key==='friends' ? ` <span>${friends.length}</span>` : ''}${key==='friends' && isOwn && p.social?.requests?.some(r=>r.direction==='incoming')?'<span class="public-person-dot"></span>':''}</button>`).join('')}</nav>
@@ -164,11 +173,16 @@ function renderPublicProfile(p) {
       ${projects.length ? `<div class="public-person-project-grid">${projects.map((project, index) => `<button type="button" class="public-person-project" data-profile-project="${index}">
         ${project.photo_path ? `<img src="${safePublicProfileImage(project.photo_path)}" alt="" loading="lazy">` : `<div class="public-person-project-art" aria-hidden="true">${publicPersonIcon('diversity_3')}</div>`}
         <span class="public-person-project-body"><span class="public-person-project-status">${project.status === 'completed' ? t('დასრულებული', 'Completed') : t('გუნდი იკრიბება', 'Building a team')}</span><strong>${e(project.title)}</strong><span class="public-person-project-city">${e(project.city)}</span><span class="public-person-project-link">${t('პროექტის ნახვა', 'View project')}</span></span>
-      </button>`).join('')}</div>${projects.length > 3 ? `<button type="button" class="public-person-projects-more" aria-expanded="false">${t('ყველა პროექტის ნახვა', 'Show all projects')} · ${projects.length}</button>` : ''}` : `<div class="public-person-empty public-person-empty-small">${publicPersonIcon('diversity_3')}<p>${t('ახალი ამბები აქ დაიწყება — პირველ პროექტთან ერთად.', 'This story starts with the first project.')}</p></div>`}
+      </button>`).join('')}</div>` : `<div class="public-person-empty public-person-empty-small">${publicPersonIcon('diversity_3')}<p>${t('ახალი ამბები აქ დაიწყება — პირველ პროექტთან ერთად.', 'This story starts with the first project.')}</p></div>`}
     </section>` : ''}
     </div><div id="public-person-social-panel"${publicPersonSection==='overview'?' hidden':''}></div>
   `;
   container.querySelector('.public-person-identity')?.classList.toggle('is-own', isOwn);
+  const friendRow=container.querySelector('.public-person-preview-people');
+  if(friendRow&&friends.length){
+    const fit=()=>{const avatars=[...friendRow.querySelectorAll('.public-person-preview-avatar')],more=friendRow.querySelector('.public-person-preview-more'),capacity=Math.max(1,Math.floor((friendRow.clientWidth+6)/58)),shown=avatars.length<=capacity?avatars.length:Math.max(0,capacity-1);avatars.forEach((avatar,index)=>avatar.hidden=index>=shown);if(more){more.hidden=shown===avatars.length;more.textContent='+'+(avatars.length-shown);}};
+    publicPersonFriendsObserver=new ResizeObserver(fit);publicPersonFriendsObserver.observe(friendRow);
+  }
   container.querySelector('[data-profile-volunteer-reviews]')?.addEventListener('click',()=>openReviewsListModal(p.id));
   container.querySelectorAll('[data-preview-section]').forEach(button=>button.addEventListener('click',()=>container.querySelector(`[data-person-section="${button.dataset.previewSection}"]`)?.click()));
   container.querySelectorAll('[data-preview-person]').forEach(button=>button.addEventListener('click',()=>openPublicProfile(button.dataset.previewPerson)));
@@ -214,12 +228,7 @@ function renderPublicProfile(p) {
       window.openCommunityProjects(project.id, undefined, project.title);
     }
   }));
-  container.querySelector('.public-person-projects-more')?.addEventListener('click', event => {
-    const button = event.currentTarget;
-    const expanded = container.querySelector('.public-person-project-grid')?.classList.toggle('is-expanded');
-    button.setAttribute('aria-expanded', String(!!expanded));
-    button.textContent = expanded ? t('ნაკლების ნახვა', 'Show less') : `${t('ყველა პროექტის ნახვა', 'Show all projects')} · ${projects.length}`;
-  });
+
 }
 
 
@@ -231,9 +240,9 @@ function publicPersonPlacePhoto(place) {
 function publicPersonOverviewPreviews(p, visitIds, friends) {
   const t=publicPersonText,e=escapePublicProfileText,s=p.social||{};
   const heading=(title,count,section)=>`<div class="public-person-section-heading"><h3>${title} <small>${count}</small></h3><button type="button" data-preview-section="${section}">${t('ყველას ნახვა','See all')}</button></div>`;
-  const friendPreview=friends.slice(0,4).map(person=>`<button type="button" class="public-person-preview-avatar" ${person.is_public?`data-preview-person="${e(person.code)}"`:'disabled'} aria-label="${e(person.name)}">${person.avatar?`<img src="${safePublicProfileImage(person.avatar)}" alt="">`:e(Array.from(person.name||'?')[0])}</button>`).join('');
+  const friendPreview=friends.map(person=>`<button type="button" class="public-person-preview-avatar" ${person.is_public?`data-preview-person="${e(person.code)}"`:'disabled'} aria-label="${e(person.name)}">${person.avatar?`<img src="${safePublicProfileImage(person.avatar)}" alt="">`:e(Array.from(person.name||'?')[0])}</button>`).join('');
   const placePreview=visitIds.slice(0,5).map(id=>{const place=s.places?.[id];if(!place)return '';const name=publicPersonEn()?(place.titleEN||place.titleGE):(place.titleGE||place.titleEN);return `<button type="button" class="public-person-preview-place" data-preview-place="${Number(id)}"><span>${publicPersonPlacePhoto(place)?`<img src="${safePublicProfileImage(publicPersonPlacePhoto(place))}" alt="" loading="lazy">`:publicPersonIcon('place')}</span><strong>${e(name)}</strong></button>`;}).join('');
-  return `<section class="public-person-preview-panel">${heading(t('მეგობრები','Friends'),friends.length,'friends')}<div class="public-person-preview-people">${friendPreview}${friends.length>4?`<button class="public-person-preview-more" type="button" data-preview-section="friends">+${friends.length-4}</button>`:''}${!friends.length?`<p>${t('მეგობრები აქ გამოჩნდებიან.','Friends will appear here.')}</p>`:''}</div></section><section class="public-person-preview-panel">${heading(t('ვიზიტები','Visits'),visitIds.length,'visits')}<div class="public-person-preview-places">${placePreview}${!visitIds.length?`<p>${t('გაზიარებული ვიზიტები აქ გამოჩნდება.','Shared visits will appear here.')}</p>`:''}</div></section>`;
+  return `<section class="public-person-preview-panel">${heading(t('მეგობრები','Friends'),friends.length,'friends')}<div class="public-person-preview-people">${friendPreview}${friends.length?`<button class="public-person-preview-more" type="button" data-preview-section="friends" hidden></button>`:''}${!friends.length?`<p>${t('მეგობრები აქ გამოჩნდებიან.','Friends will appear here.')}</p>`:''}</div></section><section class="public-person-preview-panel">${heading(t('ვიზიტები','Visits'),visitIds.length,'visits')}<div class="public-person-preview-places">${placePreview}${!visitIds.length?`<p>${t('გაზიარებული ვიზიტები აქ გამოჩნდება.','Shared visits will appear here.')}</p>`:''}</div></section>`;
 }
 
 function copyProfileLink(url) {
@@ -378,7 +387,7 @@ function initPasswordStrengthMeter() {
     if (/\d/.test(val)) score++;
     if (/[^A-Za-z0-9]/.test(val)) score++;
     
-    const colors = ['#ef4444', '#f59e0b', '#3b82f6', '#10b981'];
+    const colors = ['#ef4444', '#f59e0b', '#e7550c', '#10b981'];
     const labelsGE = ['ძალიან სუსტი', 'სუსტი', 'საშუალო', 'ძლიერი'];
     const labelsEN = ['Very Weak', 'Weak', 'Medium', 'Strong'];
     
@@ -386,7 +395,7 @@ function initPasswordStrengthMeter() {
       if (idx < score) {
         b.style.background = colors[score - 1];
       } else {
-        b.style.background = '#e2e8f0';
+        b.style.background = '#e7e7e7';
       }
     });
     
@@ -421,7 +430,7 @@ function publicPersonHeaderFriend(p) {
   const loggedIn=typeof currentUser!=='undefined'&&!!currentUser?.id;
   const action=relation==='incoming'?'friend_accept':relation==='outgoing'?'friend_decline':relation==='accepted'?'':'friend_request';
   const label=relation==='incoming'?t('დადასტურება','Accept request'):relation==='outgoing'?t('მოთხოვნა გაგზავნილია','Request sent'):relation==='accepted'?t('მეგობრები ხართ','Friends'):t('დამეგობრება','Add friend');
-  return `<div class="public-person-header-friend"><button type="button" class="public-person-action" ${!loggedIn?'data-header-friend-login':action?`data-header-friend-action="${action}"`:'disabled'} ${relation==='outgoing'?`title="${t('მოთხოვნის გაუქმება','Cancel request')}"`:''}>${publicPersonIcon('diversity_3')}${label}</button>${relation==='accepted'?`<button type="button" class="public-person-action" data-person-chat="${escapePublicProfileText(p.id)}" data-person-name="${escapePublicProfileText(p.full_name||p.username)}">${t('მიწერა','Message')}</button>`:''}</div>`;
+  return `<div class="public-person-header-friend"><button type="button" class="public-person-action" ${!loggedIn?'data-header-friend-login':action?`data-header-friend-action="${action}"`:'disabled'} ${relation==='outgoing'?`title="${t('მოთხოვნის გაუქმება','Cancel request')}"`:''}>${publicPersonIcon('diversity_3')}${label}</button>${relation==='accepted'?`<button type="button" class="public-person-action" data-person-chat="${escapePublicProfileText(p.id)}" data-person-name="${escapePublicProfileText(p.full_name||p.username)}" aria-label="${t('მიწერა','Message')}" title="${t('მიწერა','Message')}">${publicPersonIcon('chat')}</button>`:''}</div>`;
 }
 async function runPublicPersonAction(button, action, fields) {
   button.disabled=true;
@@ -433,7 +442,7 @@ function renderPublicPersonSocial(p,isOwn) {
   const panel=document.getElementById('public-person-social-panel'); if(!panel)return;
   const t=publicPersonText,e=escapePublicProfileText,s=p.social||{},section=publicPersonSection;
   const empty=text=>`<div class="public-person-empty public-person-empty-small"><p>${text}</p></div>`;
-  const privacy=key=>isOwn?`<label class="public-person-visibility"><span>${t('საჯაროდ გამოჩნდეს','Visible on my public profile')}</span><input type="checkbox" data-person-visibility="${key}" ${s.visibility?.[key]?'checked':''}></label>`:'';
+
   const getPlace=id=>s.places?.[String(id)] || (typeof places!=='undefined'&&Array.isArray(places)?places.find(place=>String(place.id)===String(id)):null);
   const placeCard=(id,footer='')=>{const place=getPlace(id);if(!place)return '';return `<article class="public-person-place"><button type="button" data-person-place="${Number(id)}"><span class="public-person-visit-photo">${publicPersonPlacePhoto(place)?`<img src="${safePublicProfileImage(publicPersonPlacePhoto(place))}" alt="" loading="lazy">`:publicPersonIcon('place')}</span><strong>${e(publicPersonEn()?(place.titleEN||place.titleGE):(place.titleGE||place.titleEN))}</strong><span>${e(publicPersonEn()?(place.addressEN||place.addressGE):(place.addressGE||place.addressEN))}</span><small>${t('დეტალურად ნახვა','View details')}</small></button>${footer}</article>`;};
   const people=(person,actions='')=>`<article class="public-person-friend"><button type="button" ${person.is_public?`data-person-profile="${e(person.code)}"`:'disabled'}><span class="public-person-friend-avatar">${person.avatar?`<img src="${safePublicProfileImage(person.avatar)}" alt="">`:e(Array.from(person.name||'?')[0])}</span><strong>${e(person.name||t('მომხმარებელი','Member'))}</strong></button><div>${actions}</div></article>`;
@@ -441,11 +450,11 @@ function renderPublicPersonSocial(p,isOwn) {
   if(section==='visits') {
     const entries=Object.entries(s.visits||{}); const visitedIds=new Set(entries.map(([id])=>String(id))); (s.place_reviews||[]).forEach(r=>{if(!visitedIds.has(String(r.place_id)))entries.push([String(r.place_id),'']);});
     const reviewFooter=id=>{const r=(s.place_reviews||[]).find(r=>String(r.place_id)===String(id));if(!r)return '';const labels={ramp:t('პანდუსი','Ramp'),toilet:t('სველი წერტილი','Restroom'),space:t('სივრცე','Space'),staff:t('პერსონალი','Staff'),parking:t('პარკირება','Parking')};return '<div class="public-person-review-choices">'+Object.entries(labels).filter(([key])=>[-1,0,1].includes(r.choices?.[key])).map(([key,label])=>'<span><b>'+label+'</b><em class="choice-'+Number(r.choices?.[key])+'">'+(Number(r.choices?.[key])===1?t('კარგი','Good'):Number(r.choices?.[key])===0?t('საშუალო','Fair'):t('რთული','Difficult'))+'</em></span>').join('')+'</div>';};
-    panel.innerHTML=`<div class="public-person-section-heading"><h3>${t('ვიზიტები','Visits')} · ${entries.length}</h3><button type="button" class="public-person-back" data-person-overview>${t('უკან','Back')}</button></div>${privacy('visits')}${isOwn?`<p class="public-person-section-note">${t('მონიშნეთ მხოლოდ ის ადგილები, სადაც ნამდვილად იყავით. ობიექტის დეტალებში გამოიყენეთ „აქ ვიყავი“.','Mark places you have actually visited. Use “I have been here” in the place details.')}</p><button type="button" class="public-person-action" id="public-person-add-visit">${t('ადგილის მონიშვნა','Mark a place')}</button><div id="public-person-place-picker"></div>`:''}<div class="public-person-place-grid">${entries.map(([id,date])=>placeCard(id,reviewFooter(id)+`<div class="public-person-place-footer"><small>${e(date)}</small>${isOwn?`<button type="button" data-person-remove-visit="${Number(id)}">${t('მოხსნა','Remove')}</button>`:''}</div>`)).join('')}</div>${!entries.length?empty(t('მონახულებული ადგილები ჯერ არ არის გაზიარებული.','No visited places have been shared yet.')):''}`;
+    panel.innerHTML=`<div class="public-person-section-heading"><h3>${t('ვიზიტები','Visits')} · ${entries.length}</h3><button type="button" class="public-person-back" data-person-overview>${t('უკან','Back')}</button></div>${isOwn?`<p class="public-person-section-note">${t('მონიშნეთ მხოლოდ ის ადგილები, სადაც ნამდვილად იყავით. ობიექტის დეტალებში გამოიყენეთ „აქ ვიყავი“.','Mark places you have actually visited. Use “I have been here” in the place details.')}</p><button type="button" class="public-person-action" id="public-person-add-visit">${t('ადგილის მონიშვნა','Mark a place')}</button><div id="public-person-place-picker"></div>`:''}<div class="public-person-place-grid">${entries.map(([id,date])=>placeCard(id,reviewFooter(id)+`<div class="public-person-place-footer"><small>${e(date)}</small>${isOwn?`<button type="button" data-person-remove-visit="${Number(id)}">${t('მოხსნა','Remove')}</button>`:''}</div>`)).join('')}</div>${!entries.length?empty(t('მონახულებული ადგილები ჯერ არ არის გაზიარებული.','No visited places have been shared yet.')):''}`;
     panel.querySelector('#public-person-add-visit')?.addEventListener('click',()=>publicPersonPlacePicker(panel.querySelector('#public-person-place-picker'),new Set(),false,async id=>{await publicPersonSocialPost('visit_add',{place_id:id});await refreshPublicPersonSocial();}));
   } else if(section==='reviews') {
     const labels={ramp:t('პანდუსი','Ramp'),toilet:t('სველი წერტილი','Restroom'),space:t('სივრცე','Space'),staff:t('პერსონალი','Staff'),parking:t('პარკირება','Parking')};
-    panel.innerHTML=`<div class="public-person-section-heading"><h3>${t('ჩემი შეფასებები','My reviews')}</h3><span>${(s.place_reviews||[]).length}</span></div>${privacy('reviews')}<div class="public-person-place-grid">${(s.place_reviews||[]).map(r=>placeCard(r.place_id,`<div class="public-person-review-choices">${Object.entries(labels).filter(([key])=>[-1,0,1].includes(r.choices?.[key])).map(([key,label])=>`<span><b>${label}</b><em class="choice-${Number(r.choices?.[key])}">${Number(r.choices?.[key])===1?t('კარგი','Good'):Number(r.choices?.[key])===0?t('საშუალო','Fair'):t('რთული','Difficult')}</em></span>`).join('')}</div>`)).join('')}</div>${!(s.place_reviews||[]).length?empty(t('ობიექტებზე დატოვებული შეფასებები აქ გამოჩნდება.','Reviews left on places will appear here.')):''}`;
+    panel.innerHTML=`<div class="public-person-section-heading"><h3>${t('ჩემი შეფასებები','My reviews')}</h3><span>${(s.place_reviews||[]).length}</span></div><div class="public-person-place-grid">${(s.place_reviews||[]).map(r=>placeCard(r.place_id,`<div class="public-person-review-choices">${Object.entries(labels).filter(([key])=>[-1,0,1].includes(r.choices?.[key])).map(([key,label])=>`<span><b>${label}</b><em class="choice-${Number(r.choices?.[key])}">${Number(r.choices?.[key])===1?t('კარგი','Good'):Number(r.choices?.[key])===0?t('საშუალო','Fair'):t('რთული','Difficult')}</em></span>`).join('')}</div>`)).join('')}</div>${!(s.place_reviews||[]).length?empty(t('ობიექტებზე დატოვებული შეფასებები აქ გამოჩნდება.','Reviews left on places will appear here.')):''}`;
   } else if(section==='collections') {
     panel.innerHTML=`<div class="public-person-section-heading"><h3>${t('ჩემი კოლექციები','My collections')}</h3>${isOwn?`<button type="button" class="public-person-action" id="public-person-new-collection">${t('ახალი კოლექცია','New collection')}</button>`:''}</div><div id="public-person-collection-editor"></div>${(s.collections||[]).map((c,index)=>`<article class="public-person-collection"><div class="public-person-section-heading"><h3>${e(c.title)}</h3>${isOwn?`<button type="button" class="public-person-action" data-person-edit-collection="${index}">${t('რედაქტირება','Edit')}</button>`:''}</div>${isOwn?`<p class="public-person-section-note">${c.public?t('საჯარო კოლექცია','Public collection'):t('მხოლოდ ჩემთვის','Only me')}</p>`:''}<div class="public-person-place-grid">${(c.place_ids||[]).map(id=>placeCard(id)).join('')}</div>${!c.place_ids?.length?empty(t('ჯერ დაამატეთ ადგილები.','Add your first places.')):''}</article>`).join('')}${!(s.collections||[]).length?empty(t('შეკრიბეთ ადგილები თქვენი ამბის მიხედვით — კაფეები, გასეირნება ან საყვარელი სივრცეები.','Bring places together around your story — cafés, outings or favorite spaces.')):''}`;
     panel.querySelector('#public-person-new-collection')?.addEventListener('click',()=>publicPersonCollectionEditor(null));
@@ -458,9 +467,17 @@ function renderPublicPersonSocial(p,isOwn) {
       const controls=s.relationship==='accepted'?friendButton(target,'friend_remove',t('მეგობრებიდან წაშლა','Delete friend')):s.relationship==='incoming'?friendButton(target,'friend_accept',t('დადასტურება','Accept'))+friendButton(target,'friend_decline',t('უარი','Decline')):s.relationship==='outgoing'?friendButton(target,'friend_decline',t('მოთხოვნის გაუქმება','Cancel request')):s.relationship==='blocked'?`<p>${t('დამეგობრება მიუწვდომელია','Friendship unavailable')}</p>`:friendButton(target,'friend_request',t('დამეგობრება','Add friend'));
       relation=`<div class="public-person-friend-controls">${controls}${s.relationship!=='blocked'?friendButton(target,'friend_block',t('დაბლოკვა','Block')):''}</div>`;
     }
-    panel.innerHTML=`<div class="public-person-section-heading"><h3>${t('მეგობრები','Friends')}</h3><span>${(s.friends||[]).length}</span></div>${privacy('friends')}${relation}${isOwn&&incoming.length?`<h4>${t('შემოსული მოთხოვნები','Incoming requests')}</h4>${incoming.map(person=>people(person,friendButton(person,'friend_accept',t('დადასტურება','Accept'))+friendButton(person,'friend_decline',t('უარი','Decline')))).join('')}`:''}${isOwn&&outgoing.length?`<h4>${t('გაგზავნილი მოთხოვნები','Sent requests')}</h4>${outgoing.map(person=>people(person,friendButton(person,'friend_decline',t('გაუქმება','Cancel')))).join('')}`:''}${(s.friends||[]).map(person=>people(person,isOwn?`<button type="button" class="public-person-action" data-person-chat="${e(person.id)}" data-person-name="${e(person.name)}">${t('მიწერა','Message')}</button>`+friendButton(person,'friend_remove',t('წაშლა','Delete'))+friendButton(person,'friend_block',t('დაბლოკვა','Block')):'')).join('')}${!(s.friends||[]).length?empty(t('მეგობრები აქ გამოჩნდებიან დამეგობრების დადასტურების შემდეგ.','Friends appear here after a request is accepted.')):''}${isOwn&&s.blocked?.length?`<h4>${t('დაბლოკილი მომხმარებლები','Blocked members')}</h4>${s.blocked.map(person=>people(person,friendButton(person,'friend_unblock',t('განბლოკვა','Unblock')))).join('')}`:''}`;
+    panel.innerHTML=`<div class="public-person-section-heading"><h3>${t('მეგობრები','Friends')}</h3><span>${(s.friends||[]).length}</span></div>${relation}${isOwn&&incoming.length?`<h4>${t('შემოსული მოთხოვნები','Incoming requests')}</h4>${incoming.map(person=>people(person,friendButton(person,'friend_accept',t('დადასტურება','Accept'))+friendButton(person,'friend_decline',t('უარი','Decline')))).join('')}`:''}${isOwn&&outgoing.length?`<h4>${t('გაგზავნილი მოთხოვნები','Sent requests')}</h4>${outgoing.map(person=>people(person,friendButton(person,'friend_decline',t('გაუქმება','Cancel')))).join('')}`:''}${(s.friends||[]).map(person=>people(person,isOwn?`<button type="button" class="public-person-action" data-person-chat="${e(person.id)}" data-person-name="${e(person.name)}">${t('მიწერა','Message')}</button>`+friendButton(person,'friend_remove',t('წაშლა','Delete'))+friendButton(person,'friend_block',t('დაბლოკვა','Block')):'')).join('')}${!(s.friends||[]).length?empty(t('მეგობრები აქ გამოჩნდებიან დამეგობრების დადასტურების შემდეგ.','Friends appear here after a request is accepted.')):''}${isOwn&&s.blocked?.length?`<h4>${t('დაბლოკილი მომხმარებლები','Blocked members')}</h4>${s.blocked.map(person=>people(person,friendButton(person,'friend_unblock',t('განბლოკვა','Unblock')))).join('')}`:''}`;
   } else { panel.innerHTML=''; return; }
-  if(section==='visits' && s.photos?.length) panel.insertAdjacentHTML('beforeend',`<h4>${t('ჩემი ფოტოები','My photos')}</h4><div class="public-person-user-photos">${s.photos.map(photo=>`<a href="${safePublicProfileImage(photo.full||photo.thumb)}" target="_blank" rel="noopener"><img src="${safePublicProfileImage(photo.thumb||photo.full)}" alt="${t('ობიექტის ფოტო','Place photo')}" loading="lazy"></a>`).join('')}</div>`);
+  if (section === 'visits' && s.photos?.length) {
+    const photos = s.photos.map(photo => {
+      const full = publicPersonGalleryImage(photo.full);
+      const thumb = publicPersonGalleryImage(photo.thumb);
+      if (!full && !thumb) return '';
+      return `<a href="${e(full || thumb)}" target="_blank" rel="noopener"><img src="${e(thumb || full)}" alt="${t('ობიექტის ფოტო','Place photo')}" loading="lazy"></a>`;
+    }).join('');
+    if (photos) panel.insertAdjacentHTML('beforeend', `<h4>${t('ჩემი ფოტოები','My photos')}</h4><div class="public-person-user-photos">${photos}</div>`);
+  }
   panel.querySelector('[data-person-overview]')?.addEventListener('click',()=>document.querySelector('[data-person-section="overview"]')?.click());
   panel.querySelectorAll('[data-person-visibility]').forEach(input=>input.addEventListener('change',()=>runPublicPersonAction(input,'visibility',{section:input.dataset.personVisibility,public:input.checked})));
   panel.querySelectorAll('[data-person-remove-visit]').forEach(b=>b.addEventListener('click',()=>runPublicPersonAction(b,'visit_remove',{place_id:Number(b.dataset.personRemoveVisit)})));
@@ -502,7 +519,7 @@ async function markPublicPersonVisited(placeId,button) {
     if(!own.success||own.profile.is_own!==true)throw new Error('auth');
     publicPersonCsrf=own.csrf;
     await publicPersonSocialPost('visit_add',{place_id:Number(placeId)});
-    if(button){button.textContent=publicPersonText('მონიშნულია — აქ ვიყავი','Marked — I have been here');button.disabled=true;}
+    if(button){(button.querySelector('[data-visit-label]')||button).textContent=publicPersonText('მონიშნულია — აქ ვიყავი','Marked — I have been here');button.disabled=true;}
     if(publicPersonData?.id===own.profile.id)await refreshPublicPersonSocial();
     if(!button&&typeof showToast==='function')showToast(publicPersonText('მონახულებულ ადგილებში დაემატა','Added to visited places'),'success');
   }catch(_){if(button)button.disabled=false;if(typeof showToast==='function')showToast(publicPersonText('მონიშვნა ვერ მოხერხდა','Could not mark this place'),'error');}

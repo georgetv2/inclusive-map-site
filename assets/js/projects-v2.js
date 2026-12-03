@@ -22,7 +22,7 @@ window.attachFeedMore = function(container, more, callback) {
   container._feedObserver?.disconnect();container.querySelector(':scope > .feed-more')?.remove();if(!more)return;
   const button=document.createElement('button');button.type='button';button.className='feed-more';
   button.textContent=typeof currentLanguage!=='undefined'&&currentLanguage==='en'?'Load more':'მეტის ჩატვირთვა';
-  button.style.cssText='display:block;flex-shrink:0;width:100%;min-height:44px;margin:12px 0;padding:10px;border:1px solid var(--border,#e2e8f0);border-radius:12px;background:var(--card-bg,#fff);color:var(--text,#334155);font:400 13px var(--font-firago,sans-serif);cursor:pointer';
+  button.style.cssText='display:block;flex-shrink:0;width:100%;min-height:44px;margin:12px 0;padding:10px;border:1px solid var(--border,#e7e7e7);border-radius:12px;background:var(--card-bg,#fff);color:var(--text,#404040);font:400 13px var(--font-firago,sans-serif);cursor:pointer';
   button.onclick=async()=>{if(button.disabled)return;button.disabled=true;try{await callback();}catch(e){console.warn(e);}finally{if(button.isConnected)button.disabled=false;}};container.appendChild(button);
   if('IntersectionObserver' in window){container._feedObserver=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)&&!document.hidden)button.click();},{rootMargin:'100px'});container._feedObserver.observe(button);}
 };
@@ -246,7 +246,7 @@ window.attachFeedMore = function(container, more, callback) {
         let marker;
         pickerMap.on('click', event => {
           if (marker) marker.remove();
-          marker = new window.mapboxgl.Marker({ color: '#008cce' }).setLngLat(event.lngLat).addTo(pickerMap);
+          marker = new window.mapboxgl.Marker({ color: '#e6550c' }).setLngLat(event.lngLat).addTo(pickerMap);
           $('[name="lat"]', $('#cp-create-form')).value = event.lngLat.lat.toFixed(7);
           $('[name="lng"]', $('#cp-create-form')).value = event.lngLat.lng.toFixed(7);
           $('#cp-pick-map').textContent = tr('ადგილი მონიშნულია ✓', 'Place selected ✓');

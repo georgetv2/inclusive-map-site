@@ -17,9 +17,26 @@ function ac_target(string $audience,string $user=''): array {
     elseif($audience!=='all')throw new InvalidArgumentException('არასწორი აუდიტორია.');
     return [$where,$args];
 }
+function ac_image_url(string $path): string {
+    if (preg_match('~\A/uploads/admin-chat/([a-f0-9]{32}\.(?:jpg|png|webp|gif))\z~', $path, $match)) {
+        return '/private-image.php?file=admin_' . $match[1];
+    }
+    return preg_match('~\A/private-image\.php\?file=admin_[a-f0-9]{32}\.(?:jpg|png|webp|gif)\z~', $path)
+        ? $path : '';
+}
+
 function ac_send(PDO $db,string $dedupe,string $ge,string $en,string $image,string $action,string $audience,string $actor,string $user='',?int $now=null): array {
     ac_schema($db);if(mb_strlen($ge)>5000||mb_strlen($en)>5000||($ge===''&&$en===''&&$image===''))throw new InvalidArgumentException('მიუთითე ტექსტი ან ფოტო (მაქს. 5000 სიმბოლო).');
-    if($image!==''&&!preg_match('~^/uploads/admin-chat/[a-f0-9]{32}\.(?:jpg|png|webp|gif)$~D',$image))throw new InvalidArgumentException('არასწორი ფოტო.');
+    if ($image !== '') {
+        require_once __DIR__.'/image-storage.php';
+        $safeImage = ac_image_url($image);
+        $name = substr($image, strlen('/private-image.php?file='));
+        $metadata = $safeImage !== '' && $image === $safeImage ? imv_private_image_metadata($name) : null;
+        if (($metadata['kind'] ?? '') !== 'admin-chat'
+            || ($metadata['key'] ?? '') !== 'uploads/admin-chat/' . substr($name, 6)) {
+            throw new InvalidArgumentException('არასწორი ფოტო.');
+        }
+    }
     if(!in_array($action,['','training','features'],true))throw new InvalidArgumentException('არასწორი ბმული.');
     [$where,$args]=ac_target($audience,$user);$db->beginTransaction();
     try{$q=$db->prepare('SELECT id FROM admin_chat_messages WHERE dedupe_key=?');$q->execute([$dedupe]);$id=$q->fetchColumn();
@@ -41,7 +58,7 @@ function ac_message(array $row,string $lang='ge'): array {
         if(($row['body_en']??'')==="Before offering assistance, complete the required volunteer course: 6 lessons with practical questions. Your progress is saved, so you can return later. Complete the course to start offering help.")$row['body_en']="To offer help as a companion, complete 6 lessons and their tests, followed by any 1 practical mission — 7 required stages in total. The other 4 practical missions are optional. Your progress is saved, so you can continue later.";
     }
     $en=$lang==='en';$body=$en?($row['body_en']?:$row['body_ge']):($row['body_ge']?:$row['body_en']);
-    return ['id'=>'admin:'.str_pad((string)$row['id'],20,'0',STR_PAD_LEFT),'request_id'=>'administration','sender_id'=>'__administration__','sender_name'=>$en?'Inclusive Map team':'Inclusive Map ადმინისტრაცია','kind'=>'admin_announcement','message'=>$body,'message_ge'=>$row['body_ge'],'message_en'=>$row['body_en'],'image_url'=>$row['image_url'],'action_key'=>$row['action_key'],'timestamp'=>(int)$row['created_at']];
+    return ['id'=>'admin:'.str_pad((string)$row['id'],20,'0',STR_PAD_LEFT),'request_id'=>'administration','sender_id'=>'__administration__','sender_name'=>$en?'Inclusive Map team':'Inclusive Map ადმინისტრაცია','kind'=>'admin_announcement','message'=>$body,'message_ge'=>$row['body_ge'],'message_en'=>$row['body_en'],'image_url'=>ac_image_url($row['image_url']),'action_key'=>$row['action_key'],'timestamp'=>(int)$row['created_at']];
 }
 function ac_messages(PDO $db,string $user,string $lang='ge'): array {
     ac_onboard($db,$user);$q=$db->prepare('SELECT m.* FROM admin_chat_deliveries d JOIN admin_chat_messages m ON m.id=d.message_id WHERE d.user_id=? ORDER BY m.id');$q->execute([$user]);return array_map(static function($r)use($lang){return ac_message($r,$lang);},$q->fetchAll(PDO::FETCH_ASSOC));

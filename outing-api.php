@@ -6,7 +6,18 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 function outing_reply(array $data, int $status = 200): void { http_response_code($status); echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
-function outing_text($value, int $limit): string { return mb_substr(trim(preg_replace('/[\x00-\x1f\x7f]/u', ' ', (string)$value) ?? ''), 0, $limit, 'UTF-8'); }
+function outing_text($value, ?int $limit = null): string {
+    if (!is_string($value)) outing_reply(['ok'=>false,'error'=>'ტექსტის ფორმატი არასწორია.'],422);
+    return mb_substr(trim(preg_replace('/[\x00-\x1f\x7f]/u', ' ', $value) ?? ''), 0, $limit, 'UTF-8');
+}
+function outing_integer($value): ?int {
+    if (!is_int($value) && !is_string($value)) return null;
+    $number = filter_var($value, FILTER_VALIDATE_INT);
+    return $number === false ? null : $number;
+}
+if (($quota = maps_security_public_budget('outing-api', 90, 1800))) {
+    outing_reply(['ok'=>false,'error'=>$quota === 429 ? 'rate_limited' : 'unavailable'], $quota);
+}
 try {
     $db = MapsDatabaseConnection::get();
     require_once __DIR__.'/notification-center-helper.php';imv_notice_schema($db);
@@ -24,6 +35,26 @@ try {
     $admin = !empty($_SESSION['logged_in']);
     if (empty($_SESSION['outing_csrf'])) $_SESSION['outing_csrf'] = bin2hex(random_bytes(24));
     $csrf = (string)$_SESSION['outing_csrf'];
+    $method = $_SERVER['REQUEST_METHOD'];
+    if ($method === 'POST') {
+        $input = maps_security_read_web_json(65536, 'ok');
+        if (!is_string($input['csrf'] ?? null) || !hash_equals($csrf, $input['csrf'])) outing_reply(['ok'=>false,'error'=>'განაახლე გვერდი და სცადე ხელახლა.'],403);
+        if (!$admin && $user === '') outing_reply(['ok'=>false,'code'=>'login','error'=>'გეგმის შესანახად გაიარე ავტორიზაცია.'],401);
+        $action = $input['action'] ?? 'save';
+        $id = $input['id'] ?? '';
+        if (!in_array($action, ['save','respond','guide','guide_cancel','delete','share'], true)
+            || !is_string($id) || ($id === '' ? $action !== 'save' : !preg_match('/\A[a-f0-9]{32}\z/', $id))) {
+            outing_reply(['ok'=>false,'error'=>'გეგმის კოდი ან ქმედება არასწორია.'],422);
+        }
+    } elseif ($method === 'GET') {
+        $lookup = $_GET['share'] ?? $_GET['id'] ?? null;
+        if ($lookup !== null && (!is_string($lookup) || !preg_match(isset($_GET['share']) ? '/\A[a-f0-9]{48}\z/' : '/\A[a-f0-9]{32}\z/', $lookup))) {
+            outing_reply(['ok'=>false,'error'=>'გეგმა ვერ მოიძებნა.'],404);
+        }
+    } else {
+        header('Allow: GET, POST');
+        outing_reply(['ok'=>false,'error'=>'მეთოდი მიუწვდომელია.'],405);
+    }
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['account'])) outing_reply(['ok'=>true,'signed_in'=>$user !== '' || $admin]);
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['inbox'])) {$q=$db->prepare("SELECT COUNT(*) FROM outing_members WHERE user_id=? AND status='pending'");$q->execute([$user?:'__guest__']);outing_reply(['ok'=>true,'count'=>(int)$q->fetchColumn()]);}
     $rows = MapsStore::read(__DIR__ . '/osm_places.json');
@@ -56,8 +87,8 @@ try {
             $people=[];foreach($contacts as $r){if(!outing_invitable($db,$user,$r['id'],$admin))continue;$p=json_decode($r['payload'],true)?:[];$people[]=['id'=>$r['id'],'name'=>$p['full_name']??$p['username']??'მომხმარებელი','is_friend'=>isset($friendIds[(string)$r['id']])];}outing_reply(['ok'=>true,'people'=>$people,'csrf'=>$csrf]);
         }
         if (isset($_GET['id']) || isset($_GET['share'])) {
-            if (isset($_GET['share'])) { $q=$db->prepare('SELECT * FROM outing_plans WHERE share_token=?'); $q->execute([(string)$_GET['share']]); }
-            else { $q=$db->prepare('SELECT * FROM outing_plans WHERE id=?'); $q->execute([(string)$_GET['id']]); }
+            $q=$db->prepare(isset($_GET['share']) ? 'SELECT * FROM outing_plans WHERE share_token=?' : 'SELECT * FROM outing_plans WHERE id=?');
+            $q->execute([$lookup]);
             $row=$q->fetch();
             $member=$row&&!outing_blocked($db,$row['owner_id'],$user)?outing_member($db,$row['id'],$user):'';$guide=$row?outing_guide($db,$row['id']):[];$assigned=$user!==''&&($guide['volunteer_id']??'')===$user&&in_array($guide['status']??'',['offered','accepted','completed'],true);
             if (!$row || (!isset($_GET['share']) && !$admin && $row['owner_id'] !== $user && !($row['is_template'] && $row['published']) && !in_array($member,['pending','accepted'],true) && !$assigned)) outing_reply(['ok'=>false,'error'=>'გეგმა ვერ მოიძებნა.'],404);
@@ -65,28 +96,23 @@ try {
             $plan=$pack($row); if(isset($_GET['share'])) unset($plan['share_token']);
             outing_reply(['ok'=>true,'plan'=>$plan,'csrf'=>$csrf]);
         }
-        $mode=(string)($_GET['mode']??'templates');
+        $mode=$_GET['mode']??'templates';
+        if (!is_string($mode)) outing_reply(['ok'=>false,'error'=>'მოთხოვნის ფორმატი არასწორია.'],422);
         if($mode==='invitations'){ $q=$db->prepare("SELECT p.* FROM outing_plans p JOIN outing_members m ON m.plan_id COLLATE utf8mb4_unicode_ci=p.id WHERE m.user_id=? AND m.status IN ('pending','accepted') ORDER BY m.updated_at DESC LIMIT 100");$q->execute([$user?:'__guest__']);outing_reply(['ok'=>true,'plans'=>array_map($pack,array_values(array_filter($q->fetchAll(),static function($p)use($db,$user){return !outing_blocked($db,$p['owner_id'],$user);}))), 'csrf'=>$csrf]); }
         if ($mode==='admin') { if(!$admin) outing_reply(['ok'=>false,'error'=>'წვდომა შეზღუდულია.'],403); $q=$db->query('SELECT * FROM outing_plans ORDER BY updated_at DESC LIMIT 500'); }
         elseif ($mode==='mine') { $q=$db->prepare('SELECT * FROM outing_plans WHERE owner_id=? AND is_template=0 ORDER BY updated_at DESC LIMIT 100'); $q->execute([$user ?: '__guest__']); }
         else { $q=$db->query('SELECT * FROM outing_plans WHERE is_template=1 AND published=1 ORDER BY updated_at DESC LIMIT 100'); }
         outing_reply(['ok'=>true,'plans'=>array_map($pack,$q->fetchAll()),'csrf'=>$csrf]);
     }
-    if ($_SERVER['REQUEST_METHOD'] !== 'POST') outing_reply(['ok'=>false,'error'=>'მეთოდი მიუწვდომელია.'],405);
-    if ((int)($_SERVER['CONTENT_LENGTH']??0)>65536) outing_reply(['ok'=>false,'error'=>'მონაცემები ძალიან დიდია.'],413);
-    $input=json_decode(file_get_contents('php://input'),true);
-    if(!is_array($input)||!hash_equals($csrf,(string)($input['csrf']??''))) outing_reply(['ok'=>false,'error'=>'განაახლე გვერდი და სცადე ხელახლა.'],403);
-    if(!$admin && $user==='') outing_reply(['ok'=>false,'code'=>'login','error'=>'გეგმის შესანახად გაიარე ავტორიზაცია.'],401);
-    $action=(string)($input['action']??'save');
-    $id=outing_text($input['id']??'',32); $existing=null;
+    $existing=null;
     if($id!=='') { $q=$db->prepare('SELECT * FROM outing_plans WHERE id=?');$q->execute([$id]);$existing=$q->fetch();if(!$existing||($action!=='respond'&&!$admin&&($existing['owner_id']!==$user||$existing['is_template']))) outing_reply(['ok'=>false,'error'=>'ამ გეგმის შეცვლა არ შეგიძლია.'],403); }
     if($action==='respond'){
-        $status=(string)($input['status']??'');if($status==='accepted'&&outing_blocked($db,$existing['owner_id']??'',$user))outing_reply(['ok'=>false,'error'=>'მოწვევა მიუწვდომელია.'],403);if(!in_array($status,['accepted','declined'],true))outing_reply(['ok'=>false,'error'=>'პასუხი არასწორია.'],422);
+        $status=$input['status']??'';if($status==='accepted'&&outing_blocked($db,$existing['owner_id']??'',$user))outing_reply(['ok'=>false,'error'=>'მოწვევა მიუწვდომელია.'],403);if(!in_array($status,['accepted','declined'],true))outing_reply(['ok'=>false,'error'=>'პასუხი არასწორია.'],422);
         $previousStatus=outing_member($db,$id,$user);
         $q=$db->prepare("UPDATE outing_members SET status=? WHERE plan_id=? AND user_id=? AND status IN ('pending','accepted')");$q->execute([$status,$id,$user]);if(!$q->rowCount()&&outing_member($db,$id,$user)!==$status)outing_reply(['ok'=>false,'error'=>'მოწვევა აღარ არის აქტიური.'],403);
         if($previousStatus!==$status){$person=outing_person($db,$user);imv_notice_add($db,$existing['owner_id'],'outing_'.$status,$status==='accepted'?'მეგობარმა მოწვევა დაადასტურა':'მეგობარმა მოწვევაზე უარი თქვა',($person['full_name']??'მეგობარი').' · '.$existing['title'],'outing',$id);}
         if($status==='accepted'&&$previousStatus!=='accepted'&&!defined('OUTING_TEST_MODE')){
-            try{require_once __DIR__.'/push_helper.php';$person=outing_person($db,$user);$name=$person['full_name']??$person['username']??'მეგობარი';$guide=outing_guide($db,$id);maps_push_notify(['user_id'=>$existing['owner_id']],'მეგობარმა მოწვევა დაადასტურა',$name.' შემოგიერთდება: '.$existing['title'],'outing_accepted',$guide['id']??$id);}catch(Throwable $e){error_log('Outing confirmation notification delivery failed');}
+            try{require_once __DIR__.'/push_helper.php';$guide=outing_guide($db,$id);maps_push_notify(['user_id'=>$existing['owner_id']],'მეგობარმა მოწვევა დაადასტურა','დეტალების სანახავად გახსენით აპი.','outing_accepted',$guide['id']??$id);}catch(Throwable $e){error_log('Outing confirmation notification delivery failed');}
         }
         if(!outing_waiting_for_members($db,$id)){
             $guide=outing_guide($db,$id);
@@ -110,30 +136,46 @@ try {
     }
     if($action==='share') {
         if(!$existing||$existing['is_template']) outing_reply(['ok'=>false,'error'=>'ჯერ შეინახე პირადი გეგმა.'],422);
-        $token=!empty($input['enabled'])?($existing['share_token']?:bin2hex(random_bytes(24))):null;
+        if (!is_bool($input['enabled'] ?? null)) outing_reply(['ok'=>false,'error'=>'გაზიარების პარამეტრი არასწორია.'],422);
+        $token=$input['enabled']?($existing['share_token']?:bin2hex(random_bytes(24))):null;
         $q=$db->prepare('UPDATE outing_plans SET share_token=? WHERE id=?');$q->execute([$token,$id]);outing_reply(['ok'=>true,'share_token'=>$token]);
     }
     if($action!=='save') outing_reply(['ok'=>false,'error'=>'ქმედება მიუწვდომელია.'],422);
-    $title=outing_text($input['title']??'',140);$notes=outing_text($input['notes']??'',2000);$date=outing_text($input['visit_date']??'',10);
+    $title=outing_text($input['title']??'',140);$notes=outing_text($input['notes']??'',2000);$date=outing_text($input['visit_date']??'');
     if($date!=='' && (!preg_match('/^\d{4}-\d{2}-\d{2}$/',$date)||!checkdate((int)substr($date,5,2),(int)substr($date,8,2),(int)substr($date,0,4)))) outing_reply(['ok'=>false,'error'=>'თარიღი არასწორია.'],422);
     $stops=[];$seen=[];$raw=$input['stops']??[];
+    if (isset($input['details']) && !is_array($input['details'])) outing_reply(['ok'=>false,'error'=>'გეგმის დეტალები არასწორია.'],422);
     $stopLimit=isset($input['details']['tourism'])?count($ids):12;
     if(!is_array($raw)||count($raw)<1||count($raw)>$stopLimit||$title==='') outing_reply(['ok'=>false,'error'=>'მიუთითე სათაური და აირჩიე 1-დან '.$stopLimit.'-მდე ადგილი.'],422);
     foreach($raw as $stop) {
-        $pid=(string)($stop['place_id']??'');if(!isset($ids[$pid])||isset($seen[$pid])) outing_reply(['ok'=>false,'error'=>'ადგილი მიუწვდომელია ან მეორდება.'],422);$seen[$pid]=true;
-        $time=outing_text($stop['time']??'',5);if($time!==''&&!preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/',$time)) outing_reply(['ok'=>false,'error'=>'დრო არასწორია.'],422);
-        $minutes=(int)($stop['minutes']??30);if(!in_array($minutes,[10,20,30,40,50,60,90,120],true))outing_reply(['ok'=>false,'error'=>'გაჩერების ხანგრძლივობა არასწორია.'],422);
+        $pid=is_array($stop)?outing_integer($stop['place_id']??null):null;
+        if($pid===null||!isset($ids[$pid])||isset($seen[$pid])) outing_reply(['ok'=>false,'error'=>'ადგილი მიუწვდომელია ან მეორდება.'],422);
+        $seen[$pid]=true;
+        $time=outing_text($stop['time']??'');if($time!==''&&!preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d\z/',$time)) outing_reply(['ok'=>false,'error'=>'დრო არასწორია.'],422);
+        $minutes=outing_integer($stop['minutes']??30);if(!in_array($minutes,[10,20,30,40,50,60,90,120],true))outing_reply(['ok'=>false,'error'=>'გაჩერების ხანგრძლივობა არასწორია.'],422);
         $stops[]=['place_id'=>(int)$pid,'minutes'=>$minutes,'time'=>$time,'note'=>outing_text($stop['note']??'',300)];
     }
-    $needs=array_values(array_intersect(is_array($input['needs']??null)?$input['needs']:[],['wheelchair','toilet','parking','visually_impaired','hearing_impaired']));
+    $needs=$input['needs']??[];
+    $validNeeds=['wheelchair','toilet','parking','visually_impaired','hearing_impaired'];
+    if(!is_array($needs)||count($needs)>count($validNeeds)) outing_reply(['ok'=>false,'error'=>'საჭიროებების ფორმატი არასწორია.'],422);
+    foreach($needs as $need) if(!in_array($need,$validNeeds,true)) outing_reply(['ok'=>false,'error'=>'საჭიროებების ფორმატი არასწორია.'],422);
+    $needs=array_values(array_unique($needs));
     $details=outing_detail_values($input);$memberIds=null;
     if(!empty($details['tourism']['parentTourId'])){
         $parent=$db->prepare('SELECT owner_id FROM outing_plans WHERE id=? AND is_template=0');
         $parent->execute([$details['tourism']['parentTourId']]);
         if($parent->fetchColumn()!==($user?:'manager')||$details['tourism']['parentTourId']===$id)outing_reply(['ok'=>false,'error'=>'მშობელი ტური მიუწვდომელია.'],422);
     }
-    if(isset($input['invitee_ids'])){if(!is_array($input['invitee_ids'])||count($input['invitee_ids'])>20)outing_reply(['ok'=>false,'error'=>'მაქსიმუმ 20 მონაწილე შეგიძლია მოიწვიო.'],422);$memberIds=array_values(array_unique(array_map('strval',$input['invitee_ids'])));foreach($memberIds as $target)if(!outing_invitable($db,$user,$target,$admin))outing_reply(['ok'=>false,'error'=>'ერთ-ერთი მომხმარებლის მოწვევა მიუწვდომელია.'],422);}
+    if(isset($input['invitee_ids'])){
+        $invitees=$input['invitee_ids'];
+        if(!is_array($invitees)||count($invitees)>20) outing_reply(['ok'=>false,'error'=>'მაქსიმუმ 20 მონაწილე შეგიძლია მოიწვიო.'],422);
+        foreach($invitees as $target) if(!maps_security_mission_id($target)||!outing_invitable($db,$user,$target,$admin)) outing_reply(['ok'=>false,'error'=>'ერთ-ერთი მომხმარებლის მოწვევა მიუწვდომელია.'],422);
+        $memberIds=array_values(array_unique($invitees));
+    }
     if($existing){$g=outing_guide($db,$id);if(in_array($g['status']??'',['pending','offered','accepted'],true)&&$g['plan_hash']!==outing_plan_hash($stops,$needs,$date,$details))outing_reply(['ok'=>false,'error'=>'მეგზურის მოთხოვნა აქტიურია. გეგმის შესაცვლელად ჯერ გააუქმე ან დაასრულე მოთხოვნა.'],409);}
+    if ($admin && ((!is_bool($input['is_template'] ?? false)) || !is_bool($input['published'] ?? false))) {
+        outing_reply(['ok'=>false,'error'=>'გამოქვეყნების პარამეტრი არასწორია.'],422);
+    }
     $template=$admin&&!empty($input['is_template']);$published=$template&&!empty($input['published']);
     if(!$existing) { $id=bin2hex(random_bytes(16));$q=$db->prepare('INSERT INTO outing_plans(id,owner_id,title,notes,visit_date,needs_json,stops_json,is_template,published) VALUES(?,?,?,?,?,?,?,?,?)');$args=[$id,$user?:'manager',$title,$notes,$date,json_encode($needs),json_encode($stops),$template?1:0,$published?1:0]; }
     else { $q=$db->prepare('UPDATE outing_plans SET title=?,notes=?,visit_date=?,needs_json=?,stops_json=?,is_template=?,published=?,share_token=IF(?=1,NULL,share_token) WHERE id=?');$args=[$title,$notes,$date,json_encode($needs),json_encode($stops),$template?1:0,$published?1:0,$template?1:0,$id]; }

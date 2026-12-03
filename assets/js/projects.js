@@ -22,7 +22,7 @@ window.attachFeedMore = function(container, more, callback) {
   container._feedObserver?.disconnect();container.querySelector(':scope > .feed-more')?.remove();if(!more)return;
   const button=document.createElement('button');button.type='button';button.className='feed-more';
   button.textContent=typeof currentLanguage!=='undefined'&&currentLanguage==='en'?'Load more':'მეტის ჩატვირთვა';
-  button.style.cssText='display:block;flex-shrink:0;width:100%;min-height:44px;margin:12px 0;padding:10px;border:1px solid var(--border,#e2e8f0);border-radius:12px;background:var(--card-bg,#fff);color:var(--text,#334155);font:400 13px var(--font-firago,sans-serif);cursor:pointer';
+  button.style.cssText='display:block;flex-shrink:0;width:100%;min-height:44px;margin:12px 0;padding:10px;border:1px solid var(--border,#e7e7e7);border-radius:12px;background:var(--card-bg,#fff);color:var(--text,#404040);font:400 13px var(--font-firago,sans-serif);cursor:pointer';
   button.onclick=async()=>{if(button.disabled)return;button.disabled=true;try{await callback();}catch(e){console.warn(e);}finally{if(button.isConnected)button.disabled=false;}};container.appendChild(button);
   if('IntersectionObserver' in window){container._feedObserver=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)&&!document.hidden)button.click();},{rootMargin:'100px'});container._feedObserver.observe(button);}
 };
@@ -117,7 +117,7 @@ window.attachFeedMore = function(container, more, callback) {
     }
     const rendered = visible.map(p => {
       const openLink = `href="${esc(publicProjectUrl(p))}" data-open="${esc(p.id)}"`;
-      const html = `<article class="cp-card">${p.photo_path ? `<a class="cp-card-photo" ${openLink} aria-label="${esc(p.title)}"><img src="${esc(p.photo_path)}" alt="" loading="lazy"></a>` : ''}<div class="cp-card-meta"><span class="cp-status ${p.status === 'completed' ? 'done' : ''}">${p.status === 'completed' ? tr('დასრულებული', 'Completed') : tr('გუნდი იკრიბება', 'Team forming')}</span><span class="cp-card-city">${icon('location_on')} ${esc(p.city)}</span></div><h3><a class="cp-card-title-link" ${openLink}>${esc(p.title)}${unreadByProject[p.id] ? `<span class="cp-unread-count" aria-label="${tr('ახალი შეტყობინებები', 'New notifications')}">${unreadByProject[p.id]}</span>` : ''}</a></h3><p>${esc(p.summary)}</p><div class="cp-card-roles">${(p.roles || []).slice(0, 3).map(role => `<span>${esc(role)}</span>`).join('')}</div><div class="cp-card-foot"><span class="cp-card-author"><span>${esc(p.owner_name)}</span><span>${(Number(p.member_count) || 0)+1} ${tr('წევრი', (Number(p.member_count) || 0)+1 === 1 ? 'member' : 'members')}</span></span><a href="${esc(publicProjectUrl(p))}" data-open="${esc(p.id)}">${tr('გაიგე მეტი', 'Explore')}</a></div></article>`;
+      const html = `<article class="cp-card">${p.photo_path ? `<a class="cp-card-photo" ${openLink} aria-label="${esc(p.title)}"><img src="${esc(p.photo_path)}" alt="" loading="lazy"></a>` : ''}<div class="cp-card-meta"><span class="cp-status ${p.status === 'completed' ? 'done' : ''}">${p.status === 'completed' ? tr('დასრულებული', 'Completed') : tr('გუნდი იკრიბება', 'Team forming')}</span><span class="cp-card-city">${icon('location_on')} ${esc(p.city)}</span></div><h3><a class="cp-card-title-link" ${openLink}>${esc(p.title)}${unreadByProject[p.id] ? `<span class="cp-unread-count" aria-label="${tr('ახალი შეტყობინებები', 'New notifications')}">${unreadByProject[p.id]}</span>` : ''}</a></h3><p>${esc(p.summary)}</p><div class="cp-card-roles">${(p.roles || []).slice(0, 3).map(role => `<span>${esc(role)}</span>`).join('')}</div><div class="cp-card-foot"><span class="cp-card-author">${esc(p.owner_name)} ${tr('და', 'and')} ${(Number(p.member_count) || 0)+1} ${tr('წევრი', (Number(p.member_count) || 0)+1 === 1 ? 'member' : 'members')}</span><a href="${esc(publicProjectUrl(p))}" data-open="${esc(p.id)}">${tr('გაიგე მეტი', 'Explore')}</a></div></article>`;
       const previous = projectCards.get(p.id);
       if (previous && previous.html === html) return previous.element;
       const template = document.createElement('template');
@@ -138,6 +138,9 @@ window.attachFeedMore = function(container, more, callback) {
     const generation=feedGeneration;
     const term=$('#cp-search').value.trim();
     listBusy=true;
+    if (!more && renderedGeneration !== generation) {
+      grid.innerHTML = imvLoadingSkeleton('projects', tr('პროექტები იტვირთება…', 'Loading projects…'));
+    }
     try {
       const data=await window.loadIncrementalFeed('/projects_api.php',{paged:1,tab,q:term,limit:pageLimit},'projects:'+tab+':'+term);
       if(generation!==feedGeneration)return;
@@ -145,7 +148,15 @@ window.attachFeedMore = function(container, more, callback) {
       $('#cp-feedback').textContent='';
       if(data.changed||more||!grid.children.length||renderedGeneration!==generation){renderCards();renderedGeneration=generation;}
       window.attachFeedMore(grid,listMore,()=>load(true));
-    } catch(error){if(!projects.length)failure(error.message);}
+    } catch (error) {
+      if (generation !== feedGeneration) return;
+      if (grid.querySelector('.imv-skeleton')) {
+        grid.replaceChildren();
+        failure(error.message);
+      } else if (!projects.length) {
+        failure(error.message);
+      }
+    }
     finally{if(generation===feedGeneration)listBusy=false;}
   }
   function open(html, wide = false, page = false) {
@@ -154,7 +165,7 @@ window.attachFeedMore = function(container, more, callback) {
     const wasHidden = overlay.hidden;
     document.body.classList.toggle('cp-project-detail-page',inline);
     const dialog=$('.cp-dialog');dialog.setAttribute('role',inline?'region':'dialog');
-    if(inline){dialog.removeAttribute('aria-modal');$('#cp-close').setAttribute('aria-label',tr('უკან პროექტებზე','Back to projects'));$('#cp-close').innerHTML='← '+tr('პროექტები','Projects');}else{dialog.setAttribute('aria-modal','true');$('#cp-close').setAttribute('aria-label',tr('დახურვა','Close'));$('#cp-close').innerHTML=icon('close');}
+    if(inline){dialog.removeAttribute('aria-modal');$('#cp-close').setAttribute('aria-label',tr('უკან პროექტებზე','Back to projects'));$('#cp-close').textContent=tr('პროექტები','Projects');}else{dialog.setAttribute('aria-modal','true');$('#cp-close').setAttribute('aria-label',tr('დახურვა','Close'));$('#cp-close').innerHTML=icon('close');}
     if (wasHidden) previousFocus = document.activeElement;
     dialogBody.innerHTML = html;
     $('.cp-dialog').classList.toggle('cp-detail-dialog', wide);
@@ -251,7 +262,7 @@ window.attachFeedMore = function(container, more, callback) {
         let marker;
         pickerMap.on('click', event => {
           if (marker) marker.remove();
-          marker = new window.mapboxgl.Marker({ color: '#008cce' }).setLngLat(event.lngLat).addTo(pickerMap);
+          marker = new window.mapboxgl.Marker({ color: '#e6550c' }).setLngLat(event.lngLat).addTo(pickerMap);
           $('[name="lat"]', $('#cp-create-form')).value = event.lngLat.lat.toFixed(7);
           $('[name="lng"]', $('#cp-create-form')).value = event.lngLat.lng.toFixed(7);
           $('#cp-pick-map').textContent = tr('ადგილი მონიშნულია ✓', 'Place selected ✓');
@@ -302,16 +313,29 @@ window.attachFeedMore = function(container, more, callback) {
     const remaining = members.slice(5);
     return `<div class="cp-detail-panel cp-members-panel"><h3>${tr('პროექტის წევრები', 'Project members')} (${members.length})</h3>${members.slice(0, 5).map(member => memberRow(member, false)).join('')}${remaining.length ? `<details class="cp-members-more"><summary><span class="cp-members-show">${tr('ყველა წევრის ნახვა', 'Show all members')} (+${remaining.length})</span><span class="cp-members-hide">${tr('ჩამონათვალის შეკეცვა', 'Show fewer members')}</span>${icon('expand_more')}</summary><div class="cp-members-rest">${remaining.map(member => memberRow(member, false)).join('')}</div></details>` : ''}</div>`;
   }
-  async function detail(id, section = 'overview') {
+  async function detail(id, section = 'overview', listReady) {
+    const opening = activeId !== id || overlay.hidden;
+    let placeholder;
+    if (opening) {
+      const label = tr('პროექტი იტვირთება…', 'Loading project…');
+      open('<h2 id="cp-dialog-title" class="imv-skeleton-status">' + label + '</h2>' +
+        imvLoadingSkeleton('project', label), true);
+      placeholder = dialogBody.querySelector('.imv-skeleton');
+    }
     try {
-      const data = await api(null, id);
+      const [data] = await Promise.all([api(null, id), listReady]);
+      if (opening && !placeholder.isConnected) return;
       const p = data.project;
       if (activeId !== id) chatReturnSection = 'overview';
       activeId = id;
       renderDetail(p, section);
       if (embedded) parent.postMessage({ type: 'community-projects-navigation', id: p.id, title: p.title }, location.origin);
       else history.replaceState(null, '', projectUrl(id));
-    } catch (error) { failure(error.message); }
+    } catch (error) {
+      if (opening && !placeholder.isConnected) return;
+      if (opening) close();
+      failure(error.message);
+    }
   }
   function updateChatTabBadge() {
     const button = dialogBody.querySelector('[data-detail-tab="chat"]');
@@ -347,12 +371,19 @@ window.attachFeedMore = function(container, more, callback) {
       else if (approved) actions = `<div class="cp-inline-note">${icon('verified')}${tr('შენ ამ გუნდის წევრი ხარ.', 'You are a member of this team.')}</div>`;
       else actions = `<form class="cp-form cp-join-form" id="cp-join-form"><label>${tr('რომელი როლით შეუერთდები?', 'Which role would you like?')}<select name="role" required>${(p.roles || []).map(role => `<option value="${esc(role)}">${esc(role)}</option>`).join('')}</select></label><button type="submit" class="cp-button cp-button-dark">${tr('გუნდში გაწევრიანება', 'Request to join')} </button></form>`;
     }
-    const overview = `<div class="cp-detail-layout"><div class="cp-detail-main"><div class="cp-detail-panel cp-project-story"><h3>${tr('რას ვქმნით ერთად', 'What we are creating')}</h3><p>${esc(p.summary).replace(/\n/g, '<br>')}</p></div>${p.result_text ? `<div class="cp-detail-panel cp-result-panel"><div class="cp-panel-label">${tr('შედეგი', 'THE RESULT')}</div><h3>${tr('რას მივაღწიეთ', 'What we achieved')}</h3><p>${esc(p.result_text).replace(/\n/g, '<br>')}</p></div>` : ''}${membersPanel(p)}${owner && ['open','active'].includes(p.status) && (p.pending || []).length ? `<div class="cp-detail-panel"><div class="cp-panel-label">${tr('განაცხადები', 'REQUESTS')}</div><h3>${tr('გუნდში გაწევრიანება', 'Join requests')}</h3>${p.pending.map(member => memberRow(member, true)).join('')}</div>` : ''}</div><aside class="cp-detail-side"><div class="cp-detail-panel"><h3>${tr('გვესაჭიროება', 'Needed')}</h3><div class="cp-role-list">${(p.roles || []).map(role => `<span>${esc(role)}</span>`).join('')}</div>${actions}</div>${owner && ['open','active'].includes(p.status) ? `<div class="cp-detail-panel cp-finish-panel"><h3>${tr('დაასრულე პროექტი', 'Complete the project')}</h3><p>${tr('აღწერე მიღწეული შედეგი. ის ყველასთვის გამოჩნდება.', 'Describe the outcome. Everyone will be able to see it.')}</p><form class="cp-form" id="cp-finish-form"><textarea name="result" minlength="20" maxlength="2500" required placeholder="${tr('რა გააკეთეთ და რა შეიცვალა?', 'What did you do and what changed?')}"></textarea><button class="cp-button cp-button-light" type="submit">${tr('გამოაქვეყნე შედეგი', 'Publish result')}</button></form></div>` : ''}</aside></div>`;
+    const overview = `<div class="cp-detail-layout"><div class="cp-detail-main"><div class="cp-detail-panel cp-project-story"><h3>${tr('რას ვქმნით ერთად', 'What we are creating')}</h3><p>${esc(p.summary).replace(/\n/g, '<br>')}</p></div>${p.result_text ? `<div class="cp-detail-panel cp-result-panel"><div class="cp-panel-label">${tr('შედეგი', 'THE RESULT')}</div><h3>${tr('რას მივაღწიეთ', 'What we achieved')}</h3><p>${esc(p.result_text).replace(/\n/g, '<br>')}</p></div>` : ''}${membersPanel(p)}${owner && ['open','active'].includes(p.status) && (p.pending || []).length ? `<div class="cp-detail-panel"><div class="cp-panel-label">${tr('განაცხადები', 'REQUESTS')}</div><h3>${tr('გუნდში გაწევრიანება', 'Join requests')}</h3>${p.pending.map(member => memberRow(member, true)).join('')}</div>` : ''}</div><aside class="cp-detail-side"><div class="cp-detail-panel"><h3>${tr('გვესაჭიროება', 'Needed')}</h3><div class="cp-role-list">${(p.roles || []).map(role => `<span>${esc(role)}</span>`).join('')}</div>${actions.includes('id="cp-join-form"') ? '' : actions}</div>${owner && ['open','active'].includes(p.status) ? `<div class="cp-detail-panel cp-finish-panel"><h3>${tr('დაასრულე პროექტი', 'Complete the project')}</h3><p>${tr('აღწერე მიღწეული შედეგი. ის ყველასთვის გამოჩნდება.', 'Describe the outcome. Everyone will be able to see it.')}</p><form class="cp-form" id="cp-finish-form"><textarea name="result" minlength="20" maxlength="2500" required placeholder="${tr('რა გააკეთეთ და რა შეიცვალა?', 'What did you do and what changed?')}"></textarea><button class="cp-button cp-button-light" type="submit">${tr('გამოაქვეყნე შედეგი', 'Publish result')}</button></form></div>` : ''}</aside></div>`;
     const updates = `<div class="cp-updates-layout"><div class="cp-updates-feed">${(p.updates || []).length ? p.updates.map((item, index) => `<article class="cp-update-card"><div class="cp-update-index">${String((p.updates || []).length - index).padStart(2, '0')}</div><div><div class="cp-update-meta">${esc(item.author_name)} · ${esc(item.created_at)}</div><h3>${esc(item.title)}</h3><p>${esc(item.body).replace(/\n/g, '<br>')}</p></div></article>`).join('') : `<div class="cp-feed-empty">${icon('campaign')}<h3>${tr('სიახლეები ჯერ არ გამოქვეყნებულა', 'No updates yet')}</h3><p>${tr('აქ გამოჩნდება, როგორ ვითარდება პროექტი.', 'Progress updates will appear here.')}</p></div>`}</div>${owner ? `<aside class="cp-update-compose"><div class="cp-panel-label">${tr('ახალი ჩანაწერი', 'NEW UPDATE')}</div><h3>${tr('რა შეიცვალა პროექტში?', 'What is new?')}</h3><p>${tr('მოუყევი ყველას, რაზე მუშაობს გუნდი.', 'Tell everyone what the team is working on.')}</p><form class="cp-form" id="cp-update-form"><label>${tr('სათაური', 'Title')}<input name="title" minlength="4" maxlength="140" required placeholder="${tr('მაგ. პირველი შეხვედრა შედგა', 'e.g. Our first meeting')}"></label><label>${tr('სიახლე', 'Update')}<textarea name="body" minlength="10" maxlength="2500" required placeholder="${tr('რა გააკეთეთ და რა არის შემდეგი ნაბიჯი?', 'What happened and what comes next?')}"></textarea></label><button type="submit" class="cp-button cp-button-dark">${tr('გამოაქვეყნე სიახლე', 'Publish update')} ${icon('north_east')}</button></form></aside>` : ''}</div>`;
     const chat = canChat ? `<section class="cp-messenger"><div class="cp-messenger-head"><span class="cp-messenger-symbol">${icon('forum')}</span><div><h3>${tr('გუნდის ჩატი', 'Team chat')}</h3><p>${tr('საუბარი მხოლოდ გუნდის წევრებისთვისაა', 'Only team members can see this conversation')}</p></div><span class="cp-messenger-count">${(p.members || []).length + 1} ${tr('წევრი', 'members')}</span></div><div class="cp-messenger-messages" id="cp-chat">${(p.messages || []).length ? p.messages.map(msg => `<div class="cp-message ${String(msg.user_id) === String(userId) ? 'own' : ''}"><span class="cp-message-avatar">${esc((msg.display_name || '?').charAt(0))}</span><div class="cp-message-stack"><span class="cp-message-author">${esc(msg.display_name)} <small>${esc(msg.created_at)}</small></span><div class="cp-message-bubble">${esc(msg.body).replace(/\n/g, '<br>')}</div></div></div>`).join('') : `<div class="cp-chat-empty">${icon('waving_hand')}<strong>${tr('საუბარი აქ იწყება', 'Start the conversation')}</strong><span>${tr('მისწერე გუნდს პირველი შეტყობინება.', 'Send the first message to your team.')}</span></div>`}</div><form id="cp-message-form" class="cp-messenger-compose"><label class="cp-sr-only" for="cp-message-body">${tr('შეტყობინება', 'Message')}</label><textarea id="cp-message-body" name="body" rows="1" maxlength="2000" required placeholder="${tr('მიწერე გუნდს…', 'Message your team…')}"></textarea><button type="submit" aria-label="${tr('გაგზავნა', 'Send')}">${icon('send')}</button></form></section>` : '';
     const nav = `<div class="cp-detail-nav" role="tablist" aria-label="${tr('პროექტის ნაწილები', 'Project sections')}"><button type="button" role="tab" aria-selected="${section === 'overview'}" class="${section === 'overview' ? 'active' : ''}" data-detail-tab="overview">${icon('grid_view')}${tr('მიმოხილვა', 'Overview')}</button><button type="button" role="tab" aria-selected="${section === 'updates'}" class="${section === 'updates' ? 'active' : ''}" data-detail-tab="updates">${icon('campaign')}${tr('სიახლეები', 'Updates')}<small>${(p.updates || []).length}</small></button>${canChat ? `<button type="button" role="tab" aria-selected="${section === 'chat'}" class="${section === 'chat' ? 'active' : ''}" data-detail-tab="chat">${icon('chat_bubble')}${tr('ჩატი', 'Chat')}</button>` : ''}</div>`;
-    const detailHtml = `<div class="cp-detail-header"><div class="cp-dialog-kicker">${p.status === 'completed' ? tr('დასრულებული პროექტი', 'COMPLETED PROJECT') : tr('გუნდი იკრიბება', 'BUILDING A TEAM')}</div><h2 id="cp-dialog-title">${esc(p.title)}</h2><div class="cp-detail-meta"><span>${icon('location_on')} ${esc(p.city)}${p.venue ? ' · ' + esc(p.venue) : ''}</span>${p.starts_on ? `<span>${icon('event')} ${esc(p.starts_on)}</span>` : ''}<span>${icon('person')} ${esc(p.owner_name)}</span></div>${p.photo_path ? `<img class="cp-detail-photo" src="${esc(p.photo_path)}" alt="">` : ''}</div>${nav}<div class="cp-detail-content">${section === 'chat' ? chat : section === 'updates' ? updates : overview}</div>`;
+    const detailHtml = `<div class="cp-detail-header"><div class="cp-dialog-kicker">${p.status === 'completed' ? tr('დასრულებული პროექტი', 'COMPLETED PROJECT') : tr('გუნდი იკრიბება', 'BUILDING A TEAM')}</div><h2 id="cp-dialog-title">${esc(p.title)}</h2><div class="cp-detail-meta"><span class="cp-detail-location">${icon('location_on')} ${esc(p.city)}${p.venue ? ' · ' + esc(p.venue) : ''}</span>${p.starts_on ? `<span class="cp-detail-date">${icon('event')} ${esc(p.starts_on)}</span>` : ''}<span class="cp-detail-author"><a class="cp-detail-author-link" data-owner-profile="${esc(p.owner_profile_code || p.owner_user_id || '')}" href="/${String(p.owner_profile_code || 'u/' + (p.owner_user_id || '')).split('/').map(encodeURIComponent).join('/')}"><img src="${esc(p.owner_avatar || '/images/default-avatar.svg')}" alt="" width="30" height="30">${esc(p.owner_name)}</a></span></div>${p.photo_path ? `<img class="cp-detail-photo" src="${esc(p.photo_path)}" alt="">` : ''}</div>${nav}<div class="cp-detail-content">${section === 'chat' ? chat : section === 'updates' ? updates : overview}</div>${actions.includes('id="cp-join-form"') ? `<div class="cp-project-join-bar">${actions}</div>` : ''}`;
     open(detailHtml, true);
+    dialogBody.querySelector('[data-owner-profile]')?.addEventListener('click', event => {
+      if (!embedded || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const code = event.currentTarget.dataset.ownerProfile;
+      if (!code) return;
+      event.preventDefault();
+      parent.postMessage({ type: 'community-projects-profile-open', code }, location.origin);
+    });
     delete dialogBody.dataset.cpDraft;
     window.ProjectWorkspace.enhanceDetail(p,section,{api,detail,load,edit:createForm,userId,root:dialogBody});
     dialogBody.oninput=e=>{if(e.target.closest('form')&&!e.target.closest('#cp-message-form'))dialogBody.dataset.cpDraft='1';};
@@ -452,12 +483,14 @@ window.attachFeedMore = function(container, more, callback) {
       if (JSON.stringify(next) !== JSON.stringify(unreadByProject)) { unreadByProject = next; renderCards(); window.attachFeedMore(grid,listMore,()=>load(true)); }
     } catch (_) { /* Keep the current list if notifications are temporarily unavailable. */ }
   }
-  load().then(() => {
-    refreshUnread();
-    const params = new URLSearchParams(location.search);
-    const id = params.get('project');
-    if (id) detail(id, ['overview', 'updates', 'chat'].includes(params.get('section')) ? params.get('section') : 'overview');
-  });
+  const initialList = load();
+  const params = new URLSearchParams(location.search);
+  const initialProjectId = params.get('project');
+  const initialSection = params.get('section');
+  if (initialProjectId) {
+    detail(initialProjectId, ['overview', 'updates', 'chat'].includes(initialSection) ? initialSection : 'overview', initialList);
+  }
+  initialList.then(refreshUnread);
   setInterval(refreshUnread, 5000);
   window.addEventListener('message', event => {
     if (embedded && event.source === parent && event.origin === location.origin && event.data === 'community-projects-events') refreshUnread();

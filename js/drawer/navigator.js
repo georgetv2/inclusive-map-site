@@ -206,53 +206,48 @@ function handleNavAutocomplete(inputEl, fieldType, waypointIdx = null) {
       return tGe.includes(qLower) || tEn.includes(qLower) || aGe.includes(qLower) || aEn.includes(qLower);
     }).slice(0, 5);
 
-    let html = '';
-    placeMatches.forEach(p => {
+    const results = [];
+    const add = (title, address, lat, lng, icon) => {
+      if (!title || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) return;
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'drawer-nav-autocomplete-item';
+      const artwork = document.createElement('span');
+      artwork.className = 'drawer-nav-autocomplete-icon material-symbols-rounded';
+      artwork.setAttribute('aria-hidden', 'true');
+      artwork.textContent = icon;
+      const details = document.createElement('span');
+      details.style.minWidth = '0';
+      const name = document.createElement('span');
+      name.className = 'drawer-nav-autocomplete-title';
+      name.textContent = title;
+      const location = document.createElement('span');
+      location.className = 'drawer-nav-autocomplete-subtitle';
+      location.textContent = address || '';
+      details.append(name, location);
+      item.append(artwork, details);
+      item.addEventListener('click', () => selectNavAutocompleteItem(encodeURIComponent(title), Number(lat), Number(lng)));
+      results.push(item);
+    };
+    for (const p of placeMatches) {
       const title = isEn ? (p.titleEN || p.titleGE) : (p.titleGE || p.titleEN);
-      const addr = isEn ? (p.addressEN || p.addressGE) : (p.addressGE || p.addressEN);
-      html += `
-        <div class="drawer-nav-autocomplete-item" onclick="selectNavAutocompleteItem('${encodeURIComponent(title)}', ${p.lat}, ${p.lng})">
-          <div class="drawer-nav-autocomplete-icon"><span class="material-symbols-rounded" style="font-size: 16px;">storefront</span></div>
-          <div style="flex: 1; min-width: 0;">
-            <div class="drawer-nav-autocomplete-title">${title}</div>
-            <div class="drawer-nav-autocomplete-subtitle">${addr || ''}</div>
-          </div>
-        </div>
-      `;
-    });
-
-    // 2. Fetch Mapbox Geocoding for addresses
+      const address = isEn ? (p.addressEN || p.addressGE) : (p.addressGE || p.addressEN);
+      add(title, address, p.lat, p.lng, 'storefront');
+    }
     try {
-      const mbToken = (typeof mapboxgl !== 'undefined' && mapboxgl.accessToken) ? mapboxgl.accessToken : '';
+      const mbToken = typeof mapboxgl !== 'undefined' && mapboxgl.accessToken;
       if (mbToken) {
         const geoUrl = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?country=GE&language=${isEn ? 'en' : 'ka'}&limit=4&access_token=${mbToken}`;
         const res = await fetch(geoUrl);
         const geoData = await res.json();
-        if (geoData.features && geoData.features.length > 0) {
-          geoData.features.forEach(f => {
-            const fTitle = f.text || f.place_name;
-            const fAddr = f.place_name || '';
-            const [fLng, fLat] = f.center;
-            html += `
-              <div class="drawer-nav-autocomplete-item" onclick="selectNavAutocompleteItem('${encodeURIComponent(fTitle)}', ${fLat}, ${fLng})">
-                <div class="drawer-nav-autocomplete-icon"><span class="material-symbols-rounded" style="font-size: 16px;">location_on</span></div>
-                <div style="flex: 1; min-width: 0;">
-                  <div class="drawer-nav-autocomplete-title">${fTitle}</div>
-                  <div class="drawer-nav-autocomplete-subtitle">${fAddr}</div>
-                </div>
-              </div>
-            `;
-          });
+        for (const f of geoData.features || []) {
+          const [lng, lat] = f.center || [];
+          add(f.text || f.place_name, f.place_name, lat, lng, 'location_on');
         }
       }
-    } catch(e) {}
-
-    if (html) {
-      listEl.innerHTML = html;
-      listEl.style.display = 'block';
-    } else {
-      listEl.style.display = 'none';
-    }
+    } catch (_) {}
+    listEl.replaceChildren(...results);
+    listEl.style.display = results.length ? 'block' : 'none';
   }, 220);
 }
 window.handleNavAutocomplete = handleNavAutocomplete;
@@ -706,6 +701,11 @@ async function calculateNavigatorTransit(revision,signal) {
   if(loading)loading.style.display='flex';
   try {
     const {origin,destination,transport,mode}=window.navState;
+    const inTbilisi = ({lat,lng}) => lat>=41.5 && lat<=42 && lng>=44.5 && lng<=45.2;
+    if (!inTbilisi(origin) || !inTbilisi(destination)) {
+      message(t('საზოგადოებრივი ტრანსპორტი ამ ეტაპზე მხოლოდ თბილისის არეალშია ხელმისაწვდომი. ქალაქგარეთ აირჩიე „ტრანსპორტის გარეშე“.','Transit currently covers the Tbilisi area only. For intercity routes, select Without transport.'));
+      return;
+    }
     const params=new URLSearchParams({from:origin.lat+','+origin.lng,to:destination.lat+','+destination.lng,lang:en?'en':'ka',metro:transport==='mixed'?'1':'0',mobility:mode});
     const response=await fetch('/transit-route.php?'+params,{cache:'no-store',signal}),data=await response.json();
     if(revision!==navigatorRouteRevision)return;
@@ -987,7 +987,7 @@ function copyNavigatorRouteUrl() {
       inlineBtn.style.background = '#16a34a';
       setTimeout(() => {
         inlineBtn.textContent = isEn ? 'Copy' : 'კოპირება';
-        inlineBtn.style.background = '#0284c7';
+        inlineBtn.style.background = '#da500b';
       }, 2000);
     }
     const lbl = document.getElementById('txt-share-copy-label');
@@ -1036,75 +1036,131 @@ function fallbackCopyText(text, callback) {
 }
 window.fallbackCopyText = fallbackCopyText;
 
-/**
- * Toggle Save Route with Strict Auth Guard
- */
-function toggleSaveCurrentNavigatorRoute() {
-  const isEn = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
-  
-  // 1. Auth Guard Check
-  let user = (typeof currentUser !== 'undefined' && currentUser && currentUser.id) ? currentUser : null;
-  if (!user) {
-    try {
-      const cached = localStorage.getItem('inclusivehub_user');
-      if (cached) user = JSON.parse(cached);
-    } catch(e) {}
-  }
+let navigatorSavedRoutes = [];
+let navigatorSavedOwner = '';
+let navigatorSavedRead = null;
+let navigatorSavedWriting = false;
 
-  if (!user || !user.id) {
-    if (typeof showToast === 'function') {
-      showToast(isEn ? 'Please sign in to save routes to your profile' : 'მარშრუტის შესანახად გთხოვთ გაიაროთ ავტორიზაცია', 'info');
+function navigatorSavedUser() {
+  return typeof currentUser !== 'undefined' && currentUser?.id ? String(currentUser.id) : '';
+}
+
+async function navigatorSavedRequest(body) {
+  const response = await fetch('/saved_routes.php', {
+    cache: 'no-store',
+    ...(body ? {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest'},
+      body: JSON.stringify(body)
+    } : {})
+  });
+  const data = await response.json();
+  if (!response.ok || !data.ok || !Array.isArray(data.routes)) throw Error('Saved routes unavailable');
+  return data.routes;
+}
+
+function navigatorRouteIdentity(route) {
+  return JSON.stringify([
+    [route.origin, ...(route.waypoints || []).filter(Boolean), route.destination].map(point =>
+      [Number(Number(point.lat).toFixed(6)), Number(Number(point.lng).toFixed(6))]),
+    route.mode === 'walking' ? 'walking' : 'wheelchair',
+    route.transport === 'mixed' && route.mode !== 'walking' ? 'bus' : route.transport || 'direct',
+    route.terrainPreference === 'gentle' ? 'gentle' : 'shortest',
+    route.slopeLimit || 6
+  ]);
+}
+
+function applyNavigatorSavedRoutes(user, routes) {
+  if (user !== navigatorSavedUser()) return;
+  navigatorSavedOwner = user;
+  navigatorSavedRoutes = routes;
+  const route = window.navState;
+  const isSaved = !!(route.origin && route.destination &&
+    routes.some(item => navigatorRouteIdentity(item) === navigatorRouteIdentity(route)));
+  updateNavSaveButtonUI(isSaved);
+  renderNavHistoryAndSavedLists();
+}
+
+async function refreshNavigatorSavedRoutes() {
+  const user = navigatorSavedUser();
+  if (!user || navigatorSavedWriting) return;
+  if (navigatorSavedRead?.user === user) return navigatorSavedRead.promise;
+  const request = {user};
+  navigatorSavedRead = request;
+  request.promise = (async () => {
+    const key = 'inclusivehub_saved_routes_' + user;
+    let legacy = [];
+    try {
+      const parsed = JSON.parse(localStorage.getItem(key) || '[]');
+      if (Array.isArray(parsed)) legacy = parsed.filter(route =>
+        route && [route.origin, route.destination, ...(Array.isArray(route.waypoints) ? route.waypoints : [])]
+          .every(point => point && Number.isFinite(Number(point.lat)) &&
+            Number.isFinite(Number(point.lng)) && Math.abs(Number(point.lat)) <= 90 &&
+            Math.abs(Number(point.lng)) <= 180 && (Number(point.lat) !== 0 || Number(point.lng) !== 0) &&
+            typeof point.name === 'string'));
+    } catch (_) {}
+    let routes;
+    for (let start = 0; start < legacy.length; start += 10) {
+      if (user !== navigatorSavedUser()) return;
+      const batch = legacy.slice(start, start + 10).map(route => ({
+        origin: route.origin, destination: route.destination,
+        waypoints: Array.isArray(route.waypoints) ? route.waypoints.slice(0, 2) : [],
+        mode: route.mode, transport: route.transport,
+        terrainPreference: route.terrainPreference, slopeLimit: Number(route.slopeLimit) || 6
+      }));
+      routes = await navigatorSavedRequest({action: 'import', routes: batch});
     }
-    if (typeof switchDrawerView === 'function') {
-      setTimeout(() => switchDrawerView('auth'), 350);
-    }
+    if (user !== navigatorSavedUser()) return;
+    try { if (legacy.length) localStorage.removeItem(key); } catch (_) {}
+    applyNavigatorSavedRoutes(user, routes ?? await navigatorSavedRequest());
+  })();
+  try {
+    await request.promise;
+  } finally {
+    if (navigatorSavedRead === request) navigatorSavedRead = null;
+  }
+}
+
+function navigatorSavedRouteError() {
+  const en = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
+  showToast?.(en ? 'Could not update saved routes. Try again.' : 'მარშრუტები ვერ განახლდა. სცადე ხელახლა.', 'error');
+}
+
+async function toggleSaveCurrentNavigatorRoute() {
+  const isEn = typeof currentLanguage !== 'undefined' && currentLanguage === 'en';
+  const user = navigatorSavedUser();
+  if (!user) {
+    showToast?.(isEn ? 'Please sign in to save routes to your profile' : 'მარშრუტის შესანახად გთხოვთ გაიაროთ ავტორიზაცია', 'info');
+    if (typeof switchDrawerView === 'function') switchDrawerView('auth');
     return;
   }
-
-  const orig = window.navState.origin;
-  const dest = window.navState.destination;
-  if (!orig || !dest) return;
-
-  const storageKey = 'inclusivehub_saved_routes_' + user.id;
-  let savedRoutes = [];
+  const route = window.navState;
+  if (!route.origin || !route.destination || navigatorSavedWriting) return;
+  let ownsWrite = false;
   try {
-    const raw = localStorage.getItem(storageKey);
-    if (raw) savedRoutes = JSON.parse(raw);
-  } catch(e) {}
-
-  const existsIdx = savedRoutes.findIndex(r => r.origin.name === orig.name && r.destination.name === dest.name);
-
-  if (existsIdx !== -1) {
-    // Already saved: unsave it
-    savedRoutes.splice(existsIdx, 1);
-    localStorage.setItem(storageKey, JSON.stringify(savedRoutes));
-    updateNavSaveButtonUI(false);
-    if (typeof showToast === 'function') {
-      showToast(isEn ? 'Route removed from saved' : 'მარშრუტი წაიშალა შენახულებიდან', 'info');
-    }
-  } else {
-    // Save new route
-    const newRoute = {
-      id: 'route_' + Date.now(),
-      title: `${orig.name} ➔ ${dest.name}`,
-      origin: orig,
-      destination: dest,
-      waypoints: window.navState.waypoints || [],
-      mode: window.navState.mode || 'wheelchair',
-      transport: window.navState.transport || 'direct',
-      terrainPreference: window.navState.terrainPreference,
-      slopeLimit: window.navState.slopeLimit,
-      savedAt: Date.now()
+    await refreshNavigatorSavedRoutes();
+    if (user !== navigatorSavedUser() || navigatorSavedWriting) return;
+    navigatorSavedWriting = true;
+    ownsWrite = true;
+    const existing = navigatorSavedRoutes.find(item => navigatorRouteIdentity(item) === navigatorRouteIdentity(route));
+    const body = existing ? {action: 'delete', id: existing.id} : {
+      action: 'save',
+      route: {
+        origin: route.origin, destination: route.destination,
+        waypoints: (route.waypoints || []).filter(Boolean),
+        mode: route.mode, transport: route.transport,
+        terrainPreference: route.terrainPreference, slopeLimit: route.slopeLimit
+      }
     };
-    savedRoutes.unshift(newRoute);
-    localStorage.setItem(storageKey, JSON.stringify(savedRoutes));
-    updateNavSaveButtonUI(true);
-    if (typeof showToast === 'function') {
-      showToast(isEn ? 'Route saved to your profile!' : 'მარშრუტი შენახულია თქვენს კაბინეტში!', 'success');
-    }
+    applyNavigatorSavedRoutes(user, await navigatorSavedRequest(body));
+    if (user === navigatorSavedUser()) showToast?.(existing
+      ? (isEn ? 'Route removed from saved' : 'მარშრუტი წაიშალა შენახულებიდან')
+      : (isEn ? 'Route saved to your profile' : 'მარშრუტი შენახულია თქვენს კაბინეტში'), 'success');
+  } catch (_) {
+    if (user === navigatorSavedUser()) navigatorSavedRouteError();
+  } finally {
+    if (ownsWrite) navigatorSavedWriting = false;
   }
-
-  renderNavHistoryAndSavedLists();
 }
 window.toggleSaveCurrentNavigatorRoute = toggleSaveCurrentNavigatorRoute;
 
@@ -1193,48 +1249,11 @@ function renderNavHistoryAndSavedLists() {
 
   let html = '';
 
-  // 1. Saved Routes
-  let user = (typeof currentUser !== 'undefined' && currentUser && currentUser.id) ? currentUser : null;
-  if (!user) {
-    try {
-      const cached = localStorage.getItem('inclusivehub_user');
-      if (cached) user = JSON.parse(cached);
-    } catch(e) {}
-  }
-
-  let savedRoutes = [];
-  if (user && user.id) {
-    try {
-      const rawSaved = localStorage.getItem('inclusivehub_saved_routes_' + user.id);
-      if (rawSaved) {
-        const parsed = JSON.parse(rawSaved);
-        let needsSave = false;
-        savedRoutes = (parsed || []).filter(r => {
-          const t = r.title || '';
-          const o = (r.origin && r.origin.name) || '';
-          const d = (r.destination && r.destination.name) || '';
-          if (t.includes('\uFFFD') || o.includes('\uFFFD') || d.includes('\uFFFD') || t.includes('%9') || o.includes('%9') || d.includes('%9')) {
-            needsSave = true;
-            return false;
-          }
-          return true;
-        }).map(r => {
-          r.title = sanitizePlaceTitle(r.title);
-          if (r.origin) r.origin.name = sanitizePlaceTitle(r.origin.name);
-          if (r.destination) r.destination.name = sanitizePlaceTitle(r.destination.name);
-          return r;
-        });
-        if (needsSave) {
-          localStorage.setItem('inclusivehub_saved_routes_' + user.id, JSON.stringify(savedRoutes));
-        }
-      }
-    } catch(e) {}
-  }
-
+  const savedRoutes = navigatorSavedOwner === navigatorSavedUser() ? navigatorSavedRoutes : [];
   if (savedRoutes.length > 0) {
     html += `
       <div class="drawer-nav-section-title">
-        <span class="material-symbols-rounded" style="font-size: 16px; color: #0284c7;">bookmark</span>
+        <span class="material-symbols-rounded" style="font-size: 16px; color: #da500b;">bookmark</span>
         <span>${isEn ? 'Saved Routes' : 'შენახული მარშრუტები'}</span>
       </div>
       <div class="drawer-nav-history-list">
@@ -1281,7 +1300,7 @@ function renderNavHistoryAndSavedLists() {
     html += `
       <details class="drawer-nav-recent-history" ${recentHistoryOpen ? 'open' : ''}>
       <summary class="drawer-nav-section-title" style="margin-top: ${savedRoutes.length > 0 ? '10px' : '0'};">
-        <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 16px; color: #64748b;">history</span>
+        <span class="material-symbols-rounded" aria-hidden="true" style="font-size: 16px; color: #737373;">history</span>
         <span>${isEn ? 'Recent Searches' : 'ბოლოს მოძებნილი'}</span>
       </summary>
       <div class="drawer-nav-history-list">
@@ -1304,13 +1323,7 @@ window.renderNavHistoryAndSavedLists = renderNavHistoryAndSavedLists;
 function loadNavigatorPresetRoute(idx, type) {
   let list = [];
   if (type === 'saved') {
-    let user = (typeof currentUser !== 'undefined' && currentUser && currentUser.id) ? currentUser : null;
-    if (!user) {
-      try { const c = localStorage.getItem('inclusivehub_user'); if (c) user = JSON.parse(c); } catch(e) {}
-    }
-    if (user && user.id) {
-      try { const raw = localStorage.getItem('inclusivehub_saved_routes_' + user.id); if (raw) list = JSON.parse(raw); } catch(e) {}
-    }
+    if (navigatorSavedOwner === navigatorSavedUser()) list = navigatorSavedRoutes;
   } else {
     try { const raw = localStorage.getItem('inclusivehub_recent_routes'); if (raw) list = JSON.parse(raw); } catch(e) {}
   }
@@ -1337,24 +1350,27 @@ function loadNavigatorPresetRoute(idx, type) {
 }
 window.loadNavigatorPresetRoute = loadNavigatorPresetRoute;
 
-function deleteNavigatorPresetRoute(idx, type) {
+async function deleteNavigatorPresetRoute(idx, type) {
   if (type === 'saved') {
-    let user = (typeof currentUser !== 'undefined' && currentUser && currentUser.id) ? currentUser : null;
-    if (!user) {
-      try { const c = localStorage.getItem('inclusivehub_user'); if (c) user = JSON.parse(c); } catch(e) {}
+    const user = navigatorSavedUser();
+    const route = navigatorSavedOwner === user ? navigatorSavedRoutes[idx] : null;
+    if (!route || navigatorSavedWriting) return;
+    navigatorSavedWriting = true;
+    try {
+      if (navigatorSavedRead?.user === user) await navigatorSavedRead.promise;
+      if (user !== navigatorSavedUser()) return;
+      applyNavigatorSavedRoutes(user, await navigatorSavedRequest({action: 'delete', id: route.id}));
+    } catch (_) {
+      if (user === navigatorSavedUser()) navigatorSavedRouteError();
+    } finally {
+      navigatorSavedWriting = false;
     }
-    if (user && user.id) {
-      const key = 'inclusivehub_saved_routes_' + user.id;
-      let list = JSON.parse(localStorage.getItem(key) || '[]');
-      list.splice(idx, 1);
-      localStorage.setItem(key, JSON.stringify(list));
-    }
-  } else {
-    const key = 'inclusivehub_recent_routes';
-    let list = JSON.parse(localStorage.getItem(key) || '[]');
-    list.splice(idx, 1);
-    localStorage.setItem(key, JSON.stringify(list));
+    return;
   }
+  const key = 'inclusivehub_recent_routes';
+  const list = JSON.parse(localStorage.getItem(key) || '[]');
+  list.splice(idx, 1);
+  localStorage.setItem(key, JSON.stringify(list));
   renderNavHistoryAndSavedLists();
 }
 window.deleteNavigatorPresetRoute = deleteNavigatorPresetRoute;
@@ -1448,6 +1464,25 @@ window.checkIncomingSharedRouteUrl = checkIncomingSharedRouteUrl;
 function initializeNavigator() {
   renderNavHistoryAndSavedLists();
   checkIncomingSharedRouteUrl();
+  const refresh = () => refreshNavigatorSavedRoutes().catch(() => {});
+  const reset = () => {
+    navigatorSavedRead = null;
+    navigatorSavedOwner = '';
+    navigatorSavedRoutes = [];
+    updateNavSaveButtonUI(false);
+    renderNavHistoryAndSavedLists();
+  };
+  window.addEventListener('imv:account-logout', reset);
+  window.addEventListener('imv:ai-account-changed', () => {
+    reset();
+    refresh();
+  });
+  window.addEventListener('focus', refresh);
+  setInterval(() => {
+    const drawer = document.getElementById('drawer-view-navigator');
+    if (!document.hidden && drawer?.getClientRects().length) refresh();
+  }, 12000);
+  refresh();
 }
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', initializeNavigator, { once: true });

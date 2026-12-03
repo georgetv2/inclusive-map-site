@@ -32,10 +32,10 @@ function showToast(message, type = 'success') {
   const toast = document.createElement('div');
   toast.className = 'site-feedback';
   toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
-  toast.style.cssText = 'display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--card-bg,#fff);color:var(--heading,#0f172a);border:1px solid var(--border,#e2e8f0);border-radius:10px;box-shadow:0 3px 12px rgba(15,23,42,.07);font-family:var(--font-firago);font-size:13px;font-weight:400;line-height:1.5;pointer-events:auto;box-sizing:border-box;width:100%;';
-  const color = type === 'error' ? '#b91c1c' : type === 'warning' ? '#a16207' : type === 'info' ? '#0284c7' : '#15803d';
+  toast.style.cssText = 'display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--card-bg,#fff);color:var(--heading,#171717);border:1px solid var(--border,#e7e7e7);border-radius:10px;box-shadow:0 3px 12px rgba(23,23,23,.07);font-family:var(--font-firago);font-size:13px;font-weight:400;line-height:1.5;pointer-events:auto;box-sizing:border-box;width:100%;';
+  const color = type === 'error' ? '#b91c1c' : type === 'warning' ? '#a16207' : type === 'info' ? '#da500b' : '#15803d';
   const paths = type === 'success' ? '<path d="m7 12 3 3 7-7"/>' : type === 'error' ? '<path d="m9 9 6 6m0-6-6 6"/>' : '<path d="M12 11v5m0-9v1"/>';
-  toast.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><circle cx="12" cy="12" r="9"/>' + paths + '</svg><span style="flex:1;min-width:0;overflow-wrap:anywhere"></span><button type="button" style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:#f1f5f9;color:#64748b;flex-shrink:0;cursor:pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>';
+  toast.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><circle cx="12" cy="12" r="9"/>' + paths + '</svg><span style="flex:1;min-width:0;overflow-wrap:anywhere"></span><button type="button" style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:var(--palette-surface, #f8f8f8);color:#737373;flex-shrink:0;cursor:pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>';
   const text = document.createElement('div');
   text.innerHTML = String(message);
   toast.querySelector('span').textContent = text.textContent;
@@ -78,8 +78,9 @@ function showToast(message, type = 'success') {
 function updateCabinetBadge(show) {
   const dotDesktop = document.getElementById('cabinet-dot-desktop');
   const dotMobile = document.getElementById('cabinet-dot-mobile');
-  if (dotDesktop) dotDesktop.style.display = show ? 'block' : 'none';
-  if (dotMobile) dotMobile.style.display = show ? 'block' : 'none';
+  const display = show ? 'block' : 'none';
+  if (dotDesktop && dotDesktop.style.display !== display) dotDesktop.style.display = display;
+  if (dotMobile && dotMobile.style.display !== display) dotMobile.style.display = display;
 }
 
 // Show Custom Reusable Confirmation Overlay Modal
@@ -102,7 +103,7 @@ function showCustomConfirm(message, confirmBtnText, onConfirm, onCancel) {
   
   const box = document.createElement('div');
   box.style.background = 'var(--card-bg, #ffffff)';
-  box.style.color = 'var(--text, #1e293b)';
+  box.style.color = 'var(--text, #292929)';
   box.style.padding = '24px';
   box.style.borderRadius = '20px';
   box.style.boxShadow = '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)';

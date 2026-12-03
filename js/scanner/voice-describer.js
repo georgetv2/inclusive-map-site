@@ -284,7 +284,7 @@ function captureDescriberPhoto() {
   const video = document.getElementById('describer-video');
   const canvas = document.getElementById('describer-canvas');
   const preview = document.getElementById('describer-photo-preview');
-  if (!video || !canvas || !preview) return;
+  if (!video || !canvas || !preview || !window.imvConfirmAIProvider?.()) return;
 
   const width = video.videoWidth || 640;
   const height = video.videoHeight || 480;
