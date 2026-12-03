@@ -47,7 +47,7 @@ $isProjectsRoute = (bool)preg_match('#^/(?:en/)?projects(?:/|$)#u', $requestPath
 $placeRoute = preg_match('#^/(en/)?places/([^/]+)(?:/([^/]+))?/?$#uD', $requestPath, $placeRouteParts) === 1;
 $isTourismRoute = (bool)preg_match('#^/(?:en/)?tourism/?$#u', $requestPath);
 if ($isProjectsRoute && !MapsSiteSettings::get('features.projects', true)) { http_response_code(404); exit('Not Found'); }
-if ($isProjectsRoute || $placeRoute) {
+if ($isProjectsRoute || $isTourismRoute || $placeRoute) {
     $is_en = strpos($requestPath, '/en/') === 0;
     $html_lang = $is_en ? 'en' : 'ka';
     $seoLang = $is_en ? 'en' : 'ge';
@@ -80,13 +80,30 @@ if (preg_match('/^[a-f0-9]{24}$/', $projectId)) {
         http_response_code(404);
     }
 }
-$pageTitle = $project ? $project['title'] . ' | Inclusive Map' : ($isProjectsRoute ? ($is_en ? 'Projects | Inclusive Map' : 'პროექტები | Inclusive Map') : ($seo['title'] ?? 'Inclusive Hub Maps'));
-$pageDescription = $project ? mb_substr(trim((string)preg_replace('/\s+/u', ' ', (string)$project['summary'])), 0, 160, 'UTF-8') : ($isProjectsRoute ? ($is_en ? 'Explore and join community projects on Inclusive Map.' : 'აღმოაჩინე ინკლუზიური პროექტები და შეუერთდი გუნდს Inclusive Map-ზე.') : ($seo['description'] ?? ''));
-if ($isTourismRoute) {
-    $pageTitle = $is_en ? 'Inclusive tourism | Inclusive Map' : 'ინკლუზიური ტურიზმი | Inclusive Map';
-    $pageDescription = $is_en ? 'Explore tourist places across Georgia on an inclusive map.' : 'აღმოაჩინე საქართველოს ტურისტული ადგილები ინკლუზიურ რუკაზე.';
+$pageHeading = $is_en ? 'Inclusive Accessibility Map of Georgia' : 'საქართველოს ინკლუზიური ხელმისაწვდომობის რუკა';
+$pageTitle = $seo['title'] ?? 'Inclusive Map';
+$pageDescription = $seo['description'] ?? '';
+if ($isProjectsRoute) {
+    $pageHeading = $is_en ? 'Community Accessibility Projects' : 'საზოგადოებრივი პროექტები ხელმისაწვდომობისთვის';
+    $pageTitle = $pageHeading . ' | Inclusive Map';
+    $pageDescription = $is_en
+        ? 'Discover community projects improving accessibility in Georgia. Find local teams, explore volunteer roles and join an initiative on Inclusive Map.'
+        : 'აღმოაჩინე საქართველოში ხელმისაწვდომობაზე მომუშავე საზოგადოებრივი პროექტები, მოძებნე ადგილობრივი გუნდები და ჩაერთე შენთვის საინტერესო ინიციატივაში.';
 }
-$pageOgImage = $project && strpos((string)$project['photo_path'], '/') === 0 ? 'https://inclusivemap.app' . $project['photo_path'] : 'https://inclusivemap.app/android-chrome-512x512.png?v=20261014';
+if ($project) {
+    $pageHeading = $project['title'];
+    $pageTitle = $pageHeading . ' | Inclusive Map';
+    $pageDescription = mb_substr(trim((string)preg_replace('/\s+/u', ' ', (string)$project['summary'])), 0, 160, 'UTF-8') ?: $pageDescription;
+}
+if ($isTourismRoute) {
+    $pageHeading = $is_en ? 'Inclusive Tourism in Georgia' : 'ინკლუზიური ტურიზმი საქართველოში';
+    $pageTitle = $pageHeading . ' | Inclusive Map';
+    $pageDescription = $is_en
+        ? 'Explore tourist destinations in Georgia, check available accessibility details and plan an inclusive trip. Request a local volunteer companion if needed.'
+        : 'აღმოაჩინე საქართველოს ტურისტული ადგილები, გაეცანი ხელმისაწვდომობის მონაცემებს და დაგეგმე მოგზაურობა. საჭიროებისას მოითხოვე ადგილობრივი მოხალისე მეგზური.';
+}
+$defaultOgImage = 'https://inclusivemap.app/images/inclusive-map-social.jpg';
+$pageOgImage = $project && strpos((string)$project['photo_path'], '/') === 0 ? 'https://inclusivemap.app' . $project['photo_path'] : $defaultOgImage;
 $seoPlace = null;
 $seoBrand = null;
 $brandPlaces = [];
@@ -141,6 +158,21 @@ if ($seoPlace) {
         $canonicalPath = ($is_en ? '/en' : '/') . '?place=' . rawurlencode($placeId);
     }
     $placeImage = (string)($seoPlace['venuePhotoUrl'] ?? '');
+    if ($placeImage === '' && $placeRoute) {
+        require_once __DIR__ . '/place-photo-storage.php';
+        try {
+            foreach (place_photo_records() as $photo) {
+                if (($photo['status'] ?? '') === 'approved'
+                    && (string)($photo['place_id'] ?? '') === $placeId) {
+                    $placeImage = place_photo_public_record($photo)['full'];
+                    if (strpos($placeImage, 'uploads/place-photos/') === 0) $placeImage = '/' . $placeImage;
+                    break;
+                }
+            }
+        } catch (Throwable $e) {
+            // Place metadata remains available if the public photo catalog cannot be read.
+        }
+    }
     if (strpos($placeImage, '/') === 0 && strpos($placeImage, '//') !== 0) {
         $pageOgImage = 'https://inclusivemap.app' . $placeImage;
     } elseif (preg_match('#^https://#i', $placeImage)) {
@@ -161,6 +193,20 @@ if ($placeAlternates && ($legacyPlaceRoute || $placeRoute) && $requestPath !== r
     exit;
 }
 $features = $siteSettings['features'] ?? [];
+$seoAlternates = $placeAlternates;
+if (!$seoAlternates && !$seoPlace && http_response_code() !== 404) {
+    if ($project || $isProjectsRoute || $isTourismRoute) {
+        $localizedPath = preg_replace('#^/en(?=/)#', '', $canonicalPath);
+        $seoAlternates = ['ka' => $localizedPath, 'en' => '/en' . $localizedPath];
+    } elseif (in_array(rtrim($requestPath, '/'), ['', '/en', '/index.php'], true)) {
+        $seoAlternates = ['ka' => '/', 'en' => '/en'];
+    }
+}
+if ($seoAlternates) $seoAlternates['x-default'] = $seoAlternates['ka'];
+$hasPlaceHeading = $placeRoute && ($seoPlace || $seoBrand) && ($features['places'] ?? true);
+if ($seoPlace) $pageHeading = $placeTitle;
+if ($seoBrand) $pageHeading = $brandTitle;
+$hasRouteMetadata = $seoPlace || $seoBrand || $project || $isProjectsRoute || $isTourismRoute;
 $initialPlaceDetails = $seoPlace && ($placeRoute || $legacyPlaceRoute) && ($features['places'] ?? true);
 $clientSiteSettings = MapsSiteSettings::publicView($siteSettings, false);
 require_once __DIR__.'/app/Support/ManagedContent.php';
@@ -234,12 +280,16 @@ require_once __DIR__.'/app/Support/ManagedContent.php';
   <link rel="canonical" href="https://inclusivemap.app<?= htmlspecialchars($canonicalPath, ENT_QUOTES) ?>">
 <meta name="description" content="<?= htmlspecialchars((string)$pageDescription, ENT_QUOTES) ?>">
   <meta name="keywords" content="<?= htmlspecialchars((string)($seo['keywords'] ?? ''), ENT_QUOTES) ?>">
-  <meta property="og:title" content="<?= htmlspecialchars((string)($seoPlace || $seoBrand || $project || $isProjectsRoute ? $pageTitle : ($seo['og_title'] ?? '')), ENT_QUOTES) ?>">
-  <meta property="og:description" content="<?= htmlspecialchars((string)($seoPlace || $seoBrand || $project || $isProjectsRoute ? $pageDescription : ($seo['og_description'] ?? '')), ENT_QUOTES) ?>">
-  <?php if ($project): ?><meta property="og:type" content="article"><?php endif; ?>
+  <meta property="og:title" content="<?= htmlspecialchars((string)($hasRouteMetadata ? $pageTitle : ($seo['og_title'] ?? $pageTitle)), ENT_QUOTES) ?>">
+  <meta property="og:description" content="<?= htmlspecialchars((string)($hasRouteMetadata ? $pageDescription : ($seo['og_description'] ?? $pageDescription)), ENT_QUOTES) ?>">
+  <meta property="og:type" content="<?= $project ? 'article' : 'website' ?>">
   <meta property="og:image" content="<?= htmlspecialchars($pageOgImage, ENT_QUOTES) ?>">
+  <?php if ($pageOgImage === $defaultOgImage): ?>
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <?php endif; ?>
   <meta property="og:url" content="https://inclusivemap.app<?= htmlspecialchars($canonicalPath, ENT_QUOTES) ?>">
-  <?php foreach ($placeAlternates as $locale => $path): ?>
+  <?php foreach ($seoAlternates as $locale => $path): ?>
   <link rel="alternate" hreflang="<?= $locale ?>" href="https://inclusivemap.app<?= htmlspecialchars($path, ENT_QUOTES) ?>">
   <?php endforeach; ?>
   <?php if ($seoPlace): ?>
@@ -592,10 +642,11 @@ require_once __DIR__.'/app/Support/ManagedContent.php';
 </head>
 
 <body data-main-page-title="<?= htmlspecialchars($seo['title'] ?? 'Inclusive Map', ENT_QUOTES) ?>"<?php if ($isTourismRoute) echo ' class="tourism-active tourism-initializing"'; ?>>
-  <!-- Semantic & Accessible H1 for Screen Readers / SEO -->
+  <?php if (!$hasPlaceHeading): ?>
   <h1 class="sr-only" style="position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; white-space: nowrap;">
-    <?php echo $is_en ? 'Inclusive Accessibility Map of Georgia' : 'საქართველოს ინკლუზიური ხელმისაწვდომობის რუკა'; ?>
+    <?= htmlspecialchars($pageHeading, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>
   </h1>
+  <?php endif; ?>
 
 
   <!-- Skip Link for Keyboard Accessibility (WCAG 2.2 AA) -->

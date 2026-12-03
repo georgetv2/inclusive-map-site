@@ -26,6 +26,16 @@ $businessGuide = $businessGuides[$businessTopic] ?? null;
 $businessGuideSlugs = ['map-discovery' => 'business-discovery', 'accessibility-review' => 'business-review'];
 $businessTourismPage = $businessTopic === 'inclusive-tourism';
 function biz_text($ka, $en) { global $is_en; return $is_en ? $en : $ka; }
+$infoTitle = ($businessFormPage ? biz_text('ობიექტის განაცხადი', 'Venue request')
+    : ($businessGuide ? biz_text(...$businessGuide['title'])
+    : ($businessTourismPage ? biz_text('ინკლუზიური ტურიზმი ბიზნესისთვის', 'Inclusive tourism for businesses')
+    : biz_text('ბიზნესისთვის', 'For Business')))) . ' | Inclusive Map';
+$infoDescription = $businessGuide ? biz_text(...$businessGuide['description'])
+    : ($businessTourismPage
+        ? biz_text('პრაქტიკული გზამკვლევი ტურისტული ბიზნესისთვის: ხელმისაწვდომობის ზუსტი აღწერა, სტუმრის გზა და ხშირად დასმული კითხვები.', 'A practical guide to inclusive tourism: clear accessibility details, the visitor journey and frequently asked questions.')
+        : biz_text('დაამატეთ ან განაახლეთ ობიექტი Inclusive Map-ზე უფასოდ. აღწერეთ შესასვლელი, შიდა სივრცე, სველი წერტილი და პარკინგი ან მოითხოვეთ შემოწმება.', 'List or update your venue on Inclusive Map for free. Share details about entrances, indoor spaces, restrooms and parking, or request an accessibility review.'));
+$topicQuery = $businessFormPage || $businessGuide || $businessTourismPage ? '?topic=' . rawurlencode($businessTopic) : '';
+$seoAlternates = ['ka' => '/business' . $topicQuery, 'en' => '/en/business' . $topicQuery];
 header('X-Frame-Options: SAMEORIGIN');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
@@ -39,8 +49,8 @@ MapsManagedContent::begin('business');
   <link rel="stylesheet" href="/assets/css/mobile-input-safety.css?v=<?= filemtime(__DIR__.'/assets/css/mobile-input-safety.css') ?>">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title><?php if ($businessFormPage) echo biz_text('ობიექტის განაცხადი', 'Venue request'); elseif ($businessGuide) echo biz_text(...$businessGuide['title']); else echo $businessTourismPage ? biz_text('ინკლუზიური ტურიზმი ბიზნესისთვის', 'Inclusive tourism for businesses') : biz_text('ბიზნესისთვის', 'For Business'); ?> | Inclusive Map</title>
-  <meta name="description" content="<?php if ($businessGuide) echo biz_text(...$businessGuide['description']); else echo $businessTourismPage ? biz_text('პრაქტიკული გზამკვლევი ტურისტული ბიზნესისთვის: ხელმისაწვდომობის ზუსტი აღწერა, სტუმრის გზა და ხშირად დასმული კითხვები.', 'A practical guide to inclusive tourism: clear accessibility details, the visitor journey and frequently asked questions.') : biz_text('დაამატეთ ობიექტი რუკაზე უფასოდ და მოითხოვეთ ხელმისაწვდომობის შემოწმება.', 'Add your venue for free and request an accessibility review.'); ?>">
+  <title><?= htmlspecialchars($infoTitle, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></title>
+  <?php require __DIR__ . '/views/public/seo-head.php'; ?>
   <link rel="icon" href="/favicon.ico?v=20261112">
   
   

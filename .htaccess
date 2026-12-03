@@ -74,6 +74,8 @@ RewriteRule ^(?:en/)?site_config\.json$ data_api.php?set=config&scope=public [L,
 
 # Keep dynamic responses private; cache versioned JavaScript and CSS separately below.
 <IfModule mod_headers.c>
+  SetEnvIf Request_URI "^/manager(/|$)" imv_manager_robots
+  Header always set X-Robots-Tag "noindex, nofollow" env=imv_manager_robots
   # data_api.php chooses caching only for its public catalogs itself.
   <FilesMatch "^(?!data_api\.php$)">
     Header set Cache-Control "no-cache, no-store, must-revalidate, max-age=0"

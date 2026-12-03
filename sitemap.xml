@@ -16,7 +16,7 @@
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://inclusivemap.app/terms?lang=en</loc>
+    <loc>https://inclusivemap.app/en/terms</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
@@ -26,13 +26,22 @@
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://inclusivemap.app/privacy?lang=en</loc>
+    <loc>https://inclusivemap.app/en/privacy</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url><loc>https://inclusivemap.app/faq</loc></url>
+  <url><loc>https://inclusivemap.app/en/faq</loc></url>
   <url><loc>https://inclusivemap.app/contact</loc></url>
+  <url><loc>https://inclusivemap.app/en/contact</loc></url>
+  <url><loc>https://inclusivemap.app/accessibility-statement</loc></url>
+  <url><loc>https://inclusivemap.app/en/accessibility-statement</loc></url>
+  <url><loc>https://inclusivemap.app/equal-opportunities-policy</loc></url>
+  <url><loc>https://inclusivemap.app/en/equal-opportunities-policy</loc></url>
   <url><loc>https://inclusivemap.app/business</loc></url>
+  <url><loc>https://inclusivemap.app/en/business</loc></url>
   <url><loc>https://inclusivemap.app/projects</loc></url>
   <url><loc>https://inclusivemap.app/en/projects</loc></url>
+  <url><loc>https://inclusivemap.app/tourism</loc></url>
+  <url><loc>https://inclusivemap.app/en/tourism</loc></url>
 </urlset>

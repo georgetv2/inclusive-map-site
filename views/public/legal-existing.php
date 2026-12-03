@@ -17,6 +17,8 @@ if($pageSlug==='terms') {
   $legalHtml=str_replace('our team continuously verifies accessible venues and monitors companion requests', 'we review submitted information, while independent accessibility checks take place only where a separate verification status is shown', $legalHtml);
 }
 if ($pageSlug === 'privacy') $legalHtml = str_replace('https://maps.inclusivehub.ge', 'https://inclusivemap.app', $legalHtml);
+// The page hero supplies the top-level heading for managed policy content.
+$legalHtml = preg_replace('/<(\/?)[hH]1(?=[\s>])/', '<$1h2', $legalHtml);
 echo $legalHtml;
 if($pageSlug==='privacy'): ?>
 <h2><?php echo $is_en?'Map analytics and AI':'რუკის ანალიტიკა და AI'; ?></h2>
