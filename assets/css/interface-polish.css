@@ -299,7 +299,7 @@
   #apple-map-mode-pill-container .apple-map-mode-pill {
     display:flex;position:relative;width:100%;box-sizing:border-box;border-radius:20px!important;
   }
-  #apple-map-mode-pill-container .apple-map-mode-segment {border-radius:12px!important;}
+  #apple-map-mode-pill-container .apple-map-mode-segment {border-radius:8px!important;}
   #apple-map-mode-pill-container .apple-map-mode-text {
     display:block!important;max-inline-size:none!important;overflow:visible!important;
     white-space:nowrap!important;text-overflow:clip!important;-webkit-line-clamp:unset!important;
@@ -309,8 +309,8 @@
   #apple-map-mode-pill-container.map-toolbar-compact .apple-map-mode-segment {justify-content:flex-start;gap:5px;padding-inline:8px;min-height:38px;}
   .map-toolbar-compact .apple-mode-icon {font-size:16px;flex:none;}
   .map-toolbar-compact .apple-mode-pulse-dot {position:absolute;right:4px;top:5px;}
-  #desktop-map-layer-controls {display:flex;align-items:center;gap:2px;padding-inline-start:4px;border-inline-start:1px solid var(--palette-line,#e7e7e4);}
-  .map-toolbar-compact #desktop-map-layer-controls {justify-content:center;padding:4px 0 0;border-inline-start:0;border-block-start:1px solid var(--palette-line,#e7e7e4);}
+  #desktop-map-layer-controls {display:flex;align-items:center;gap:2px;padding-inline-start:4px;}
+  .map-toolbar-compact #desktop-map-layer-controls {justify-content:center;padding:4px 0 0;}
   #desktop-map-layer-controls > :is(#map-parking-toggle,#map-projects-toggle,.sensory-control),
   #desktop-map-layer-controls .sensory-toolbar,
   #desktop-map-layer-controls [data-sensory-main] {
@@ -319,7 +319,7 @@
   }
   #desktop-map-layer-controls :is(#map-parking-toggle,#map-projects-toggle,[data-sensory-main]) {
     display:grid;place-items:center;box-sizing:border-box;box-shadow:none;background:transparent;
-    border:1px solid var(--palette-line,#e7e7e4)!important;border-radius:12px!important;
+    border:1px solid var(--palette-line,#e7e7e4)!important;border-radius:8px!important;
   }
   #desktop-map-layer-controls :is(#map-parking-toggle,#map-projects-toggle,[data-sensory-main])[aria-pressed=true] {background:var(--palette-ink,#181818);color:var(--palette-paper,#fff);}
   #desktop-map-layer-controls :is(#map-parking-toggle,#map-projects-toggle,[data-sensory-main])::after {
