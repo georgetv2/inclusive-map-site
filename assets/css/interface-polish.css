@@ -309,6 +309,20 @@
   #apple-map-mode-pill-container :is(.apple-map-mode-segment[aria-selected=true],#map-parking-toggle[aria-pressed=true],#map-projects-toggle[aria-pressed=true],[data-sensory-main][aria-pressed=true]) {
     background:var(--palette-ink,#181818)!important;color:var(--palette-paper,#fff)!important;
   }
+  #desktop-map-layer-controls #map-parking-toggle {
+    --map-layer-color:#0076b6;
+    --map-layer-active:#00436d;
+  }
+  #desktop-map-layer-controls #map-projects-toggle {
+    --map-layer-color:#7540a9;
+    --map-layer-active:#452461;
+  }
+  #apple-map-mode-pill-container #desktop-map-layer-controls :is(#map-parking-toggle,#map-projects-toggle) {
+    background:var(--map-layer-color)!important;color:#fff!important;
+  }
+  #apple-map-mode-pill-container #desktop-map-layer-controls :is(#map-parking-toggle,#map-projects-toggle)[aria-pressed=true] {
+    background:var(--map-layer-active)!important;
+  }
   #apple-map-mode-pill-container .apple-map-mode-text {
     display:block!important;max-inline-size:none!important;overflow:visible!important;
     white-space:nowrap!important;text-overflow:clip!important;-webkit-line-clamp:unset!important;
