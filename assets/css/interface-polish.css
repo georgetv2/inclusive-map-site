@@ -296,12 +296,15 @@
     transition:none;
     z-index:204800;
   }
-  #apple-map-mode-pill-container .apple-map-mode-pill {display:flex;position:relative;width:100%;box-sizing:border-box;}
+  #apple-map-mode-pill-container .apple-map-mode-pill {
+    display:flex;position:relative;width:100%;box-sizing:border-box;border-radius:20px!important;
+  }
+  #apple-map-mode-pill-container .apple-map-mode-segment {border-radius:12px!important;}
   #apple-map-mode-pill-container .apple-map-mode-text {
     display:block!important;max-inline-size:none!important;overflow:visible!important;
     white-space:nowrap!important;text-overflow:clip!important;-webkit-line-clamp:unset!important;
   }
-  #apple-map-mode-pill-container.map-toolbar-compact .apple-map-mode-pill {flex-direction:column;align-items:stretch;border-radius:18px;}
+  #apple-map-mode-pill-container.map-toolbar-compact .apple-map-mode-pill {flex-direction:column;align-items:stretch;}
   .map-toolbar-compact .desktop-map-mode-tabs {flex-direction:column;align-items:stretch;}
   #apple-map-mode-pill-container.map-toolbar-compact .apple-map-mode-segment {justify-content:flex-start;gap:5px;padding-inline:8px;min-height:38px;}
   .map-toolbar-compact .apple-mode-icon {font-size:16px;flex:none;}
@@ -315,7 +318,8 @@
     width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;
   }
   #desktop-map-layer-controls :is(#map-parking-toggle,#map-projects-toggle,[data-sensory-main]) {
-    display:grid;place-items:center;box-shadow:none;background:transparent;border-radius:50%;
+    display:grid;place-items:center;box-sizing:border-box;box-shadow:none;background:transparent;
+    border:1px solid var(--palette-line,#e7e7e4)!important;border-radius:12px!important;
   }
   #desktop-map-layer-controls :is(#map-parking-toggle,#map-projects-toggle,[data-sensory-main])[aria-pressed=true] {background:var(--palette-ink,#181818);color:var(--palette-paper,#fff);}
   #desktop-map-layer-controls :is(#map-parking-toggle,#map-projects-toggle,[data-sensory-main])::after {
