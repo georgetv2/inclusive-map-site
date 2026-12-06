@@ -3,41 +3,55 @@ window.imvParkingPinsEnabled = false;
 function setupDesktopMapControlLayout() {
   const bar = document.getElementById('map-floating-filter-bar');
   const pill = document.getElementById('apple-map-mode-pill-container');
+  const layerControls = document.getElementById('desktop-map-layer-controls');
   const column = document.querySelector('.desktop-left-column');
   const rail = document.getElementById('apple-desktop-rail');
-  if (!bar || !pill || !column || !rail) return;
+  if (!bar || !pill || !layerControls || !column || !rail) return;
   let frame = 0, animateUntil = 0;
   const visible = node => node && node.getBoundingClientRect().width > 0 && getComputedStyle(node).display !== 'none' && getComputedStyle(node).visibility !== 'hidden';
+  function moveLayerControls(desktop) {
+    for (const selector of ['.sensory-control', '#map-parking-toggle', '#map-projects-toggle']) {
+      const control = document.querySelector(selector);
+      if (!control) continue;
+      if (desktop && control.parentElement !== layerControls) layerControls.append(control);
+      if (!desktop && control.parentElement === layerControls) document.body.append(control);
+    }
+  }
+  function positionToolbar(left, right, header) {
+    const room = right - left - 24;
+    const edge = Math.max(12, Math.min(left + 12, right - 172));
+    pill.style.setProperty('--map-toolbar-left', edge + 'px');
+    pill.style.setProperty('--map-toolbar-width', Math.max(0, right - edge - 12) + 'px');
+    pill.style.setProperty('--map-toolbar-top', (visible(header) ? header.getBoundingClientRect().bottom + 12 : 96) + 'px');
+    pill.style.setProperty('left', 'var(--map-toolbar-left)', 'important');
+    pill.classList.toggle('map-toolbar-compact', room < 510);
+  }
   function layout() {
     frame = 0;
-    if (innerWidth <= 768) {
+    const desktop = innerWidth > 768;
+    moveLayerControls(desktop);
+    if (!desktop) {
       for (const key of ['left', 'right', 'width', 'min-width']) bar.style.removeProperty(key);
-      for (const key of ['left', 'max-width', 'width', 'transform']) pill.style.removeProperty(key);
+      pill.style.removeProperty('left');
       column.style.removeProperty('max-width');
       delete bar.dataset.mapCompact;
       return;
     }
     // The legacy layout is hidden until the desktop shell mounts. Do not measure it.
     if (document.documentElement.classList.contains('desktop-shell-enabled') && !document.body.classList.contains('desktop-command-shell')) return;
+    const drawerRight = !column.classList.contains('drawer-closed') && visible(column) ? column.getBoundingClientRect().right : 0;
+    const details = document.querySelector('#place-details-overlay .place-details-panel');
+    const detailsRight = document.body.classList.contains('place-details-open') && visible(details) ? details.getBoundingClientRect().right : 0;
     if (document.body.classList.contains('desktop-command-shell')) {
       for (const key of ['left','right','top','width','min-width']) bar.style.removeProperty(key);
-      if (innerWidth <= 900 && !column.classList.contains('drawer-closed')) {
-        for (const key of ['left','max-width','width','transform']) pill.style.removeProperty(key);
-        return;
-      }
-      const railRight=document.body.classList.contains('palette-rail-expanded')?216:72;
-      const width=column.classList.contains('places-expanded')?Math.max(550,Math.min(760,innerWidth-290)):550;
-      const left=column.classList.contains('drawer-closed')?railRight:Math.min(railRight+16+width,innerWidth-16);
-      const values={left:((left+innerWidth)/2)+'px','max-width':Math.max(160,innerWidth-left-32)+'px',width:'max-content',transform:'translateX(-50%)'};
-      for(const [key,value]of Object.entries(values))if(pill.style.getPropertyValue(key)!==value)pill.style.setProperty(key,value,'important');
+      positionToolbar(Math.max(visible(rail) ? rail.getBoundingClientRect().right : 0, drawerRight, detailsRight), innerWidth, document.getElementById('desktop-shell-header'));
+      if (performance.now() < animateUntil) frame = requestAnimationFrame(layout);
       return;
     }
     const mapRect = document.querySelector('.map-container').getBoundingClientRect();
     column.style.setProperty('max-width', Math.max(280, innerWidth - rail.getBoundingClientRect().right - 280) + 'px', 'important');
     let left = Math.max(0, mapRect.left, rail.getBoundingClientRect().right);
-    if (!column.classList.contains('drawer-closed') && visible(column)) left = Math.max(left, column.getBoundingClientRect().right);
-    const details = document.querySelector('#place-details-overlay .place-details-panel');
-    if (document.body.classList.contains('place-details-open') && visible(details)) left = Math.max(left, details.getBoundingClientRect().right);
+    left = Math.max(left, drawerRight, detailsRight);
     const right = Math.min(innerWidth, mapRect.right), room = Math.max(0, right - left - 32);
     const parentLeft = bar.offsetParent?.getBoundingClientRect().left || 0;
     bar.style.setProperty('left', (left + 16 - parentLeft) + 'px', 'important');
@@ -45,10 +59,7 @@ function setupDesktopMapControlLayout() {
     bar.style.setProperty('width', 'auto', 'important');
     bar.style.setProperty('min-width', '0', 'important');
     bar.dataset.mapCompact = room < 620 ? 'true' : 'false';
-    pill.style.setProperty('left', ((left + right) / 2) + 'px', 'important');
-    pill.style.setProperty('max-width', room + 'px', 'important');
-    pill.style.setProperty('width', 'max-content', 'important');
-    pill.style.setProperty('transform', 'translateX(-50%)', 'important');
+    positionToolbar(left, right, bar);
     if (performance.now() < animateUntil) frame = requestAnimationFrame(layout);
   }
   function schedule() { if (!frame) frame = requestAnimationFrame(layout); }

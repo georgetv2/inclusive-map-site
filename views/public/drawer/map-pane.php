@@ -126,9 +126,9 @@
       </div>
     </div>
     
-    <!-- Floating Apple Segmented Map Mode Switcher (Places vs Volunteer Mode) -->
     <div class="apple-map-mode-pill-container" id="apple-map-mode-pill-container">
-      <div class="apple-map-mode-pill" role="tablist" aria-label="<?php echo $is_en ? 'Map Mode Switcher' : 'რუკის რეჟიმის გადამრთველი'; ?>">
+      <div class="apple-map-mode-pill">
+        <div class="desktop-map-mode-tabs" role="tablist" aria-label="<?php echo $is_en ? 'Map Mode Switcher' : 'რუკის რეჟიმის გადამრთველი'; ?>">
         <button type="button" class="apple-map-mode-segment active" id="btn-mode-places" onclick="switchMapMode('places')" role="tab" aria-selected="true" title="<?php echo $is_en ? 'Standard Places Map' : 'ობიექტების რუკა'; ?>">
           <span class="material-symbols-rounded apple-mode-icon" aria-hidden="true">storefront</span>
           <span class="apple-map-mode-text" id="txt-mode-places"><?php echo $is_en ? 'Places' : 'ობიექტები'; ?></span>
@@ -138,6 +138,8 @@
           <span class="apple-map-mode-text" id="txt-mode-volunteer"><?php echo $is_en ? 'Volunteer Mode' : 'მოხალისის რეჟიმი'; ?></span>
           <span class="apple-mode-pulse-dot" id="apple-mode-pulse-dot" aria-hidden="true"></span>
         </button>
+        </div>
+        <div id="desktop-map-layer-controls" role="group" aria-label="<?php echo $is_en ? 'Map layers' : 'რუკის ფენები'; ?>"></div>
       </div>
     </div>
     

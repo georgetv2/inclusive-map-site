@@ -262,37 +262,17 @@
 #drawer-nav-autocomplete-list .drawer-nav-autocomplete-item:hover {background:var(--palette-surface,#f6f6f6);}
 #drawer-nav-autocomplete-list :is(.drawer-nav-autocomplete-title,.drawer-nav-autocomplete-subtitle) {display:block;}
 @media (max-width:980px) {
-  body:has(.desktop-left-column:not(.drawer-closed) :is(#drawer-view-projects,#drawer-view-tourism).active) :is(#ai-chat-bubble,#map-projects-toggle) {display:none!important;}
+  body:has(.desktop-left-column:not(.drawer-closed) :is(#drawer-view-projects,#drawer-view-tourism).active) #ai-chat-bubble,
+  body:has(.desktop-left-column:not(.drawer-closed) :is(#drawer-view-projects,#drawer-view-tourism).active) > #map-projects-toggle {display:none!important;}
 }
 @media (min-width:769px) and (max-width:900px) {
-  body:not(.v2-portal) {
-    --tablet-map-edge:14px;
-    --tablet-mode-width:128px;
-    --sensory-tool-bottom:132px;
-  }
-  body.desktop-command-shell .desktop-left-column:not(.drawer-closed) {
-    max-width:calc(100vw - var(--tablet-mode-width) - 2 * var(--tablet-map-edge) - var(--shell-rail-width,72px) - 16px)!important;
-  }
-  body:not(.v2-portal):has(.desktop-left-column:not(.drawer-closed)) #apple-map-mode-pill-container {
-    left:auto!important;
-    right:var(--tablet-map-edge)!important;
-    bottom:16px!important;
-    width:var(--tablet-mode-width)!important;
-    max-width:none!important;
-    margin:0!important;
-    transform:none!important;
-  }
-  body:not(.v2-portal):has(.desktop-left-column:not(.drawer-closed)) #apple-map-mode-pill-container .apple-map-mode-pill {width:100%;flex-direction:column;align-items:stretch;}
-  body:not(.v2-portal):has(.desktop-left-column:not(.drawer-closed)) #apple-map-mode-pill-container .apple-map-mode-segment {justify-content:flex-start;min-width:0;padding-inline:8px;}
-  body:not(.v2-portal):has(.desktop-left-column:not(.drawer-closed)) #apple-map-mode-pill-container .apple-map-mode-text {max-width:none;white-space:normal;overflow:visible;text-overflow:clip;}
-  body:not(.v2-portal) #map-projects-toggle {bottom:calc(var(--sensory-tool-bottom) + 150px)!important;}
-  body:not(.v2-portal) #ai-chat-bubble {bottom:calc(var(--sensory-tool-bottom) + 200px)!important;}
+  body:not(.v2-portal) #ai-chat-bubble {bottom:332px!important;}
 }
 
 @layer inclusive-palette {
   @media (min-width:769px) and (max-width:900px) {
     html body.desktop-command-shell {
-      --shell-content-width:min(550px,calc(100vw - 246px));
+      --shell-content-width:min(550px,calc(100vw - 266px));
     }
     html body.desktop-command-shell .desktop-left-column:not(.drawer-closed) {
       max-width:var(--shell-content-width)!important;
@@ -300,30 +280,54 @@
   }
 }
 
-@layer inclusive-palette {
-  @media (min-width:769px) and (max-width:900px) {
-    html body:not(.v2-portal):has(.desktop-left-column:not(.drawer-closed))
-      #apple-map-mode-pill-container .apple-map-mode-text {
-      display:block!important;
-      flex:1 1 auto!important;
-      min-inline-size:0!important;
-      max-inline-size:none!important;
-      white-space:normal!important;
-      overflow:visible!important;
-      overflow-wrap:normal!important;
-      word-break:normal!important;
-      text-overflow:clip!important;
-      -webkit-line-clamp:unset!important;
-    }
-    html body:not(.v2-portal):has(.desktop-left-column:not(.drawer-closed))
-      #apple-map-mode-pill-container .apple-map-mode-segment {
-      justify-content:flex-start!important;
-      gap:5px!important;
-      padding-inline:7px!important;
-    }
-    html body:not(.v2-portal):has(.desktop-left-column:not(.drawer-closed))
-      #apple-map-mode-pill-container .apple-mode-icon {font-size:16px!important;flex:none;}
-    html body:not(.v2-portal):has(.desktop-left-column:not(.drawer-closed))
-      #apple-map-mode-pill-container .apple-mode-pulse-dot {position:absolute;right:5px;top:5px;}
+.desktop-map-mode-tabs {display:flex;align-items:center;gap:3px;}
+#desktop-map-layer-controls:empty {display:none;}
+@media (max-width:768px) {
+  #desktop-map-layer-controls {display:none!important;}
+}
+@media (min-width:769px) {
+  body:not(.v2-portal) #apple-map-mode-pill-container {
+    top:var(--map-toolbar-top,100px)!important;
+    bottom:auto!important;
+    right:auto!important;
+    width:max-content!important;
+    max-width:var(--map-toolbar-width,calc(100vw - 24px))!important;
+    transform:none!important;
+    transition:none;
+    z-index:204800;
+  }
+  #apple-map-mode-pill-container .apple-map-mode-pill {display:flex;position:relative;width:100%;box-sizing:border-box;}
+  #apple-map-mode-pill-container .apple-map-mode-text {
+    display:block!important;max-inline-size:none!important;overflow:visible!important;
+    white-space:nowrap!important;text-overflow:clip!important;-webkit-line-clamp:unset!important;
+  }
+  #apple-map-mode-pill-container.map-toolbar-compact .apple-map-mode-pill {flex-direction:column;align-items:stretch;border-radius:18px;}
+  .map-toolbar-compact .desktop-map-mode-tabs {flex-direction:column;align-items:stretch;}
+  #apple-map-mode-pill-container.map-toolbar-compact .apple-map-mode-segment {justify-content:flex-start;gap:5px;padding-inline:8px;min-height:38px;}
+  .map-toolbar-compact .apple-mode-icon {font-size:16px;flex:none;}
+  .map-toolbar-compact .apple-mode-pulse-dot {position:absolute;right:4px;top:5px;}
+  #desktop-map-layer-controls {display:flex;align-items:center;gap:2px;padding-inline-start:4px;border-inline-start:1px solid var(--palette-line,#e7e7e4);}
+  .map-toolbar-compact #desktop-map-layer-controls {justify-content:center;padding:4px 0 0;border-inline-start:0;border-block-start:1px solid var(--palette-line,#e7e7e4);}
+  #desktop-map-layer-controls > :is(#map-parking-toggle,#map-projects-toggle,.sensory-control),
+  #desktop-map-layer-controls .sensory-toolbar,
+  #desktop-map-layer-controls [data-sensory-main] {
+    position:relative!important;inset:auto!important;
+    width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;
+  }
+  #desktop-map-layer-controls :is(#map-parking-toggle,#map-projects-toggle,[data-sensory-main]) {
+    display:grid;place-items:center;box-shadow:none;background:transparent;border-radius:50%;
+  }
+  #desktop-map-layer-controls :is(#map-parking-toggle,#map-projects-toggle,[data-sensory-main])[aria-pressed=true] {background:var(--palette-ink,#181818);color:var(--palette-paper,#fff);}
+  #desktop-map-layer-controls :is(#map-parking-toggle,#map-projects-toggle,[data-sensory-main])::after {
+    top:calc(100% + 8px);right:50%;transform:translateX(50%);z-index:1;
+  }
+  #desktop-map-layer-controls > .sensory-control {position:static!important;}
+  #desktop-map-layer-controls .sensory-control .sensory-key {
+    position:absolute;top:calc(100% + 10px);bottom:auto;left:auto;right:0;z-index:2;
+    max-height:calc(100dvh - var(--map-toolbar-top,100px) - 66px);
+    overflow:auto;
+  }
+  .map-toolbar-compact #desktop-map-layer-controls .sensory-control .sensory-key {
+    max-height:calc(100dvh - var(--map-toolbar-top,100px) - 160px);
   }
 }
