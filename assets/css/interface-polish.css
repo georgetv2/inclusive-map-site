@@ -299,7 +299,7 @@
   #apple-map-mode-pill-container .apple-map-mode-pill {
     --map-toolbar-gap:4px;
     display:flex;position:relative;width:100%;box-sizing:border-box;
-    gap:var(--map-toolbar-gap);padding:4px;border-radius:20px!important;
+    gap:var(--map-toolbar-gap);padding:8px 10px;border-radius:20px!important;
   }
   #apple-map-mode-pill-container :is(.apple-map-mode-segment,#map-parking-toggle,#map-projects-toggle,[data-sensory-main]) {
     box-sizing:border-box;height:44px!important;min-height:44px!important;
@@ -313,7 +313,7 @@
     display:block!important;max-inline-size:none!important;overflow:visible!important;
     white-space:nowrap!important;text-overflow:clip!important;-webkit-line-clamp:unset!important;
   }
-  #apple-map-mode-pill-container.map-toolbar-compact .apple-map-mode-pill {flex-direction:column;align-items:stretch;}
+  #apple-map-mode-pill-container.map-toolbar-compact .apple-map-mode-pill {flex-direction:column;align-items:stretch;padding:8px 6px;}
   .map-toolbar-compact .desktop-map-mode-tabs {flex-direction:column;align-items:stretch;}
   #apple-map-mode-pill-container.map-toolbar-compact .apple-map-mode-segment {justify-content:flex-start;gap:5px;padding-inline:8px;}
   .map-toolbar-compact .apple-mode-icon {font-size:16px;flex:none;}
